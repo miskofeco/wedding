@@ -210,3 +210,29 @@ test("allergy words are spotted for the kitchen, preferences are not", () => {
   assert.ok(looksLikeAllergy("intolerancia laktózy"));
   assert.ok(!looksLikeAllergy("vegetarián"));
 });
+
+test("counting once never merges different people", () => {
+  const solo = (over: Partial<StoredAnswer>) => answer({ guests: over.party?.length, kids: over.party?.map(() => false), diets: over.party?.map(() => ""), ...over });
+  // Father and son in one answer.
+  const family = resolveGuests([solo({ party: ["Ján Novák", "Ján Novák ml."] })], []);
+  assert.equal(family.people.length, 2);
+  // The same name twice in one answer: the guest counted them, so do we.
+  const twice = resolveGuests([solo({ party: ["Jana Nováková", "Dieťa", "Dieťa"] })], []);
+  assert.equal(twice.people.length, 3);
+  assert.equal(twice.reviews.length, 0);
+  // One-word names in two households without a guest list.
+  const loose = resolveGuests([solo({ id: "a1", name: "Eva Malá", party: ["Eva Malá", "Jakub"] }), solo({ id: "a2", name: "Ida Veľká", party: ["Ida Veľká", "Jakub"] })], []);
+  assert.equal(loose.people.length, 4);
+  // „ml.“ in one answer and not in another is a different person.
+  const gen = resolveGuests([solo({ id: "a1", name: "Ján Novák", party: ["Ján Novák"] }), solo({ id: "a2", name: "Ján Novák ml.", party: ["Ján Novák ml."] })], []);
+  assert.equal(gen.people.length, 2);
+});
+
+test("someone named only in the older answer still counts", () => {
+  const invites = [invite({ expected: 3 })];
+  const older = answer({ id: "a1", party: ["Jana Nováková", "Peter Novák", "Ema Nováková"], guests: 3, kids: [false, false, true], diets: ["", "", ""], submittedAt: "2026-10-01T10:00:00.000Z" });
+  const newer = answer({ id: "a2", party: ["Jana Nováková", "Peter Novák"], diets: ["", ""], kids: [false, false], submittedAt: "2026-10-02T10:00:00.000Z" });
+  const g = resolveGuests([older, newer], invites);
+  assert.deepEqual(g.counted, { a1: 1, a2: 2 });
+  assert.equal(g.invites.i1.coming, 3);
+});

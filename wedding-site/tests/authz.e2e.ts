@@ -120,7 +120,7 @@ test("every admin page sends a visitor without a cookie to the login, and render
 test("the exports answer 401 without a cookie", async () => {
   const exports = routes().filter((r) => r.startsWith("/admin/export"));
   assert.equal(exports.length, 1);
-  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "x"]) {
+  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "penzion", "x"]) {
     const res = await fetch(`${base}${exports[0].replace("[kind]", kind)}`, { redirect: "manual" });
     assert.equal(res.status, 401, kind);
   }

@@ -25,6 +25,21 @@ export function words(name: string): string[] {
 /** Order-free key of a name: „Novák Ján“ and „Ing. Ján Novák“ give the same key. */
 export const nameKey = (name: string) => [...words(name)].sort().join(" ");
 
+const GENERATION = new Set(["ml", "st", "mladsi", "starsi", "jr", "sr"]);
+
+/**
+ * Who a typed name is, for counting people once: like `nameKey`, but „ml.“
+ * and „st.“ stay (father and son are two people), and a single word („Jakub“,
+ * „Dieťa“) is nobody in particular: "" means don't merge it with anyone.
+ */
+export function personKey(name: string): string {
+  const all = fold(name).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean);
+  const kept = all.filter((w) => !NOISE.has(w) || GENERATION.has(w));
+  const base = kept.filter((w) => !GENERATION.has(w));
+  if (base.length < 2) return "";
+  return kept.map((w) => (w === "mladsi" ? "ml" : w === "starsi" ? "st" : w === "jr" ? "ml" : w === "sr" ? "st" : w)).sort().join(" ");
+}
+
 /**
  * The shared stem of a Slovak surname: „Nováková“, „Novákovci“ and „Novák“
  * are all „novak“; „Hrušková“ and „Hruška“ both „hrusk“.

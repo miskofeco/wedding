@@ -171,7 +171,6 @@ a.adm-feed__name:hover { text-decoration: underline; }
 .adm-flagtag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--apricot) 45%, var(--adm-panel)); color: var(--adm-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .adm-tag--alert { margin: 0 6px 0 0; background: color-mix(in srgb, var(--peony) 45%, var(--adm-panel)); }
 .adm-maybe { color: var(--adm-soft); font-style: italic; }
-.adm-table tbody tr[data-review] > th:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--apricot) 80%, var(--adm-ink)); }
 .adm-table tbody tr[data-alert] { background: color-mix(in srgb, var(--peony) 12%, var(--adm-panel)); }
 
 /* ---- matching an answer to an invitation ---- */
@@ -217,7 +216,8 @@ a.adm-feed__name:hover { text-decoration: underline; }
 .adm-select select { height: 40px; padding: 0 34px 0 14px; border: 1px solid var(--adm-rule-strong); border-radius: 999px; background: var(--adm-panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23111' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E") no-repeat right 14px center; appearance: none; font-size: 14px; cursor: pointer; }
 
 /* ---- tables ---- */
-.adm-table-wrap { border-radius: var(--adm-radius); background: var(--adm-panel); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--adm-rule-strong) transparent; }
+/* position: relative keeps screen-reader-only text inside the scroll box, so it can't widen the page. */
+.adm-table-wrap { position: relative; border-radius: var(--adm-radius); background: var(--adm-panel); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--adm-rule-strong) transparent; }
 .adm-table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 14px; }
 .adm-table--dense { min-width: 560px; }
 .adm-table th, .adm-table td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--adm-rule); }
@@ -455,8 +455,6 @@ select.adm-input { appearance: none; padding-right: 34px; background: var(--adm-
   .adm-table td.adm-clip { grid-column: 1 / -1; max-width: none; }
   .adm-table td:empty, .adm-table td[data-empty], .adm-table td:not([data-label]):not(.adm-row-actions) { display: none; }
   .adm-table td.adm-invite-cell { grid-column: 1 / -1; }
-  .adm-table tbody tr[data-review] > th:first-child { box-shadow: none; }
-  .adm-table tbody tr[data-review] { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--apricot) 80%, var(--adm-ink)); }
   .adm-row-actions { grid-column: 1 / -1; text-align: left; }
   .adm-panel--flush .adm-table-wrap { padding: 0 12px; }
   .adm-item { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
@@ -472,7 +470,7 @@ select.adm-input { appearance: none; padding-right: 34px; background: var(--adm-
 
 /* ---- print: the people and kitchen lists on paper ---- */
 @media print {
-  .adm-side, .adm-nav, .adm-noprint, .adm-head__actions, .adm-savebar { display: none !important; }
+  .adm-side, .adm-nav, .adm-noprint, .adm-notice, .adm-head__actions, .adm-savebar { display: none !important; }
   .adm { display: block; background: none; }
   .adm-page { padding: 0; max-width: none; }
   .adm-panel, .adm-strip, .adm-table-wrap { background: none; padding-left: 0; padding-right: 0; }

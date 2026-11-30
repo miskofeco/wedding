@@ -75,14 +75,13 @@ export default async function PeoplePage() {
           <p className="adm-chart__empty">Zatiaľ nikto nepotvrdil účasť.</p>
         ) : (
           <div className="adm-table-wrap">
-            <table className="adm-table adm-table--dense adm-table--list">
+            <table className="adm-table adm-table--dense">
               <thead>
                 <tr>
                   <th scope="col" className="adm-num">
                     #
                   </th>
                   <th scope="col">Meno</th>
-                  <th scope="col">Vek</th>
                   <th scope="col">Domácnosť</th>
                   <th scope="col">Strava a alergie</th>
                   {withInvites && <th scope="col">Strana</th>}
@@ -92,12 +91,11 @@ export default async function PeoplePage() {
               <tbody>
                 {people.map((p, i) => (
                   <tr key={`${p.answerId}-${p.name}-${i}`}>
-                    <td className="adm-num adm-muted adm-list__n">{i + 1}</td>
+                    <td className="adm-num adm-muted">{i + 1}</td>
                     <th scope="row">
                       {p.name}
                       {p.kid && <span className="adm-tag">dieťa</span>}
                     </th>
-                    <td className="adm-list__wide-only">{p.kid ? "dieťa" : "dospelý"}</td>
                     <td data-label="Domácnosť">{p.household}</td>
                     <td data-label="Strava" data-empty={!p.dietary || undefined}>
                       {p.dietary ? (

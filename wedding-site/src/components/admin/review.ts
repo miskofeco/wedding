@@ -55,7 +55,7 @@ export function describeReview(r: Review, answers: Map<string, StoredAnswer>, in
         title: inv?.household ?? r.people[0] ?? "Odpoveď",
         detail:
           n > 1
-            ? `${n} ${plural(n, ["odpoveď", "odpovede", "odpovedí"])} za tých istých ľudí (${r.people.join(", ")}). Rátame z novšej; staršiu môžete zmazať.`
+            ? `${n} ${plural(n, ["odpoveď", "odpovede", "odpovedí"])} za tých istých ľudí (${r.people.join(", ")}). Rátame ich z novšej; kto je len v staršej, ráta sa tiež. Staršiu môžete zmazať.`
             : `V jednej odpovedi je to isté meno dvakrát (${r.people.join(", ")}). Rátame ho raz.`,
         href: `/admin/odpovede?id=${older}`,
       };

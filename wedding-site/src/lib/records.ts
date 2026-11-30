@@ -1,7 +1,7 @@
 // Guest records as /admin sees them, and the arithmetic over them: who is
 // coming, which invitation an answer belongs to, who still owes a reply.
 // Pure and safe for the client (no secrets, no database).
-import { fold, nameKey, suggestInvites, type Suggestion } from "./match";
+import { fold, nameKey, personKey, suggestInvites, type Suggestion } from "./match";
 import type { RsvpAnswer, StayInterest } from "./rsvp";
 
 export interface StoredAnswer extends RsvpAnswer {
@@ -151,7 +151,7 @@ export type Review =
   | { kind: "unlinked"; answerId: string }
   /** The same name is on more than one invitation. */
   | { kind: "ambiguous"; answerId: string }
-  /** Two answers name the same people; the newer one is counted. */
+  /** Two answers name the same people; they count from the newer one. */
   | { kind: "duplicate"; inviteId: string | null; answerIds: string[]; people: string[] }
   /** One answer says yes and another no for the same invitation. */
   | { kind: "conflict"; inviteId: string; answerIds: string[] }
@@ -176,14 +176,17 @@ export interface Guests {
   /** Likely invitations for answers without one, best first. */
   suggestions: Record<string, Suggestion[]>;
   invites: Record<string, InviteState>;
-  /** Everyone coming, each person once: a person named in two answers counts from the newer one. */
+  /**
+   * Everyone coming, each person once: a full name (two words or more) in two
+   * answers of one invitation counts from the newer answer. Names repeated
+   * within one answer, and one-word names, always count.
+   */
   people: Person[];
   /** Answer id → how many people are counted from it. */
   counted: Record<string, number>;
   reviews: Review[];
 }
 
-const personKey = (name: string, fallback: string) => nameKey(name) || fallback;
 const newestFirst = (a: StoredAnswer, b: StoredAnswer) => b.submittedAt.localeCompare(a.submittedAt) || b.id.localeCompare(a.id);
 
 /**
@@ -230,17 +233,19 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
     const names = a.party.length ? a.party : [a.name];
     const perPerson = a.diets.some(Boolean) || a.dietary === "";
     const mine: Person[] = [];
+    const taken: string[] = [];
     names.forEach((name, i) => {
-      const k = `${unit}|${personKey(name, `${a.id}#${i}`)}`;
-      const first = seen.get(k);
-      if (first) {
+      const id = personKey(name);
+      const k = `${unit}|${id}`;
+      const first = id ? seen.get(k) : undefined;
+      if (first && first !== a.id) {
         const r = repeats.get(`${unit}|${first}`) ?? { inviteId, answerIds: new Set([first]), people: [] };
         r.answerIds.add(a.id);
         r.people.push(name);
         repeats.set(`${unit}|${first}`, r);
         return;
       }
-      seen.set(k, a.id);
+      if (id) taken.push(k);
       mine.push({
         name,
         kid: a.kids[i] === true,
@@ -252,6 +257,7 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
         group: inv?.group ?? "",
       });
     });
+    for (const k of taken) if (!seen.has(k)) seen.set(k, a.id);
     counted[a.id] = mine.length;
     people.push(...mine);
   }
