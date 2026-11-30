@@ -37,7 +37,7 @@ Every unconfirmed fact is `null` in `src/content/` and shows a Slovak placeholde
 | Palette meanings, dress-code wording | `src/content/palette.ts` | `paletteIntro`, `meaning` |
 | „Zlatá hodina v Zlatníku“ wording (phases, moments, tips) | `src/content/light.ts` | `lightIntro`, `lightPhases`, `lightMoments`, `lightTips` |
 
-Only add a `mapUrl` you have opened and checked. Hlinné has three churches, so the church entry stays empty until confirmed. The programme in `events.ts` is a proposal until replaced; the road on the page follows the array order.
+Only add a `mapUrl` you have opened and checked. The ceremony is in Skrabské's only church; if it ever moves, update `places.ts`, the roads in `routes.ts` and the map layout in `Journey.tsx` together. The programme in `events.ts` is a proposal until replaced; the road on the page follows the array order.
 
 ## Countdown, calendar, map and golden hour
 

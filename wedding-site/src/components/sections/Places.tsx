@@ -22,7 +22,7 @@ function PlacePanel({ place, drawing }: { place: Place; drawing: string }) {
   return (
     <div className="panel" {...group}>
       <div className="rv">
-        {/* Lines as blocks, not <br>, so the heading reads „Sobáš v Hlinnom“ and not „Sobášv Hlinnom“. */}
+        {/* Lines as blocks, not <br>, so the heading reads „Sobáš v Skrabskom“ and not „Sobášv Skrabskom“. */}
         <h3>
           <span className="panel__line">
             <Write text={place.title[0]} />

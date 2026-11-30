@@ -20,7 +20,7 @@ export const stays: Stay[] = [
     town: "Hlinné",
     address: "Hlinné 176, 094 35 Hlinné",
     distanceKm: 4.4,
-    note: "Pár krokov od kostola.",
+    note: null,
     url: "https://www.sakala.sk/penzion-skorpion/",
     at: [48.95385, 21.58269],
   },

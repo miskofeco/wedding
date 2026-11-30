@@ -1,16 +1,21 @@
 import type { LatLng } from "./types";
 
 // Real geometry for the drawn map, [lat, lng]. Roads: OSRM driving routes
-// (OpenStreetMap data); river: OpenStreetMap, simplified. Oct 2026.
+// (OpenStreetMap data); river: OpenStreetMap, simplified. Oct 2026, roads redone
+// from Skrabské Nov 2026.
 
-/** Kostol v Hlinnom → Stodola Zlatník: north through the village, then west. 4,5 km. */
+/** Kostol v Skrabskom → Stodola Zlatník: south through Vyšný Žipov, then west at the Hlinné junction. 8,0 km. */
 export const churchToBarn: LatLng[] = [
-  [48.952289, 21.580513],
-  [48.953269, 21.581528],
-  [48.954427, 21.580515],
-  [48.95549, 21.580198],
-  [48.966055, 21.581391],
-  [48.967156, 21.581062],
+  [49.008026, 21.576813],
+  [49.007772, 21.577833],
+  [49.004536, 21.577385],
+  [48.997427, 21.580618],
+  [48.995121, 21.580276],
+  [48.991007, 21.581284],
+  [48.989197, 21.589236],
+  [48.985831, 21.587891],
+  [48.985363, 21.585122],
+  [48.981486, 21.577816],
   [48.968557, 21.580116],
   [48.971565, 21.572385],
   [48.972048, 21.569544],
@@ -19,10 +24,19 @@ export const churchToBarn: LatLng[] = [
   [48.968597, 21.547967],
 ];
 
-/** Kostol v Hlinnom → Vranov nad Topľou (Hotel Patriot), down the Topľa valley. 11,7 km. */
+/** Kostol v Skrabskom → Vranov nad Topľou (Hotel Patriot), through Hlinné and down the Topľa valley. 18,7 km. */
 export const churchToVranov: LatLng[] = [
-  [48.952289, 21.580513],
-  [48.953269, 21.581528],
+  [49.008026, 21.576813],
+  [49.007772, 21.577833],
+  [49.004536, 21.577385],
+  [48.997427, 21.580618],
+  [48.991007, 21.581284],
+  [48.989197, 21.589236],
+  [48.985831, 21.587891],
+  [48.985363, 21.585122],
+  [48.981486, 21.577816],
+  [48.966158, 21.581386],
+  [48.955054, 21.580246],
   [48.951718, 21.582696],
   [48.936587, 21.588532],
   [48.927189, 21.59766],

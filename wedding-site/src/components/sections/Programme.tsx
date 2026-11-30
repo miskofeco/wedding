@@ -22,7 +22,7 @@ export async function Programme() {
         </h2>
         <Drawing className="sprig rv rv--ink" src={art("rose-border", "black")} style={{ "--d": "450ms" } as CSSProperties} />
         <p className="lead rv rv--write" style={{ "--d": "420ms" } as CSSProperties}>
-          <Write mode="prose" text={tie("Jedna cesta, jeden deň: z kostola v Hlinnom do záhrady v Zlatníku. Časy doplníme, len čo budú isté.")} />
+          <Write mode="prose" text={tie("Jedna cesta, jeden deň: z kostola v Skrabskom do záhrady v Zlatníku. Časy doplníme, len čo budú isté.")} />
         </p>
       </header>
       <RouteTimeline>

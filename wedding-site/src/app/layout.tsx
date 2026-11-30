@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   openGraph: {
     title: names,
-    description: `${site.dateLabel} · Hlinné · Zlatník`,
+    description: `${site.dateLabel} · Skrabské · Zlatník`,
     locale: "sk_SK",
     type: "website",
   },

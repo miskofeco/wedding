@@ -16,20 +16,20 @@ const mapsSearch = (q: string) => `https://www.google.com/maps/search/?api=1&que
 const mapHref = (p: Place) => p.mapUrl ?? mapsSearch(`${p.town}, okres Vranov nad Topľou`);
 const mapLabel = (p: Place, what: string) => (p.mapUrl ? `Navigovať ${what}` : `${p.town} v Mapách Google`);
 
-// 70 px per km with the church at (428, 427) fits barn (NW) and Vranov (SE) in the frame.
-const PX_PER_KM = 70;
+// 58 px per km with the church at (470, 165) fits the church (N), barn (SW) and Vranov (SE) in the frame.
+const PX_PER_KM = 58;
 const SCALE_KM = 1;
 
 /**
  * The drawn map, to scale and north up: every landmark sits on its geocoded
  * address and the roads follow the real driving routes (see content/routes.ts).
- * Penzión Škorpión is 250 m from the church, so it gets a leader line.
+ * The places to sleep sit beside their pins on a leader line.
  */
 export async function Journey() {
   const { events, places } = await getSiteContent();
   const { church, venue } = places;
   const ceremony = events[0];
-  const project = projection(church.at, [428, 427], PX_PER_KM);
+  const project = projection(church.at, [470, 165], PX_PER_KM);
   const [cx, cy] = project(church.at);
   const [bx, by] = project(venue.at);
   const mapped = stays.filter((s): s is Stay & { at: NonNullable<Stay["at"]> } => s.at !== null);
@@ -38,17 +38,17 @@ export async function Journey() {
   const road = smoothPath(churchToBarn.map(project));
   const vranovRoad = smoothPath(churchToVranov.map(project));
   const river = smoothPath(toplaRiver.map(project), 4);
-  const parked = project(churchToBarn[6]);
+  const parked = project(churchToBarn[10]); // the Hlinné junction, where the road turns west
   const pensionAt = pension && project(pension.at);
   const hotelAt = hotel && project(hotel.at);
 
   // The background keeps clear of every name, drawing and note drawn on top of it.
   const keep: Box[] = [
-    [bx - 120, by - 270, bx + 120, by + 116], // Zlatník, the barn, its label and the parking sign
-    [cx - 372, cy - 24, cx - 16, cy + 166], // Hlinné, the church and its label
-    [cx + 18, cy - 200, cx + 112, cy - 158], // 4,5 km
-    [470, 690, 574, 726], // 11,7 km
-    [628, 532, 708, 570], // Topľa
+    [bx - 250, by - 250, bx + 40, by + 116], // Zlatník, the barn west of its pin, its label and the parking sign
+    [cx - 20, cy - 165, cx + 420, cy + 20], // Skrabské, the church and its label
+    [495, 345, 590, 385], // 8 km
+    [490, 745, 600, 781], // 18,7 km
+    [643, 613, 723, 651], // Topľa
     [1080, 50, 1140, 196], // north
     [56, 896, 200, 944], // scale
     [parked[0] - 66, parked[1] - 70, parked[0] + 66, parked[1] + 20], // the car waiting at the junction
@@ -61,13 +61,13 @@ export async function Journey() {
       <div className="wrap">
         <div className="journey__head" data-rv-group="">
           <h2 id="journey-h" className="rv rv--write">
-            <Write text={tie("Z Hlinného do Zlatníka")} />
+            <Write text={tie("Zo Skrabského do Zlatníka")} />
           </h2>
           <p className="lead rv rv--write" style={{ "--d": "480ms" } as CSSProperties}>
             <Write
               mode="prose"
               text={tie(
-                "Po obrade sa presunieme z kostola v Hlinnom do Stodoly Zlatník, 4,5 km autom. Mapa je v mierke: kostol, stodola aj miesta na prespanie ležia tam, kde naozaj sú. Na cestu si aj tak zapnite navigáciu.",
+                "Po obrade sa presunieme z kostola v Skrabskom do Stodoly Zlatník, 8 km autom. Mapa je v mierke: kostol, stodola aj miesta na prespanie ležia tam, kde naozaj sú. Na cestu si aj tak zapnite navigáciu.",
               )}
             />
           </p>
@@ -80,7 +80,7 @@ export async function Journey() {
           className="map"
           viewBox="0 0 1200 1000"
           role="group"
-          aria-label="Mapa v mierke: kostol v Hlinnom, cesta autom do stodoly v Zlatníku a miesta na prespanie v Hlinnom a vo Vranove nad Topľou"
+          aria-label="Mapa v mierke: kostol v Skrabskom, cesta autom do stodoly v Zlatníku a miesta na prespanie v Hlinnom a vo Vranove nad Topľou"
         >
           {/* MapCar draws both roads by scroll through these masks; without it they are never applied. */}
           <defs>
@@ -97,7 +97,7 @@ export async function Journey() {
           </defs>
           <Landscape project={project} keep={keep} roads={[churchToBarn.map(project), churchToVranov.map(project)]} river={toplaRiver.map(project)} />
           <path className="map__river map__fade" d={river} />
-          <text className="map__note map__note--river map__fade" x="640" y="560">
+          <text className="map__note map__note--river map__fade" x="655" y="641">
             Topľa
           </text>
 
@@ -107,11 +107,11 @@ export async function Journey() {
           <path className="map__road-band" d={road} />
           <path className="map__road" id="journey-road" d={road} />
 
-          <text className="map__note map__fade" x={cx + 26} y={cy - 172}>
-            4,5 km
+          <text className="map__note map__fade" x="505" y="377">
+            8 km
           </text>
-          <text className="map__note map__fade" x="566" y="716" textAnchor="end">
-            11,7 km
+          <text className="map__note map__fade" x="593" y="773" textAnchor="end">
+            18,7 km
           </text>
 
           {/* north and scale, top right and bottom left where the land is empty */}
@@ -129,17 +129,17 @@ export async function Journey() {
           </g>
 
           <a data-stop="barn" href={mapHref(venue)} target="_blank" rel="noopener noreferrer" aria-label={`Zlatník, stodola: ${mapLabel(venue, "do stodoly")}`}>
-            <ellipse className="map__hit" cx={bx} cy={by - 110} rx="140" ry="150" />
+            <ellipse className="map__hit" cx={bx - 110} cy={by - 90} rx="150" ry="150" />
             <image
               href={art("barn", "black")}
-              x={bx - 105}
-              y={by - 212}
+              x={bx - 226}
+              y={by - 196}
               width="210"
               height="210"
               className="map__img map__lm map__lm--barn map__stamp"
               style={{ "--d": "300ms" } as CSSProperties}
             />
-            <text className="map__town map__fade" x={bx} y={by - 236} textAnchor="middle">
+            <text className="map__town map__fade" x={bx - 121} y={by - 214} textAnchor="middle">
               Zlatník
             </text>
             <text className="map__sub map__fade" x={bx} y={by + 40} textAnchor="middle">
@@ -157,21 +157,21 @@ export async function Journey() {
           <circle className="map__pulse" cx={bx} cy={by} r="14" aria-hidden="true" />
           <circle className="map__pin map__drop" data-stop="barn" cx={bx} cy={by} r="8" style={{ "--d": "300ms" } as CSSProperties} />
 
-          <a data-stop="church" href={mapHref(church)} target="_blank" rel="noopener noreferrer" aria-label={`Hlinné, kostol: ${mapLabel(church, "ku kostolu")}`}>
-            <ellipse className="map__hit" cx={cx - 100} cy={cy + 70} rx="130" ry="110" />
+          <a data-stop="church" href={mapHref(church)} target="_blank" rel="noopener noreferrer" aria-label={`Skrabské, kostol: ${mapLabel(church, "ku kostolu")}`}>
+            <ellipse className="map__hit" cx={cx + 190} cy={cy - 70} rx="220" ry="100" />
             <image
               href={art("church", "black")}
-              x={cx - 196}
-              y={cy - 12}
+              x={cx + 28}
+              y={cy - 158}
               width="170"
               height="170"
               className="map__img map__lm map__stamp"
               style={{ "--d": "150ms" } as CSSProperties}
             />
-            <text className="map__town map__fade" x={cx - 206} y={cy + 52} textAnchor="end">
-              Hlinné
+            <text className="map__town map__fade" x={cx + 204} y={cy - 74}>
+              Skrabské
             </text>
-            <text className="map__sub map__fade" x={cx - 206} y={cy + 86} textAnchor="end">
+            <text className="map__sub map__fade" x={cx + 204} y={cy - 40}>
               kostol · obrad
             </text>
           </a>
@@ -189,8 +189,8 @@ export async function Journey() {
           />
         </svg>
         <figcaption className="sr-only">
-          Mapa je v mierke, sever hore. Kostol v Hlinnom, stodola v Zlatníku 4,5 km severozápadne s parkoviskom pri stodole,
-          Penzión Škorpión pri kostole v Hlinnom a Hotel Patriot vo Vranove nad Topľou 11,7 km juhovýchodne. Okolo ležia
+          Mapa je v mierke, sever hore. Kostol v Skrabskom, stodola v Zlatníku 8 km autom juhozápadne s parkoviskom pri stodole,
+          Penzión Škorpión v Hlinnom na ceste do Vranova a Hotel Patriot vo Vranove nad Topľou 18,7 km juhovýchodne. Okolo ležia
           obce, zalesnené kopce, rieka Ondava a vodná nádrž Domaša.
         </figcaption>
       </figure>
@@ -199,7 +199,7 @@ export async function Journey() {
         <ul className="journey__stops" data-rv-stagger="90">
           <li className="rv" data-stop="church" style={{ "--c": "var(--apricot)" } as CSSProperties}>
             <h3>
-              <Write text="Hlinné" />
+              <Write text="Skrabské" />
             </h3>
             <p>
               {church.name ?? "Kostol"}
@@ -356,7 +356,7 @@ function Landscape({
   });
   // the main places keep their names in large type; every other village gets a signpost, named on hover
   const signs = groups
-    .filter((g) => g.name !== "Hlinné")
+    .filter((g) => g.name !== "Skrabské")
     .map((g) => ({ name: g.name, at: placeMark(g.at, g.houses, SIGN, SIGN, room) }))
     .filter((s): s is { name: string; at: Point } => s.at !== null);
   const trees = hills.flatMap((h) => grove(h.name, project(h.at), 24, 80, room));

@@ -10,6 +10,7 @@ import type { LatLng } from "./types";
  * surveyed. Villages on a mapped road take their street from the road instead.
  */
 export const villages: { name: string; at: LatLng; houses: number; street: number; onRoad?: boolean }[] = [
+  { name: "Skrabské", at: [49.0069928, 21.5764008], houses: 24, street: 0, onRoad: true },
   { name: "Hlinné", at: [48.9510051, 21.5788503], houses: 34, street: 0, onRoad: true },
   { name: "Soľ", at: [48.9269553, 21.5982919], houses: 26, street: 150, onRoad: true },
   { name: "Rudlov", at: [48.9226749, 21.5745746], houses: 16, street: 120 },
@@ -24,7 +25,7 @@ export const villages: { name: string; at: LatLng; houses: number; street: numbe
   { name: "Slovenská Kajňa", at: [48.9666667, 21.7], houses: 18, street: 160 },
   { name: "Kvakovce", at: [48.9882392, 21.6720918], houses: 12, street: 120 },
   { name: "Michalok", at: [48.991714, 21.6330735], houses: 12, street: 30 },
-  { name: "Vyšný Žipov", at: [48.9845673, 21.5884591], houses: 14, street: 100 },
+  { name: "Vyšný Žipov", at: [48.9845673, 21.5884591], houses: 14, street: 100, onRoad: true },
 ];
 
 /** The town whose plan fills the bottom right; the Topľa runs through it. */

@@ -5,8 +5,8 @@ export const site: Site = {
   date: "2027-05-29",
   dateLabel: "29. 05. 2027",
   weekday: "sobota",
-  where: "sobota · Kostol Najsvätejšieho Srdca Ježišovho v Hlinnom · Stodola Zlatník",
+  where: "sobota · Kostol Obetovania Pána v Skrabskom · Stodola Zlatník",
   calendarTitle: "💒 Baška a Mišo svadba",
-  description: "Svadba Barbory a Michala, 29. mája 2027. Obrad v kostole v Hlinnom, oslava v Stodole Zlatník.",
+  description: "Svadba Barbory a Michala, 29. mája 2027. Obrad v kostole v Skrabskom, oslava v Stodole Zlatník.",
   intro: "Pozývame vás zdieľať s nami deň, na ktorý sa budeme pamätať celý život.",
 };

@@ -30,7 +30,7 @@ export function Closing() {
         <Names first={couple.first} second={couple.second} />
       </h2>
       <p className="close__date rv rv--write" style={d(1550)}>
-        <Write text={`${site.dateLabel} · Hlinné · Zlatník`} mode="line" />
+        <Write text={`${site.dateLabel} · Skrabské · Zlatník`} mode="line" />
       </p>
       <ul className="close__links rv rv--brush" style={d(2000)}>
         {links.map((l) => (

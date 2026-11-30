@@ -3,7 +3,7 @@
 Durable product context for the wedding website. Written 24 Oct 2026 from the couple's brief; items marked *(assumption)* await confirmation. Visual decisions are locked in DESIGN.md (24 Oct 2026); the app is `wedding-site/`.
 
 ## What this is
-A single-page wedding invitation and guest guide for the couple's own wedding on **Saturday 29 May 2027**. Church ceremony in **Hlinné** (okres Vranov nad Topľou), reception at **Stodola Zlatník** (a barn with garden, pond and flowers). Built with Next.js (App Router, TypeScript), deployed later to Vercel.
+A single-page wedding invitation and guest guide for the couple's own wedding on **Saturday 29 May 2027**. Church ceremony at **Kostol Obetovania Pána in Skrabské** (okres Vranov nad Topľou), reception at **Stodola Zlatník** (a barn with garden, pond and flowers). Built with Next.js (App Router, TypeScript), deployed later to Vercel.
 
 ## Who reads it
 Invited guests, mostly Slovak-speaking family and friends *(assumption: Slovak is the single site language)*. Many will open it on a phone from a link in a message. They already know who is getting married; they want to feel welcomed and to find the plan, the places and practical details without effort.

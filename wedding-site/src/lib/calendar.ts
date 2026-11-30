@@ -29,9 +29,9 @@ export function calendarEvent({ events, places }: Content) {
   return {
     title: site.calendarTitle,
     // The day starts at the church, so that is the event's location; the barn is in the description.
-    location: [places.church.name ?? "Kostol v Hlinnom", places.church.address ?? "Hlinné"].join(", "),
+    location: [places.church.name ?? "Kostol v Skrabskom", places.church.address ?? "Skrabské"].join(", "),
     description: [
-      `Obrad: ${[places.church.name ?? "kostol v Hlinnom", places.church.address].filter(Boolean).join(", ")}.`,
+      `Obrad: ${[places.church.name ?? "kostol v Skrabskom", places.church.address].filter(Boolean).join(", ")}.`,
       `Oslava: ${[places.venue.name ?? "Stodola Zlatník", places.venue.address].filter(Boolean).join(", ")}.`,
       siteUrl ? `Program, mapa a potvrdenie účasti: ${siteUrl}` : "Program a mapu nájdete na pozvánke.",
     ].join(" "),

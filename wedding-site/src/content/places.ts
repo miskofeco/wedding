@@ -1,17 +1,17 @@
 import type { Place } from "./types";
 
-// Hlinné has three churches; the couple confirmed the Sacred Heart one (Roman Catholic).
-// `at`: the addresses geocoded on OpenStreetMap (Nominatim), Oct 2026.
+// The ceremony moved to Skrabské's one church, the Roman Catholic Presentation of the Lord.
+// `at`: geocoded on OpenStreetMap (Nominatim): the barn Oct 2026, the church Nov 2026.
 export const places: Record<Place["id"], Place> = {
   church: {
     id: "church",
-    title: ["Sobáš", "v Hlinnom"],
-    town: "Hlinné",
-    name: "Kostol Najsvätejšieho Srdca Ježišovho",
-    address: "Hlinné 8, 094 35 Hlinné",
+    title: ["Sobáš", "v Skrabskom"],
+    town: "Skrabské",
+    name: "Kostol Obetovania Pána",
+    address: "Skrabské 150, 094 33 Skrabské",
     time: null,
-    mapUrl: "https://www.google.com/maps/search/?api=1&query=Kostol+Najsv%C3%A4tej%C5%A1ieho+Srdca+Je%C5%BEi%C5%A1ovho+Hlinn%C3%A9+8%2C+094+35+Hlinn%C3%A9",
-    at: [48.95217, 21.58077],
+    mapUrl: "https://www.google.com/maps/search/?api=1&query=Kostol+Obetovania+P%C3%A1na%2C+Skrabsk%C3%A9+150%2C+094+33+Skrabsk%C3%A9",
+    at: [49.00772, 21.57673],
   },
   venue: {
     id: "venue",
