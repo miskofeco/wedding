@@ -401,6 +401,8 @@
   .stop:has(.stop__card:hover) .stop__pin { transform: scale(1.25); }
 }
 .stop__dist { font-weight: 600; }
+.stop__reserved { display: flex; align-items: flex-start; gap: 12px; margin-top: 4px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--butter) 55%, var(--white)); font-size: var(--text-small); }
+.stop__reserved svg { flex: none; width: 24px; height: 24px; margin-top: 1px; }
 .stop__addr { font-size: var(--text-small); }
 .stop__card a { justify-self: start; }
 .stop--morning .stop__pin { background: var(--white); }

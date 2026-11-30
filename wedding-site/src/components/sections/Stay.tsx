@@ -22,7 +22,7 @@ export function Stay() {
           <p className="lead rv rv--write" style={{ "--d": "850ms" } as CSSProperties}>
             <Write
               mode="prose"
-              text={tie("Zábava potrvá do noci, a tak sme pre vás vybrali zopár miest na prespanie blízko stodoly. Ráno sa potom nikam neponáhľajte.")}
+              text={tie("Zábava potrvá do rána, a tak sme pre vás vybrali zopár miest na prespanie blízko stodoly. Ráno sa potom nikam neponáhľajte.")}
             />
           </p>
         </div>
@@ -38,6 +38,15 @@ export function Stay() {
                   {s.address && <p className="stop__addr">{s.address}</p>}
                   {s.distanceKm !== null && <p className="stop__dist">{formatKm(s.distanceKm)} od Stodoly Zlatník</p>}
                   {s.note && <p>{tie(s.note)}</p>}
+                  {s.reserved && (
+                    <p className="stop__reserved">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="8" cy="15" r="4.5" />
+                        <path d="M11.2 11.8 20 3m-3 3 3 3m-6-0 2.2 2.2" />
+                      </svg>
+                      <span>{tie(s.reserved)}</span>
+                    </p>
+                  )}
                   {s.url && (
                     <a className="link" href={s.url} target="_blank" rel="noopener noreferrer">
                       Webová stránka<span className="sr-only"> {s.name} (otvorí sa v novom okne)</span>

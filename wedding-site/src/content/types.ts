@@ -95,6 +95,8 @@ export interface Stay {
   /** Driving distance to the barn. */
   distanceKm: Pending<number>;
   note: Pending<string>;
+  /** Set when the whole place is held for the guests: shown as a callout with an icon. */
+  reserved?: string;
   url: Pending<string>;
   /** Geocoded address; `null` for beds in the barn's own grounds (shown on the venue plan instead). */
   at: Pending<LatLng>;
