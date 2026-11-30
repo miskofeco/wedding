@@ -1,7 +1,8 @@
 // Guest records as /admin sees them, and the arithmetic over them: who is
 // coming, which invitation an answer belongs to, who still owes a reply.
 // Pure and safe for the client (no secrets, no database).
-import type { RsvpAnswer } from "./rsvp";
+import { fold, nameKey, suggestInvites, type Suggestion } from "./match";
+import type { RsvpAnswer, StayInterest } from "./rsvp";
 
 export interface StoredAnswer extends RsvpAnswer {
   id: string;
@@ -54,7 +55,7 @@ export function parseInvite(form: FormData):
   const membersRaw = form.get("members");
   const members = (typeof membersRaw === "string" ? membersRaw.split(/\r?\n|,/) : [])
     .map((m) => line(m, INVITE_LIMITS.household))
-    .filter((m) => m.length > 0);
+    .filter((m, i, all) => m.length > 0 && all.findIndex((x) => fold(x) === fold(m)) === i);
   const expectedRaw = line(form.get("expected"), 3);
   const expected = expectedRaw === "" ? Math.max(1, members.length) : Number.parseInt(expectedRaw, 10);
   const side = form.get("side");
@@ -64,6 +65,8 @@ export function parseInvite(form: FormData):
   if (members.length > INVITE_LIMITS.members) errors.members = `Najviac ${INVITE_LIMITS.members} mien.`;
   if (!Number.isInteger(expected) || expected < 1 || expected > INVITE_LIMITS.expectedMax)
     errors.expected = `Zadajte počet od 1 do ${INVITE_LIMITS.expectedMax}.`;
+  else if (expected < members.length)
+    errors.expected = `Na pozvánke je ${members.length} mien. Zvýšte počet, alebo mená skráťte.`;
   if (!isSide(side)) errors.side = "Vyberte stranu.";
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
@@ -81,97 +84,207 @@ export function parseInvite(form: FormData):
 }
 
 /**
- * Bulk entry: one household per line, „Novákovci; 4“ or „Ján Novák, Eva Nováková“.
- * With a number, the text before it is the household; without, the names are the
- * members and the household is the first name.
+ * Bulk entry: one household per line, „Novákovci; 4“ (also „Novákovci - 4“,
+ * „Novákovci (4)“, a tab from a spreadsheet) or „Ján Novák, Eva Nováková“.
+ * With a number, the text before it is the household; without, the names are
+ * the members and the household is the first name. A household already in
+ * `existing`, or twice in the text, is skipped.
  */
-export function parseBulk(text: string, side: Side, group: string): InviteInput[] {
-  return text
+export function parseBulk(text: string, side: Side, group: string, existing: string[] = []): { items: InviteInput[]; skipped: string[] } {
+  const known = new Set(existing.map(nameKey));
+  const skipped: string[] = [];
+  const items = text
     .split(/\r?\n/)
-    .map((l) => l.replace(/[\u0000-\u001F\u007F]/g, " ").trim())
+    .map((l) => l.normalize("NFC").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, " ").trim())
     .filter((l) => l.length >= 2)
     .slice(0, 300)
     .map((l) => {
-      const m = l.match(/^(.*?)[;\t]\s*(\d{1,2})\s*$/);
-      const head = (m ? m[1] : l).trim();
-      const members = m ? [] : head.split(",").map((s) => s.trim()).filter(Boolean);
+      const m = l.match(/^(.*?)(?:\s*[;\t|]\s*|\s+[-–]\s+|\s*\(\s*)(\d{1,2})\s*\)?\s*$/);
+      const head = (m ? m[1] : l).replace(/\t/g, " ").trim();
+      const members = m ? [] : head.split(/,|;|\t/).map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
       const expected = m ? Number(m[2]) : Math.max(1, members.length);
       return {
-        household: (m ? head : members[0] ?? head).slice(0, INVITE_LIMITS.household),
+        household: (m ? head : members[0] ?? head).replace(/\s+/g, " ").slice(0, INVITE_LIMITS.household),
         members: members.slice(0, INVITE_LIMITS.members).map((s) => s.slice(0, INVITE_LIMITS.household)),
-        expected: Math.min(INVITE_LIMITS.expectedMax, Math.max(1, expected)),
+        expected: Math.min(INVITE_LIMITS.expectedMax, Math.max(1, expected, members.length)),
         side,
         group: group.slice(0, INVITE_LIMITS.group),
         contact: "",
         note: "",
       };
     })
-    .filter((i) => i.household.length >= 2);
+    .filter((i) => {
+      if (i.household.length < 2) return false;
+      const k = nameKey(i.household);
+      if (known.has(k)) {
+        skipped.push(i.household);
+        return false;
+      }
+      known.add(k);
+      return true;
+    });
+  return { items, skipped };
 }
 
-/** Lower case without diacritics, single spaces: „Ján  Novák“ and „jan novak“ match. */
-export const fold = (s: string) =>
-  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+export { fold } from "./match";
 
 export type InviteStatus = "coming" | "declined" | "waiting";
+export type LinkHow = "manual" | "name";
 
-export interface Linked {
-  /** Answer id → invite id (manual first, then a unique name match). */
-  inviteOf: Map<string, string>;
-  /** Invite id → its answers. */
-  answersOf: Map<string, StoredAnswer[]>;
-  /** How each answer got its invite. */
-  how: Map<string, "manual" | "name">;
+/** One person coming, after duplicates are dropped. */
+export interface Person {
+  name: string;
+  kid: boolean;
+  /** The respondent who answered for this person. */
+  household: string;
+  answerId: string;
+  inviteId: string | null;
+  /** This person's diet note; for answers from before per-person notes, the household's text. */
+  dietary: string;
+  side: Side | null;
+  group: string;
+}
+
+/** Something the couple should look at: the numbers can't settle it alone. */
+export type Review =
+  /** No invitation matched the names; `suggestions` are the likely ones. */
+  | { kind: "unlinked"; answerId: string }
+  /** The same name is on more than one invitation. */
+  | { kind: "ambiguous"; answerId: string }
+  /** Two answers name the same people; the newer one is counted. */
+  | { kind: "duplicate"; inviteId: string | null; answerIds: string[]; people: string[] }
+  /** One answer says yes and another no for the same invitation. */
+  | { kind: "conflict"; inviteId: string; answerIds: string[] }
+  /** More people coming than the invitation is for. */
+  | { kind: "over"; inviteId: string; coming: number; expected: number };
+
+export interface InviteState {
+  status: InviteStatus;
+  /** People counted as coming on this invitation. */
+  coming: number;
+  answerIds: string[];
 }
 
 /**
- * Matches answers to invitations. An answer assigned by hand keeps its invite;
- * otherwise any of its names (respondent or party) that equals a name on exactly
- * one invitation, or that invitation's household, links it.
+ * Who is coming, worked out once. Plain objects only, so it can be passed to
+ * client components as it is. Every number on /admin and every export reads it.
  */
-export function linkAnswers(answers: StoredAnswer[], invites: Invite[]): Linked {
+export interface Guests {
+  /** Answer id → invitation id (by hand, or an exact name on exactly one invitation). */
+  inviteOf: Record<string, string>;
+  how: Record<string, LinkHow>;
+  /** Likely invitations for answers without one, best first. */
+  suggestions: Record<string, Suggestion[]>;
+  invites: Record<string, InviteState>;
+  /** Everyone coming, each person once: a person named in two answers counts from the newer one. */
+  people: Person[];
+  /** Answer id → how many people are counted from it. */
+  counted: Record<string, number>;
+  reviews: Review[];
+}
+
+const personKey = (name: string, fallback: string) => nameKey(name) || fallback;
+const newestFirst = (a: StoredAnswer, b: StoredAnswer) => b.submittedAt.localeCompare(a.submittedAt) || b.id.localeCompare(a.id);
+
+/**
+ * Links answers to invitations and counts people. An answer assigned by hand
+ * keeps its invitation; otherwise it links only when one of its names is
+ * exactly (in any order, without diacritics or titles) a name or the household
+ * on one invitation. Weaker matches („Hanka“ for „Hana“, the surname alone)
+ * never link on their own: they become suggestions to confirm.
+ */
+export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guests {
   const byId = new Map(invites.map((i) => [i.id, i]));
-  const byName = new Map<string, Set<string>>();
-  for (const inv of invites) {
-    for (const n of [inv.household, ...inv.members]) {
-      const k = fold(n);
-      if (k.length < 2) continue;
-      if (!byName.has(k)) byName.set(k, new Set());
-      byName.get(k)!.add(inv.id);
-    }
-  }
-  const inviteOf = new Map<string, string>();
-  const how = new Map<string, "manual" | "name">();
+  const inviteOf: Record<string, string> = {};
+  const how: Record<string, LinkHow> = {};
+  const suggestions: Record<string, Suggestion[]> = {};
+  const reviews: Review[] = [];
+
   for (const a of answers) {
     if (a.inviteId && byId.has(a.inviteId)) {
-      inviteOf.set(a.id, a.inviteId);
-      how.set(a.id, "manual");
+      inviteOf[a.id] = a.inviteId;
+      how[a.id] = "manual";
       continue;
     }
-    const hits = new Set<string>();
-    for (const n of [a.name, ...a.party]) byName.get(fold(n))?.forEach((id) => hits.add(id));
-    if (hits.size === 1) {
-      inviteOf.set(a.id, [...hits][0]);
-      how.set(a.id, "name");
+    if (invites.length === 0) continue;
+    const found = suggestInvites([a.name, ...a.party], invites);
+    const exact = found.filter((s) => s.kind === "exact");
+    if (exact.length === 1) {
+      inviteOf[a.id] = exact[0].inviteId;
+      how[a.id] = "name";
+      continue;
     }
+    suggestions[a.id] = found.slice(0, 4);
+    reviews.push(exact.length > 1 ? { kind: "ambiguous", answerId: a.id } : { kind: "unlinked", answerId: a.id });
   }
-  const answersOf = new Map<string, StoredAnswer[]>();
+
+  // People, newest answer first, so a correction sent later wins.
+  const people: Person[] = [];
+  const counted: Record<string, number> = {};
+  const seen = new Map<string, string>(); // unit|person → answer id
+  const repeats = new Map<string, { inviteId: string | null; answerIds: Set<string>; people: string[] }>();
+  for (const a of [...answers].filter((x) => x.attending).sort(newestFirst)) {
+    const inviteId = inviteOf[a.id] ?? null;
+    const inv = inviteId ? byId.get(inviteId) : undefined;
+    const unit = inviteId ?? "none";
+    const names = a.party.length ? a.party : [a.name];
+    const perPerson = a.diets.some(Boolean) || a.dietary === "";
+    const mine: Person[] = [];
+    names.forEach((name, i) => {
+      const k = `${unit}|${personKey(name, `${a.id}#${i}`)}`;
+      const first = seen.get(k);
+      if (first) {
+        const r = repeats.get(`${unit}|${first}`) ?? { inviteId, answerIds: new Set([first]), people: [] };
+        r.answerIds.add(a.id);
+        r.people.push(name);
+        repeats.set(`${unit}|${first}`, r);
+        return;
+      }
+      seen.set(k, a.id);
+      mine.push({
+        name,
+        kid: a.kids[i] === true,
+        household: a.name,
+        answerId: a.id,
+        inviteId,
+        dietary: perPerson ? (a.diets[i] ?? "") : a.dietary,
+        side: inv?.side ?? null,
+        group: inv?.group ?? "",
+      });
+    });
+    counted[a.id] = mine.length;
+    people.push(...mine);
+  }
+  for (const a of answers) counted[a.id] ??= 0;
+  for (const r of repeats.values()) reviews.push({ kind: "duplicate", inviteId: r.inviteId, answerIds: [...r.answerIds], people: r.people });
+
+  // Each invitation: its answers, who is coming, and what doesn't add up.
+  const states: Record<string, InviteState> = {};
+  for (const inv of invites) states[inv.id] = { status: "waiting", coming: 0, answerIds: [] };
   for (const a of answers) {
-    const id = inviteOf.get(a.id);
-    if (!id) continue;
-    if (!answersOf.has(id)) answersOf.set(id, []);
-    answersOf.get(id)!.push(a);
+    const id = inviteOf[a.id];
+    if (id) states[id].answerIds.push(a.id);
   }
-  return { inviteOf, answersOf, how };
+  for (const p of people) if (p.inviteId) states[p.inviteId].coming++;
+  const answerById = new Map(answers.map((a) => [a.id, a]));
+  for (const inv of invites) {
+    const st = states[inv.id];
+    if (st.answerIds.length === 0) continue;
+    st.status = st.coming > 0 ? "coming" : "declined";
+    const own = st.answerIds.map((id) => answerById.get(id)!);
+    if (own.some((a) => a.attending) && own.some((a) => !a.attending)) reviews.push({ kind: "conflict", inviteId: inv.id, answerIds: st.answerIds });
+    if (st.coming > inv.expected) reviews.push({ kind: "over", inviteId: inv.id, coming: st.coming, expected: inv.expected });
+  }
+
+  return { inviteOf, how, suggestions, invites: states, people, counted, reviews };
 }
 
-export function inviteStatus(answers: StoredAnswer[] | undefined): { status: InviteStatus; coming: number } {
-  if (!answers?.length) return { status: "waiting", coming: 0 };
-  const coming = answers.filter((a) => a.attending).reduce((n, a) => n + a.guests, 0);
-  return { status: coming > 0 ? "coming" : "declined", coming };
+/** The answers that give an answer's review its place on the screen. */
+export function reviewAnswers(r: Review): string[] {
+  return "answerId" in r ? [r.answerId] : "answerIds" in r ? r.answerIds : [];
 }
 
-const kidsIn = (a: StoredAnswer) => (a.attending ? a.kids.filter(Boolean).length : 0);
+const isKid = (p: Person) => p.kid;
 
 export interface SideSummary {
   invited: number;
@@ -182,11 +295,13 @@ export interface SideSummary {
 
 export interface Summary {
   answers: number;
+  /** Invitations (or, without one, answers) with someone coming. */
   households: number;
   declinedHouseholds: number;
   guests: number;
   adults: number;
   kids: number;
+  /** People with a diet or allergy note. */
   diets: number;
   /** Households coming that would like the guesthouse, and how many people they are. */
   stayHouseholds: number;
@@ -197,53 +312,95 @@ export interface Summary {
   waitingPeople: number;
   /** Answers not linked to any invitation. */
   unlinked: number;
+  /** Things to look at (see `Review`). */
+  reviews: number;
   /** People per side; answers without an invitation are counted under `none`. */
   sides: Record<Side | "none", SideSummary>;
 }
 
-export function summarize(answers: StoredAnswer[], invites: Invite[], linked = linkAnswers(answers, invites)): Summary {
-  const coming = answers.filter((a) => a.attending);
-  const guests = coming.reduce((n, a) => n + a.guests, 0);
-  const kids = coming.reduce((n, a) => n + kidsIn(a), 0);
+/** A household for the guesthouse list: an invitation, or an answer without one. */
+export interface StayUnit {
+  key: string;
+  label: string;
+  answerId: string;
+  inviteId: string | null;
+  people: number;
+  names: string[];
+  contact: string;
+  stay: StayInterest;
+}
+
+/**
+ * Households coming, with the guesthouse answer of their newest answer.
+ * People are the ones counted for that household, so duplicates don't add beds.
+ */
+export function stayUnits(answers: StoredAnswer[], invites: Invite[], g = resolveGuests(answers, invites)): StayUnit[] {
+  const byId = new Map(invites.map((i) => [i.id, i]));
+  const units = new Map<string, StayUnit>();
+  for (const a of [...answers].filter((x) => x.attending && (g.counted[x.id] ?? 0) > 0).sort(newestFirst)) {
+    const inviteId = g.inviteOf[a.id] ?? null;
+    const key = inviteId ?? a.id;
+    const inv = inviteId ? byId.get(inviteId) : undefined;
+    if (!units.has(key))
+      units.set(key, { key, label: inv?.household ?? a.name, answerId: a.id, inviteId, people: 0, names: [], contact: inv?.contact ?? "", stay: a.stay });
+  }
+  for (const p of g.people) {
+    const u = units.get(p.inviteId ?? p.answerId);
+    if (!u) continue;
+    u.people++;
+    u.names.push(p.name);
+  }
+  return [...units.values()];
+}
+
+export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolveGuests(answers, invites)): Summary {
+  const kids = g.people.filter(isKid).length;
   const empty = (): SideSummary => ({ invited: 0, coming: 0, declined: 0, waiting: 0 });
   const sides: Summary["sides"] = { bride: empty(), groom: empty(), both: empty(), none: empty() };
   let waitingHouseholds = 0;
   let waitingPeople = 0;
+  let declinedHouseholds = 0;
   for (const inv of invites) {
     const s = sides[inv.side];
     s.invited += inv.expected;
-    const own = linked.answersOf.get(inv.id);
-    const st = inviteStatus(own);
+    const st = g.invites[inv.id];
     if (st.status === "waiting") {
       waitingHouseholds++;
       waitingPeople += inv.expected;
       s.waiting += inv.expected;
     } else {
+      if (st.status === "declined") declinedHouseholds++;
       s.coming += st.coming;
       // People invited but not coming: the declined household, or the part of one that won't come.
       s.declined += Math.max(0, inv.expected - st.coming);
     }
   }
-  for (const a of answers) {
-    if (linked.inviteOf.has(a.id)) continue;
-    if (a.attending) sides.none.coming += a.guests;
-    else sides.none.declined += 1;
+  const loose = answers.filter((a) => !g.inviteOf[a.id]);
+  for (const a of loose) {
+    if (a.attending) sides.none.coming += g.counted[a.id] ?? 0;
+    else {
+      sides.none.declined += 1;
+      declinedHouseholds++;
+    }
   }
+  const units = stayUnits(answers, invites, g);
+  const staying = units.filter((u) => u.stay === "yes");
   return {
     answers: answers.length,
-    households: coming.length,
-    declinedHouseholds: answers.length - coming.length,
-    guests,
-    adults: guests - kids,
+    households: units.length,
+    declinedHouseholds,
+    guests: g.people.length,
+    adults: g.people.length - kids,
     kids,
-    diets: coming.filter((a) => a.dietary.trim() !== "").length,
-    stayHouseholds: coming.filter((a) => a.stay === "yes").length,
-    stayPeople: coming.filter((a) => a.stay === "yes").reduce((n, a) => n + a.guests, 0),
+    diets: g.people.filter((p) => p.dietary.trim() !== "").length,
+    stayHouseholds: staying.length,
+    stayPeople: staying.reduce((n, u) => n + u.people, 0),
     invitedHouseholds: invites.length,
     invitedPeople: invites.reduce((n, i) => n + i.expected, 0),
     waitingHouseholds,
     waitingPeople,
-    unlinked: answers.filter((a) => !linked.inviteOf.has(a.id)).length,
+    unlinked: invites.length ? loose.length : 0,
+    reviews: g.reviews.length,
     sides,
   };
 }
@@ -264,8 +421,11 @@ export interface DayCount {
   people: number;
 }
 
-/** Replies per day (Slovak time), from the first reply to `until`, with no gaps. */
-export function repliesByDay(answers: StoredAnswer[], until = new Date()): DayCount[] {
+/**
+ * Replies per day (Slovak time), from the first reply to `until`, with no gaps.
+ * People come from `counted` (see `resolveGuests`), so the last day's total is the head count.
+ */
+export function repliesByDay(answers: StoredAnswer[], until = new Date(), counted?: Record<string, number>): DayCount[] {
   if (answers.length === 0) return [];
   const per = new Map<string, { yes: number; no: number; people: number }>();
   for (const a of answers) {
@@ -274,7 +434,7 @@ export function repliesByDay(answers: StoredAnswer[], until = new Date()): DayCo
     const e = per.get(d) ?? { yes: 0, no: 0, people: 0 };
     if (a.attending) {
       e.yes++;
-      e.people += a.guests;
+      e.people += counted ? (counted[a.id] ?? 0) : a.guests;
     } else e.no++;
     per.set(d, e);
   }
@@ -293,38 +453,14 @@ export function repliesByDay(answers: StoredAnswer[], until = new Date()): DayCo
   return out;
 }
 
-export interface Person {
-  name: string;
-  kid: boolean;
-  /** The respondent who answered for this person. */
-  household: string;
-  answerId: string;
-  /** This person's diet note; for answers from before per-person notes, the household's text. */
-  dietary: string;
-  side: Side | null;
-  group: string;
+/** Everyone coming, one row per person, each person once (see `resolveGuests`). */
+export function peopleComing(answers: StoredAnswer[], invites: Invite[], g = resolveGuests(answers, invites)): Person[] {
+  return g.people;
 }
 
-/** Everyone coming, one row per person, respondent first in each household. */
-export function peopleComing(answers: StoredAnswer[], invites: Invite[], linked = linkAnswers(answers, invites)): Person[] {
-  const byId = new Map(invites.map((i) => [i.id, i]));
-  return answers
-    .filter((a) => a.attending)
-    .flatMap((a) => {
-      const inv = byId.get(linked.inviteOf.get(a.id) ?? "");
-      const names = a.party.length ? a.party : [a.name];
-      const perPerson = a.diets.some(Boolean) || a.dietary === "";
-      return names.map((name, i) => ({
-        name,
-        kid: a.kids[i] === true,
-        household: a.name,
-        answerId: a.id,
-        dietary: perPerson ? (a.diets[i] ?? "") : a.dietary,
-        side: inv?.side ?? null,
-        group: inv?.group ?? "",
-      }));
-    });
-}
+/** Words that usually mean an allergy rather than a preference, for the kitchen's attention. */
+const ALLERGY = /alerg|anafyl|celiak|lepok|lepk|gluten|orech|arasid|laktoz|mliek|vajc|ryb|morsk|krevet|sezam|horcic|zeler|soj|histamin|epipen|intoler/;
+export const looksLikeAllergy = (note: string) => ALLERGY.test(fold(note));
 
 /** Days from `now` (Slovak date) to an ISO day; negative once it has passed. */
 export function daysUntil(isoDay: string, now = new Date()): number {

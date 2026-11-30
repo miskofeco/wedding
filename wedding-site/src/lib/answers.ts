@@ -22,7 +22,12 @@ const list = <T>(v: unknown, pick: (x: unknown) => T): T[] => {
 };
 
 export function toAnswer(r: Row): StoredAnswer {
-  const party = list(r.party, String);
+  const attending = Number(r.attending) === 1;
+  // A row edited by hand (or a broken cell) can't make the counts disagree with the names:
+  // someone coming has at least the respondent, and as many guests as names.
+  // (Blank names keep their place, so kids and diets stay paired with the right person.)
+  const named = list(r.party, String);
+  const party = attending ? (named.length ? named : [str(r.name)]) : [];
   const kids = list(r.kids, (k) => k === true);
   const diets = list(r.diets, (d) => (typeof d === "string" ? d : ""));
   return {
@@ -33,8 +38,8 @@ export function toAnswer(r: Row): StoredAnswer {
     inviteId: str(r.invite_id) || null,
     sheetPending: Number(r.sheet_pending) === 1,
     name: str(r.name),
-    attending: Number(r.attending) === 1,
-    guests: Number(r.guests) || 0,
+    attending,
+    guests: party.length,
     party,
     kids: party.map((_, i) => kids[i] === true),
     diets: party.map((_, i) => diets[i] ?? ""),

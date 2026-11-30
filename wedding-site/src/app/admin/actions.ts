@@ -9,7 +9,7 @@ import { dbConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/limit";
 import { parseRsvp } from "@/lib/rsvp";
 import { createAnswer, deleteAnswer, setAnswerInvite, updateAnswer, type StoreResult } from "@/lib/answers";
-import { createInvites, deleteInvite, markReminded, updateInvite } from "@/lib/invites";
+import { createInvites, deleteInvite, listInvites, markReminded, updateInvite } from "@/lib/invites";
 import { check, resetContent, saveContent } from "@/lib/content";
 import { syncPending } from "@/lib/mirror";
 import { isSide, parseBulk, parseInvite } from "@/lib/records";
@@ -110,7 +110,14 @@ export async function assignInvite(_prev: AdminFormState, form: FormData): Promi
   await requireAdmin();
   const answerId = id(form);
   if (!answerId) return { status: "error", errors: {}, message: "Chýba ID odpovede.", at: stamp() };
-  const result = await setAnswerInvite(answerId, id(form, "invite") || null);
+  const inviteId = id(form, "invite") || null;
+  if (inviteId) {
+    // A stale screen may offer an invitation deleted meanwhile.
+    const current = await listInvites();
+    if (!current.ok) return { status: "error", errors: {}, message: storeMessage[current.error], at: stamp() };
+    if (!current.data.some((i) => i.id === inviteId)) return { status: "error", errors: {}, message: storeMessage.not_found, at: stamp() };
+  }
+  const result = await setAnswerInvite(answerId, inviteId);
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };
@@ -135,12 +142,21 @@ export async function addInvitesInBulk(_prev: InviteFormState, form: FormData): 
   const side = form.get("side");
   const group = form.get("group");
   if (!isSide(side)) return { status: "invalid", errors: { side: "Vyberte stranu." }, at: stamp() };
-  const items = parseBulk(typeof text === "string" ? text : "", side, typeof group === "string" ? group.trim() : "");
-  if (items.length === 0) return { status: "invalid", errors: { household: "Napíšte aspoň jednu domácnosť na riadok." }, at: stamp() };
+  const current = await listInvites();
+  if (!current.ok) return { status: "error", errors: {}, message: storeMessage[current.error], at: stamp() };
+  const { items, skipped } = parseBulk(
+    typeof text === "string" ? text : "",
+    side,
+    typeof group === "string" ? group.trim() : "",
+    current.data.map((i) => i.household),
+  );
+  const already = skipped.length ? ` Už v zozname, preskočené: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ` a ďalšie (${skipped.length - 5})` : ""}.` : "";
+  if (items.length === 0)
+    return { status: "invalid", errors: { household: skipped.length ? `Nič nové.${already}` : "Napíšte aspoň jednu domácnosť na riadok." }, at: stamp() };
   const result = await createInvites(items);
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
-  return { status: "saved", errors: {}, message: `Pridané: ${items.length}`, at: stamp() };
+  return { status: "saved", errors: {}, message: `Pridané: ${items.length}.${already}`, at: stamp() };
 }
 
 export async function removeInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {

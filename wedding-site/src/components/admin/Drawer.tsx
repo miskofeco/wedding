@@ -6,6 +6,8 @@ import { Icon } from "./Icon";
 /**
  * A side panel on a native <dialog>: focus stays inside, Escape and the
  * backdrop close it, and focus returns to the control that opened it.
+ * Focus starts on the title, not the first field, so a phone doesn't open
+ * its keyboard and nothing shows a ring the person didn't ask for.
  */
 export function Drawer({
   open,
@@ -21,10 +23,14 @@ export function Drawer({
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      titleRef.current?.focus({ preventScroll: true });
+    }
     if (!open && d.open) d.close();
   }, [open]);
 
@@ -43,7 +49,9 @@ export function Drawer({
         <div className="adm-drawer__inner">
           <header className="adm-drawer__head">
             <div>
-              <h2 id="drawer-title">{title}</h2>
+              <h2 id="drawer-title" ref={titleRef} tabIndex={-1}>
+                {title}
+              </h2>
               {sub && <p className="adm-drawer__sub">{sub}</p>}
             </div>
             <button type="button" className="adm-icon-btn" onClick={onClose} aria-label="Zavrieť">

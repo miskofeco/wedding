@@ -24,17 +24,18 @@ export default async function InvitesPage({ searchParams }: { searchParams: Prom
             : "Kto je pozvaný a kto ešte neodpovedal"
         }
       />
-      {s.unlinked > 0 && board.invites.length > 0 && (
+      {s.unlinked > 0 && (
         <Notice tone="info">
-          {s.unlinked} {plural(s.unlinked, ["odpoveď sa nepodarilo", "odpovede sa nepodarilo", "odpovedí sa nepodarilo"])} priradiť podľa mena.
-          Priraďte ich v <a href="/admin/odpovede">Odpovediach</a> (filter „Bez pozvánky“).
+          {s.unlinked} {plural(s.unlinked, ["odpoveď sa nepodarilo", "odpovede sa nepodarilo", "odpovedí sa nepodarilo"])} priradiť podľa mena.{" "}
+          <a href="/admin/odpovede?filter=bez">Priradiť v Odpovediach</a>
         </Notice>
       )}
       <InvitesTable
         invites={board.invites}
         answers={board.answers}
-        inviteOf={board.inviteOf}
+        guests={board.guests}
         initialStatus={q.stav === "caka" ? "waiting" : "all"}
+        initialOpen={typeof q.id === "string" && board.invites.some((i) => i.id === q.id) ? q.id : null}
         couple={`${site.couple.first} a ${site.couple.second}`}
         weddingDay={site.date}
         deadline={content.details.deadline}

@@ -4,16 +4,15 @@ import { listAnswers } from "@/lib/answers";
 import { requireAdmin } from "@/lib/auth";
 import { dbConfigured } from "@/lib/db";
 import { listInvites } from "@/lib/invites";
-import { linkAnswers, summarize, type Invite, type StoredAnswer } from "@/lib/records";
+import { resolveGuests, stayUnits, summarize, type Guests, type Invite, type StayUnit, type StoredAnswer } from "@/lib/records";
 import { sheetConfigured } from "@/lib/sheet";
 
 export interface Board {
   answers: StoredAnswer[];
   invites: Invite[];
-  /** Answer id → invite id. */
-  inviteOf: Record<string, string>;
-  /** Answer id → how it was linked. */
-  linkedBy: Record<string, "manual" | "name">;
+  /** Links, head counts and what to review (records.ts `resolveGuests`). */
+  guests: Guests;
+  stay: StayUnit[];
   summary: ReturnType<typeof summarize>;
   db: "ok" | "not_configured" | "failed";
   sheet: { configured: boolean; pending: number; url: string | null };
@@ -26,14 +25,14 @@ export const loadBoard = cache(async (): Promise<Board> => {
   const [a, i] = await Promise.all([listAnswers(), listInvites()]);
   const answers = a.ok ? a.data : [];
   const invites = i.ok ? i.data : [];
-  const linked = linkAnswers(answers, invites);
+  const guests = resolveGuests(answers, invites);
   const viewUrl = process.env.RSVP_SHEET_VIEW_URL ?? "";
   return {
     answers,
     invites,
-    inviteOf: Object.fromEntries(linked.inviteOf),
-    linkedBy: Object.fromEntries(linked.how),
-    summary: summarize(answers, invites, linked),
+    guests,
+    stay: stayUnits(answers, invites, guests),
+    summary: summarize(answers, invites, guests),
     db: !dbConfigured() ? "not_configured" : a.ok && i.ok ? "ok" : "failed",
     sheet: {
       configured: sheetConfigured(),

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fold, linkAnswers, parseBulk, peopleComing, repliesByDay, summarize, toCsv, type Invite, type StoredAnswer } from "../src/lib/records.ts";
+import { fold, looksLikeAllergy, parseBulk, parseInvite, peopleComing, repliesByDay, resolveGuests, stayUnits, summarize, toCsv, type Invite, type StoredAnswer } from "../src/lib/records.ts";
 
 const answer = (over: Partial<StoredAnswer>): StoredAnswer => ({
   id: "a1",
@@ -42,14 +42,65 @@ test("fold ignores case, diacritics and extra spaces", () => {
 
 test("answers link to invitations by name, unless assigned by hand", () => {
   const invites = [invite({}), invite({ id: "i2", household: "Kováčovci", members: ["Eva Kováčová"] })];
-  const byName = linkAnswers([answer({})], invites);
-  assert.equal(byName.inviteOf.get("a1"), "i1");
-  assert.equal(byName.how.get("a1"), "name");
-  const manual = linkAnswers([answer({ inviteId: "i2" })], invites);
-  assert.equal(manual.inviteOf.get("a1"), "i2");
-  // A name on two invitations is ambiguous: no automatic link.
-  const twice = linkAnswers([answer({})], [invite({}), invite({ id: "i3", members: ["Jana Nováková"] })]);
-  assert.equal(twice.inviteOf.has("a1"), false);
+  const byName = resolveGuests([answer({})], invites);
+  assert.equal(byName.inviteOf.a1, "i1");
+  assert.equal(byName.how.a1, "name");
+  const manual = resolveGuests([answer({ inviteId: "i2" })], invites);
+  assert.equal(manual.inviteOf.a1, "i2");
+  assert.equal(manual.how.a1, "manual");
+  // A name on two invitations is ambiguous: no automatic link, both offered.
+  const twice = resolveGuests([answer({})], [invite({}), invite({ id: "i3", members: ["Jana Nováková"] })]);
+  assert.equal(twice.inviteOf.a1, undefined);
+  assert.deepEqual(twice.suggestions.a1.map((s) => s.inviteId).sort(), ["i1", "i3"]);
+  assert.equal(twice.reviews[0].kind, "ambiguous");
+});
+
+test("names in another order, without diacritics or with a title still link", () => {
+  const invites = [invite({ members: ["Cyril Vzor", "Dana Vzorová"] })];
+  for (const name of ["Vzor Cyril", "cyril vzor", "Ing. Cyril Vzor"]) {
+    const g = resolveGuests([answer({ name, party: [name], guests: 1, kids: [false], diets: [""] })], invites);
+    assert.equal(g.inviteOf.a1, "i1", name);
+  }
+  // Any guest named on the invitation links it, not only the respondent.
+  const g = resolveGuests([answer({ name: "Emka", party: ["Emka", "Dana Vzorova"] })], invites);
+  assert.equal(g.inviteOf.a1, "i1");
+});
+
+test("a nickname or the surname alone is only a suggestion", () => {
+  const invites = [invite({ id: "u", household: "Ukážkovci", members: ["Hana Ukážková", "Gabriel Ukážka"] }), invite({ id: "o" , household: "Iní", members: ["Ján Iný"]})];
+  const g = resolveGuests([answer({ name: "Hanka Ukážková", party: ["Hanka Ukážková"], guests: 1, kids: [false], diets: [""] })], invites);
+  assert.equal(g.inviteOf.a1, undefined, "never linked without a confirmation");
+  assert.deepEqual(g.suggestions.a1.map((s) => [s.inviteId, s.kind]), [["u", "similar"]]);
+  assert.deepEqual(g.reviews, [{ kind: "unlinked", answerId: "a1" }]);
+  assert.equal(g.invites.u.status, "waiting");
+});
+
+test("a household answering twice counts its people once, from the newer answer", () => {
+  const invites = [invite({ expected: 2, members: ["Jana Nováková", "Peter Novák"] })];
+  const older = answer({ id: "a1", diets: ["", ""], submittedAt: "2026-10-03T10:00:00.000Z" });
+  const newer = answer({ id: "a2", name: "Peter Novák", party: ["Peter Novák", "Jana Novakova"], kids: [false, false], diets: ["bez laktózy", ""], submittedAt: "2026-10-04T10:00:00.000Z" });
+  const g = resolveGuests([older, newer], invites);
+  assert.equal(g.people.length, 2);
+  assert.deepEqual(g.counted, { a1: 0, a2: 2 });
+  assert.equal(g.invites.i1.coming, 2);
+  assert.equal(g.people.find((p) => p.name === "Peter Novák")?.dietary, "bez laktózy");
+  const dup = g.reviews.find((r) => r.kind === "duplicate");
+  assert.ok(dup && dup.kind === "duplicate" && dup.answerIds.sort().join() === "a1,a2");
+  const s = summarize([older, newer], invites, g);
+  assert.equal(s.guests, 2);
+  assert.equal(s.households, 1);
+  assert.equal(s.sides.bride.coming, 2);
+  // The chart ends at the same head count.
+  assert.equal(repliesByDay([older, newer], new Date("2026-10-05T10:00:00Z"), g.counted).at(-1)?.people, 2);
+});
+
+test("a yes and a no on one invitation, or more people than invited, go to review", () => {
+  const invites = [invite({ expected: 1, members: ["Jana Nováková", "Peter Novák"] })];
+  const yes = answer({});
+  const no = answer({ id: "a2", name: "Peter Novák", attending: false, guests: 0, party: [], kids: [], diets: [] });
+  const g = resolveGuests([yes, no], invites);
+  assert.deepEqual(g.reviews.map((r) => r.kind).sort(), ["conflict", "over"]);
+  assert.equal(g.invites.i1.status, "coming");
 });
 
 test("summary counts people, kids, waiting households and sides", () => {
@@ -113,7 +164,7 @@ test("CSV neutralises formulas and quotes separators", () => {
 });
 
 test("bulk entry reads counts and name lists", () => {
-  const items = parseBulk("Novákovci; 4\nJán Kováč, Eva Kováčová\n\nx", "groom", "Rodina");
+  const { items } = parseBulk("Novákovci; 4\nJán Kováč, Eva Kováčová\n\nx", "groom", "Rodina");
   assert.deepEqual(
     items.map((i) => [i.household, i.expected, i.members.length, i.side, i.group]),
     [
@@ -121,4 +172,41 @@ test("bulk entry reads counts and name lists", () => {
       ["Ján Kováč", 2, 2, "groom", "Rodina"],
     ],
   );
+});
+
+test("bulk entry takes other separators and skips households already listed", () => {
+  const { items, skipped } = parseBulk("Hruškovci - 3\nBielikovci (2)\nPeknovci\t5\nnovákovci; 2\nHruškovci; 3", "both", "", ["Novákovci"]);
+  assert.deepEqual(items.map((i) => [i.household, i.expected]), [["Hruškovci", 3], ["Bielikovci", 2], ["Peknovci", 5]]);
+  assert.deepEqual(skipped, ["novákovci", "Hruškovci"]);
+});
+
+test("the invite form drops repeated names and refuses fewer places than names", () => {
+  const form = (members: string, expected: string) => {
+    const f = new FormData();
+    f.set("household", "Novákovci");
+    f.set("members", members);
+    f.set("expected", expected);
+    f.set("side", "bride");
+    return f;
+  };
+  const ok = parseInvite(form("Ján Novák\njan novak\nEva Nováková", ""));
+  assert.ok(ok.ok && ok.invite.members.length === 2 && ok.invite.expected === 2);
+  const short = parseInvite(form("Ján Novák, Eva Nováková, Ema Nováková", "2"));
+  assert.ok(!short.ok && short.errors.expected);
+});
+
+test("guesthouse interest comes from the household's newest answer, people counted once", () => {
+  const invites = [invite({ expected: 2, contact: "+421 900 000 000" })];
+  const older = answer({ stay: "no", submittedAt: "2026-10-01T10:00:00.000Z" });
+  const newer = answer({ id: "a2", stay: "yes", submittedAt: "2026-10-02T10:00:00.000Z" });
+  const units = stayUnits([older, newer], invites);
+  assert.equal(units.length, 1);
+  assert.deepEqual([units[0].stay, units[0].people, units[0].contact, units[0].label], ["yes", 2, "+421 900 000 000", "Novákovci"]);
+});
+
+test("allergy words are spotted for the kitchen, preferences are not", () => {
+  assert.ok(looksLikeAllergy("Alergia na orechy"));
+  assert.ok(looksLikeAllergy("bezlepková strava"));
+  assert.ok(looksLikeAllergy("intolerancia laktózy"));
+  assert.ok(!looksLikeAllergy("vegetarián"));
 });

@@ -35,7 +35,7 @@ await createInvites([{ household: "Exportovci", members: [formula], expected: 1,
 
 test("without a signed cookie, no export and no data", async () => {
   jar.clear();
-  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "nieco"]) {
+  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "penzion", "nieco"]) {
     const res = await get(kind);
     assert.equal(res.status, 401);
     assert.ok(!(await res.text()).includes("HYPERLINK"));
@@ -44,9 +44,9 @@ test("without a signed cookie, no export and no data", async () => {
   assert.equal((await get("odpovede")).status, 401);
 });
 
-test("signed in, each of the four kinds is a CSV that is never cached", async () => {
+test("signed in, each kind is a CSV that is never cached", async () => {
   signIn();
-  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna"]) {
+  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "penzion"]) {
     const res = await get(kind);
     assert.equal(res.status, 200, kind);
     assert.equal(res.headers.get("Cache-Control"), "no-store");

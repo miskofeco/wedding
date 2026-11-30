@@ -2,12 +2,15 @@ import { site } from "@/content";
 import { isAdmin } from "@/lib/auth";
 import { listAnswers } from "@/lib/answers";
 import { listInvites } from "@/lib/invites";
-import { inviteStatus, linkAnswers, peopleComing, SIDES, slovakDay, toCsv } from "@/lib/records";
+import { looksLikeAllergy, resolveGuests, SIDES, slovakDay, stayUnits, toCsv } from "@/lib/records";
 import { formatStamp } from "@/components/admin/format";
 
 const STATUS = { coming: "príde", declined: "nepríde", waiting: "čaká sa" } as const;
 
-/** CSV downloads for Excel or Sheets: answers, invites, people, kitchen. Signed-in only, never cached. */
+/**
+ * CSV downloads for Excel or Sheets: answers, invites, people, kitchen, guesthouse.
+ * People and counts come from `resolveGuests`, the same as the screens. Signed-in only, never cached.
+ */
 export async function GET(_req: Request, { params }: { params: Promise<{ kind: string }> }) {
   if (!(await isAdmin())) return new Response("Prihláste sa.", { status: 401 });
   const { kind } = await params;
@@ -15,15 +18,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
   if (!a.ok || !i.ok) return new Response("Údaje sa nepodarilo načítať.", { status: 503 });
   const answers = a.data;
   const invites = i.data;
-  const linked = linkAnswers(answers, invites);
-  const household = (id: string) => invites.find((x) => x.id === linked.inviteOf.get(id))?.household ?? "";
+  const g = resolveGuests(answers, invites);
+  const household = (id: string) => invites.find((x) => x.id === g.inviteOf[id])?.household ?? "";
+  const STAY_TEXT = { yes: "áno", no: "nie", "": "neodpovedali" } as const;
 
   const STAY = { yes: "áno", no: "nie", "": "" } as const;
   let rows: (string | number)[][];
   switch (kind) {
     case "odpovede":
       rows = [
-        ["Meno", "Príde", "Počet hostí", "Z toho detí", "Mená hostí", "Strava a alergie", "Záujem o penzión", "Odkaz", "Pozvánka", "Prijaté", "Zdroj"],
+        ["Meno", "Príde", "Počet hostí", "Z toho detí", "Mená hostí", "Strava a alergie", "Záujem o penzión", "Odkaz", "Pozvánka", "Započítaní", "Prijaté", "Zdroj"],
         ...answers.map((x) => [
           x.name,
           x.attending ? "áno" : "nie",
@@ -34,6 +38,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
           x.attending ? STAY[x.stay] : "",
           x.message,
           household(x.id),
+          g.counted[x.id] ?? 0,
           formatStamp(x.submittedAt),
           x.source === "admin" ? "ručne" : "web",
         ]),
@@ -43,7 +48,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       rows = [
         ["Domácnosť", "Mená", "Pozvaných", "Strana", "Skupina", "Stav", "Prídu", "Kontakt", "Poznámka", "Pripomenuté"],
         ...invites.map((x) => {
-          const st = inviteStatus(linked.answersOf.get(x.id));
+          const st = g.invites[x.id];
           return [
             x.household,
             x.members.join(", "),
@@ -62,7 +67,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
     case "hostia":
       rows = [
         ["Meno", "Vek", "Domácnosť", "Strana", "Skupina", "Strava a alergie"],
-        ...peopleComing(answers, invites, linked).map((p) => [
+        ...g.people.map((p) => [
           p.name,
           p.kid ? "dieťa" : "dospelý",
           p.household,
@@ -74,10 +79,19 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       break;
     case "kuchyna":
       rows = [
-        ["Domácnosť", "Ľudí", "Z toho detí", "Strava a alergie"],
-        ...answers
-          .filter((x) => x.attending && x.dietary.trim() !== "")
-          .map((x) => [x.name, x.guests, x.kids.filter(Boolean).length, x.dietary]),
+        ["Meno", "Vek", "Strava a alergie", "Možná alergia", "Domácnosť"],
+        ...g.people
+          .filter((p) => p.dietary.trim() !== "")
+          .map((p) => [p.name, p.kid ? "dieťa" : "dospelý", p.dietary, looksLikeAllergy(p.dietary) ? "áno" : "", p.household]),
+      ];
+      break;
+    case "penzion":
+      rows = [
+        ["Domácnosť", "Záujem", "Ľudí", "Mená", "Kontakt"],
+        ...stayUnits(answers, invites, g)
+          .filter((u) => u.stay !== "no")
+          .sort((a, b) => (a.stay === b.stay ? a.label.localeCompare(b.label, "sk") : a.stay === "yes" ? -1 : 1))
+          .map((u) => [u.label, STAY_TEXT[u.stay], u.people, u.names.join(", "), u.contact]),
       ];
       break;
     default:

@@ -3,11 +3,13 @@
 import { useActionState, useMemo, useState } from "react";
 import { removeInvite, toggleReminded } from "@/app/admin/actions";
 import { initialInviteState } from "@/lib/admin";
-import { fold, inviteStatus, SIDES, type Invite, type InviteStatus, type Side, type StoredAnswer } from "@/lib/records";
+import { fold, SIDES, type Guests, type Invite, type InviteStatus, type Review, type Side, type StoredAnswer } from "@/lib/records";
+import { AssignInvite } from "./AssignInvite";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { Drawer } from "./Drawer";
 import { ago, formatDay, formatShort, plural } from "./format";
 import { Icon } from "./Icon";
+import { describeReview, FLAG, MATCH_LABEL } from "./review";
 import { BulkInvites, InviteEditor } from "./InviteForms";
 import { SortHeader, type Sort } from "./SortHeader";
 
@@ -17,8 +19,10 @@ type Key = "household" | "expected" | "status";
 interface Props {
   invites: Invite[];
   answers: StoredAnswer[];
-  inviteOf: Record<string, string>;
+  guests: Guests;
   initialStatus: Status;
+  /** Open this invitation on load (from ?id=). */
+  initialOpen: string | null;
   couple: string;
   weddingDay: string;
   deadline: string | null;
@@ -31,24 +35,36 @@ const order: Record<InviteStatus, number> = { waiting: 0, coming: 1, declined: 2
 const isEmail = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c);
 const phoneDigits = (c: string) => (/^\+?[\d\s/()-]{6,}$/.test(c) ? c.replace(/[^\d+]/g, "") : null);
 
-export function InvitesTable({ invites, answers, inviteOf, initialStatus, couple, weddingDay, deadline, siteUrl }: Props) {
+export function InvitesTable({ invites, answers, guests, initialStatus, initialOpen, couple, weddingDay, deadline, siteUrl }: Props) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<Status>(initialStatus);
   const [side, setSide] = useState<Side | "all">("all");
   const [sort, setSort] = useState<Sort<Key>>({ key: "status", dir: "asc" });
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(initialOpen);
   const [mode, setMode] = useState<"view" | "edit" | "remind">("view");
 
-  const answersOf = useMemo(() => {
-    const m = new Map<string, StoredAnswer[]>();
-    for (const a of answers) {
-      const id = inviteOf[a.id];
-      if (id) m.set(id, [...(m.get(id) ?? []), a]);
+  const answerById = useMemo(() => new Map(answers.map((a) => [a.id, a])), [answers]);
+  const inviteById = useMemo(() => new Map(invites.map((i) => [i.id, i])), [invites]);
+  const groups = useMemo(() => [...new Set(invites.map((i) => i.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")), [invites]);
+  const rows = useMemo(
+    () => invites.map((i) => ({ invite: i, ...(guests.invites[i.id] ?? { status: "waiting" as const, coming: 0, answerIds: [] }) })),
+    [invites, guests.invites],
+  );
+  // Invitation id → answers without an invitation whose best guess is this one.
+  const maybe = useMemo(() => {
+    const m = new Map<string, { answer: StoredAnswer; kind: keyof typeof MATCH_LABEL }[]>();
+    for (const [answerId, list] of Object.entries(guests.suggestions)) {
+      const a = answerById.get(answerId);
+      if (!a || !list[0]) continue;
+      m.set(list[0].inviteId, [...(m.get(list[0].inviteId) ?? []), { answer: a, kind: list[0].kind }]);
     }
     return m;
-  }, [answers, inviteOf]);
-  const groups = useMemo(() => [...new Set(invites.map((i) => i.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")), [invites]);
-  const rows = useMemo(() => invites.map((i) => ({ invite: i, ...inviteStatus(answersOf.get(i.id)) })), [invites, answersOf]);
+  }, [guests.suggestions, answerById]);
+  const reviewsOf = useMemo(() => {
+    const m = new Map<string, Review[]>();
+    for (const r of guests.reviews) if ("inviteId" in r && r.inviteId) m.set(r.inviteId, [...(m.get(r.inviteId) ?? []), r]);
+    return m;
+  }, [guests.reviews]);
 
   const visible = useMemo(() => {
     const q = fold(query);
@@ -58,7 +74,7 @@ export function InvitesTable({ invites, answers, inviteOf, initialStatus, couple
         (r) =>
           (status === "all" || r.status === status) &&
           (side === "all" || r.invite.side === side) &&
-          (!q || fold(`${r.invite.household} ${r.invite.members.join(" ")} ${r.invite.group} ${r.invite.note}`).includes(q)),
+          (!q || fold(`${r.invite.household} ${r.invite.members.join(" ")} ${r.invite.group} ${r.invite.note} ${r.invite.contact}`).includes(q)),
       )
       .sort((a, b) => {
         if (sort.key === "expected") return dir * (a.invite.expected - b.invite.expected);
@@ -143,7 +159,7 @@ export function InvitesTable({ invites, answers, inviteOf, initialStatus, couple
           </thead>
           <tbody>
             {visible.map(({ invite: i, status: st, coming }) => (
-              <tr key={i.id} onClick={() => (setOpen(i.id), setMode("view"))}>
+              <tr key={i.id} onClick={() => (setOpen(i.id), setMode("view"))} aria-selected={open === i.id || undefined}>
                 <th scope="row">
                   <button type="button" className="adm-rowlink" onClick={(e) => (e.stopPropagation(), setOpen(i.id), setMode("view"))}>
                     {i.household}
@@ -153,7 +169,9 @@ export function InvitesTable({ invites, answers, inviteOf, initialStatus, couple
                 <td data-label="Strana">
                   <span className={`adm-sidetag adm-sidetag--${i.side}`}>{SIDES[i.side]}</span>
                 </td>
-                <td data-label="Skupina">{i.group || <span className="adm-muted">–</span>}</td>
+                <td data-label="Skupina" data-empty={!i.group || undefined}>
+                  {i.group || <span className="adm-muted">–</span>}
+                </td>
                 <td className="adm-num" data-label="Pozvaných">
                   {i.expected}
                 </td>
@@ -164,8 +182,20 @@ export function InvitesTable({ invites, answers, inviteOf, initialStatus, couple
                       {coming} z {i.expected}
                     </span>
                   )}
+                  {(reviewsOf.get(i.id)?.length ?? 0) > 0 && (
+                    <span className="adm-flags">
+                      {[...new Set(reviewsOf.get(i.id)!.map((r) => r.kind))].map((k) => (
+                        <span key={k} className="adm-flagtag">
+                          {FLAG[k]}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {st === "waiting" && maybe.has(i.id) && (
+                    <span className="adm-cell__sub adm-maybe">Možno odpovedal(a): {maybe.get(i.id)!.map((m) => m.answer.name).join(", ")}</span>
+                  )}
                 </td>
-                <td className="adm-stamp" data-label="Pripomenuté">
+                <td className="adm-stamp" data-label="Pripomenuté" data-empty={!i.remindedAt || undefined}>
                   {i.remindedAt ? formatShort(i.remindedAt) : <span className="adm-muted">–</span>}
                 </td>
                 <td className="adm-row-actions">
@@ -224,6 +254,14 @@ export function InvitesTable({ invites, answers, inviteOf, initialStatus, couple
           <Reminder invite={current.invite} text={message(current.invite)} onBack={() => setMode("view")} />
         ) : current ? (
           <div className="adm-detail">
+            {(reviewsOf.get(current.invite.id) ?? []).map((r) => {
+              const t = describeReview(r, answerById, inviteById);
+              return (
+                <p key={t.key} className="adm-notice adm-notice--review">
+                  <strong>{FLAG[r.kind]}.</strong> {t.detail}
+                </p>
+              );
+            })}
             <dl className="adm-dl">
               <div>
                 <dt>Stav</dt>
@@ -246,19 +284,36 @@ export function InvitesTable({ invites, answers, inviteOf, initialStatus, couple
               <div>
                 <dt>Odpovede</dt>
                 <dd>
-                  {answersOf.get(current.invite.id)?.length ? (
+                  {current.answerIds.length ? (
                     <ul className="adm-namelist">
-                      {answersOf.get(current.invite.id)!.map((a) => (
+                      {current.answerIds.map((id) => answerById.get(id)).filter((a) => a !== undefined).map((a) => (
                         <li key={a.id}>
                           <a href={`/admin/odpovede?id=${a.id}`}>{a.name}</a>{" "}
                           <span className="adm-muted">
                             {a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} · {ago(a.submittedAt)}
+                            {a.attending && guests.counted[a.id] < a.guests && ` · rátame ${guests.counted[a.id]}`}
                           </span>
                         </li>
                       ))}
                     </ul>
                   ) : (
                     <span className="adm-muted">Zatiaľ žiadna</span>
+                  )}
+                  {maybe.has(current.invite.id) && (
+                    <ul className="adm-suggestions" aria-label="Odpovede, ktoré môžu patriť k tejto pozvánke">
+                      {maybe.get(current.invite.id)!.map(({ answer: a, kind }) => (
+                        <li key={a.id}>
+                          <span>
+                            <strong>{a.name}</strong>
+                            <span className="adm-cell__sub">
+                              {MATCH_LABEL[kind]} · {a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} ·{" "}
+                              {ago(a.submittedAt)}
+                            </span>
+                          </span>
+                          <AssignInvite answerId={a.id} inviteId={current.invite.id} label="Priradiť" hint={`odpoveď ${a.name}`} />
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </dd>
               </div>

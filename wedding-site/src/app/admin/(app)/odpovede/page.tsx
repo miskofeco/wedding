@@ -15,7 +15,7 @@ export default async function AnswersPage({ searchParams }: { searchParams: Prom
     <main className="adm-page">
       <PageHead
         title="Odpovede"
-        sub={`${s.households} ${plural(s.households, ["domácnosť príde", "domácnosti prídu", "domácností príde"])} (${s.guests} ${plural(s.guests, ["človek", "ľudia", "ľudí"])}) · ${s.declinedHouseholds} nepríde`}
+        sub={`${s.households} ${plural(s.households, ["domácnosť príde", "domácnosti prídu", "domácností príde"])} (${s.guests} ${plural(s.guests, ["človek", "ľudia", "ľudí"])}) · ${s.declinedHouseholds} nepríde${s.reviews ? ` · ${s.reviews} na kontrolu` : ""}`}
       />
       {board.db !== "ok" && (
         <Notice>
@@ -25,9 +25,9 @@ export default async function AnswersPage({ searchParams }: { searchParams: Prom
       <AnswersTable
         answers={board.answers}
         invites={board.invites}
-        inviteOf={board.inviteOf}
-        linkedBy={board.linkedBy}
+        guests={board.guests}
         initialOpen={q.nova === "1" ? "new" : id}
+        initialFilter={q.filter === "kontrola" ? "review" : q.filter === "bez" ? "unlinked" : "all"}
       />
     </main>
   );
