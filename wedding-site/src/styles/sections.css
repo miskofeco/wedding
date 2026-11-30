@@ -431,6 +431,8 @@
   .faq details:not([open]) summary:hover::after { transform: rotate(90deg); }
 }
 .faq details:has(summary:active) { transform: scale(var(--press-card)); }
+.faq__link { display: block; width: fit-content; margin: 0 22px 20px; }
+.faq details:has(.faq__link) p { padding-bottom: 12px; }
 .faq details p { max-width: 56ch; padding: 0 22px 20px; }
 @media (max-width: 900px) { .faq .wrap { grid-template-columns: 1fr; } }
 

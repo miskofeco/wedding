@@ -6,6 +6,11 @@ import { tie } from "@/lib/format";
 import { Drawing } from "../Drawing";
 import { Write } from "../Write";
 
+// Answers that point to a section of the page, matched by the question's text (the answers themselves are edited in /admin).
+const ANSWER_LINKS: Record<string, { href: string; label: string }> = {
+  "Čo si obliecť?": { href: "#farby", label: "Pozrieť farby" },
+};
+
 export async function Faq() {
   const { faq } = await getSiteContent();
   return (
@@ -32,6 +37,11 @@ export async function Faq() {
               <p>
                 <Write mode="prose" text={q.answer ? tie(q.answer) : "Odpoveď doplníme."} />
               </p>
+              {ANSWER_LINKS[q.question] && (
+                <a className="link faq__link" href={ANSWER_LINKS[q.question].href}>
+                  {ANSWER_LINKS[q.question].label}
+                </a>
+              )}
             </details>
           ))}
         </div>
