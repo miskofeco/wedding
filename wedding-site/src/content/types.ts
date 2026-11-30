@@ -23,6 +23,9 @@ export interface Site {
   date: string;
   dateLabel: string;
   weekday: string;
+  /** The opening words of the hero line, set in the display italic. */
+  vow: string;
+  /** The rest of the hero line after `vow`, in plain text. */
   intro: string;
   /** Calendar event title, declined Slovak. */
   calendarTitle: string;

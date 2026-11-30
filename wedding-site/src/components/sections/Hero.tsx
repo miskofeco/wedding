@@ -45,7 +45,10 @@ export function Hero() {
         ))}
       </p>
       <p className="hero__intro">
-        <Write mode="prose" text={tie(site.intro)} />
+        <span className="hero__vow">
+          <Write mode="prose" text={tie(site.vow)} />
+        </span>{" "}
+        <Write mode="prose" text={tie(site.intro)} start={Math.round(writeTime(site.vow, "prose") * 0.7)} />
       </p>
       <div className="hero__actions">
         <a className="btn btn--solid" href="#program">

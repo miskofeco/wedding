@@ -49,6 +49,7 @@
 .hero__where { max-width: 52ch; color: var(--ink-soft); font-size: clamp(0.9rem, 0.9rem + 0.3vw, 1.1rem); text-wrap: balance; margin-bottom: clamp(8px, 1.8svh, 18px); }
 .hero__where span { display: inline-block; }
 .hero__intro { max-width: 40ch; margin-bottom: clamp(14px, 3svh, 28px); font-size: clamp(1rem, min(1rem + 0.45vw, 2.6svh), 1.3rem); text-wrap: pretty; }
+.hero__vow { font-family: var(--font-display-italic); font-style: italic; font-weight: 400; }
 .hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px; }
 @media (max-width: 760px) {
   .hero__actions .btn { padding-inline: 18px; }

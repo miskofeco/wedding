@@ -8,5 +8,6 @@ export const site: Site = {
   where: "sobota · Kostol Obetovania Pána v Skrabskom · Stodola Zlatník",
   calendarTitle: "💒 Baška a Mišo svadba",
   description: "Svadba Barbory a Michala, 29. mája 2027. Obrad v kostole v Skrabskom, oslava v Stodole Zlatník.",
-  intro: "Pozývame vás zdieľať s nami deň, na ktorý sa budeme pamätať celý život.",
+  vow: "\"Ľúbime sa, berieme sa.",
+  intro: "A tešíme sa, že budete pri tom.\"",
 };
