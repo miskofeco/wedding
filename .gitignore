@@ -40,3 +40,6 @@ doodles/
 *.wasm
 .vercel
 .env*
+# Saved reference page for the gowns drawing (third-party, local only)
+women.html
+women_files/
