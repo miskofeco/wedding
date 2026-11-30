@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   // must never turn a protected test build into a public one. Never put passwords here.
   env: { SITE_VARIANT: variant },
   experimental: {
+    // `next upgrade` offers security-only updates (patch releases for published advisories).
+    agentUpgrade: "security",
     // Down from 1 MB, so junk uploads cost less. The largest real bodies are a content
     // save (the action takes up to 100,000 characters of JSON, ~200 kB of Slovak text)
     // and a 300-line invitation paste (~100 kB); tests/authz.e2e.ts sends both.
