@@ -160,11 +160,15 @@
 .chip:active { transform: scale(var(--press)); }
 .chip[aria-pressed="true"] { background: var(--butter); color: var(--ink); }
 .chip[aria-pressed="true"]::before { content: "✓"; display: inline-block; margin-right: 0.3em; }
-/* one diet per guest: the name, then its chips and note; a hairline between guests */
+/* one diet per guest: the guest's numbered badge (as in the guest list), then the name, chips and note */
 .diet { display: grid; gap: 18px; margin-top: 6px; list-style: none; }
-.diet__row { display: grid; gap: 10px; min-width: 0; }
+.diet__row { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; }
+.diet--one .diet__row { grid-template-columns: minmax(0, 1fr); }
 .diet:not(.diet--one) .diet__row + .diet__row { padding-top: 18px; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
-.diet__who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 500; }
+.diet__num { margin-top: 0; }
+.diet__row--you .diet__num { background: var(--sage); }
+.diet__body { display: grid; gap: 10px; min-width: 0; }
+.diet__who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; font: 600 1.25rem/1.2 var(--font-display); overflow-wrap: anywhere; }
 .diet__field { display: grid; gap: 10px; min-width: 0; }
 
 /* the invitation beside the steps */

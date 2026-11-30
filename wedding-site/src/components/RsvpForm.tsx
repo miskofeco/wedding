@@ -177,20 +177,36 @@ function DietField({ state, n, guest }: { state: RsvpState; n: number; guest: st
   );
 }
 
-/** One diet field per person coming, the respondent first. With one person the step heading is the label. */
+/**
+ * One diet field per person coming, the respondent first. Each guest carries the same numbered badge
+ * as in the guest list above, so it is clear whose note this is. With one person the step heading is the label.
+ */
 function DietList({ state, people }: { state: RsvpState; people: string[] }) {
   const several = people.length > 1;
   return (
     <ol className={several ? "diet" : "diet diet--one"}>
       {people.map((guest, i) => (
-        <li className="diet__row" key={i}>
+        <li className={i === 0 ? "diet__row diet__row--you" : "diet__row"} key={i}>
           {several && (
-            <label className="diet__who" htmlFor={`diet-${i + 1}`}>
-              {guest}
-              {i === 0 && <span className="party__tag">vy</span>}
-            </label>
+            <span className="party__num diet__num" aria-hidden="true">
+              {i + 1}
+            </span>
           )}
-          <DietField state={state} n={i + 1} guest={guest} />
+          <div className="diet__body">
+            {several && (
+              <label className="diet__who" htmlFor={`diet-${i + 1}`}>
+                {i === 0 ? (
+                  <>
+                    {guest || "Vy"}
+                    {guest && <span className="party__tag">vy</span>}
+                  </>
+                ) : (
+                  guest
+                )}
+              </label>
+            )}
+            <DietField state={state} n={i + 1} guest={guest || "vy"} />
+          </div>
         </li>
       ))}
     </ol>
@@ -217,7 +233,7 @@ function FormSteps({
   const n = Number.parseInt(guests, 10);
   const count = Number.isInteger(n) ? Math.min(LIMITS.guestsMax, Math.max(1, n)) : 1;
   const people = [
-    name.trim() || "Vy",
+    name.trim(),
     ...names.slice(0, count - 1).map((g, i) => g.trim() || `${i + 2}. hosť`),
   ];
   return (
