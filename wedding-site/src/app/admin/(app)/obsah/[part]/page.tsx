@@ -12,7 +12,7 @@ const parts = {
   program: { label: "Program", sub: "Chvíle dňa v poradí, ako idú za sebou. Cesta na webe vedie cez ne." },
   prosby: { label: "Pár prosieb", sub: "Prosby na hostí v poradí dňa, medzi miestami a mapou." },
   otazky: { label: "Časté otázky", sub: "Otázky a odpovede v sekcii „Časté otázky“." },
-  udaje: { label: "Termín a časy", sub: "Termín odpovedí, kontakt a časy na paneloch miest." },
+  udaje: { label: "Termín a časy", sub: "Termín odpovedí a časy na paneloch miest." },
 } as const;
 type Part = keyof typeof parts;
 const isPart = (p: string): p is Part => p in parts;

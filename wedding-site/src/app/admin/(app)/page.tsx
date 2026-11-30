@@ -23,7 +23,6 @@ export default async function OverviewPage() {
 
   const gaps = [
     ...(deadline ? [] : [{ href: "/admin/obsah/udaje", text: "Termín na odpovede nie je nastavený" }]),
-    ...(content.details.contact ? [] : [{ href: "/admin/obsah/udaje", text: "Chýba kontakt pre hostí na stránke odpovede" }]),
     ...(content.details.churchTime ? [] : [{ href: "/admin/obsah/udaje", text: "Čas obradu na paneli Sobáš" }]),
     ...content.programme
       .filter((e) => !e.time && !e.relativeTime)

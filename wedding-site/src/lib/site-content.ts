@@ -8,8 +8,6 @@ import type { Colour, ProgrammeEvent, Question, Request } from "@/content/types"
 export interface Details {
   /** ISO day after which the RSVP form closes. */
   deadline: string | null;
-  /** Phone or e-mail shown on the RSVP page. */
-  contact: string | null;
   /** Shown on the „Sobáš“ panel. */
   churchTime: string | null;
   /** Shown on the „Oslava“ panel. */
@@ -42,7 +40,6 @@ export const CONTENT_LIMITS = {
   intro: 320,
   question: 160,
   answer: 1500,
-  contact: 120,
   playlistNote: 200,
   playlistLabel: 30,
 } as const;
@@ -192,10 +189,8 @@ export function checkDetails(v: unknown, weddingDay: string): Checked<Details> {
   if (deadline !== "" && (!DAY.test(deadline) || Number.isNaN(Date.parse(`${deadline}T12:00:00Z`))))
     c.errors.deadline = "Dátum v tvare RRRR-MM-DD.";
   else if (deadline > weddingDay) c.errors.deadline = "Termín musí byť pred svadbou.";
-  const contact = c.text("contact", d.contact, CONTENT_LIMITS.contact);
   return c.done({
     deadline: deadline || null,
-    contact: contact || null,
     churchTime: c.time("churchTime", d.churchTime),
     venueTime: c.time("venueTime", d.venueTime),
   });

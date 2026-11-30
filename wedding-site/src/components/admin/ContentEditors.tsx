@@ -460,9 +460,6 @@ export function DetailsEditor({ initial, updatedAt, weddingDay }: { initial: Det
         <Field label="Termín na odpovede" path="deadline" errors={ed.errors} hint="Po tomto dni sa formulár zatvorí. Ukazuje sa aj v pozvánke na odpoveď.">
           {(p) => <input className="adm-input adm-input--date" type="date" max={weddingDay} {...p} value={d.deadline ?? ""} onChange={(x) => set({ deadline: x.target.value || null })} />}
         </Field>
-        <Field label="Kontakt pre hostí" path="contact" errors={ed.errors} hint="Telefón alebo e-mail na stránke s formulárom, pre tých, čo radšej zavolajú.">
-          {(p) => <input className="adm-input" {...p} value={d.contact ?? ""} maxLength={L.contact} onChange={(x) => set({ contact: x.target.value || null })} />}
-        </Field>
       </div>
       <div className="adm-panel adm-panel--form">
         <h2 className="adm-form__title">Miesta</h2>

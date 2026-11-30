@@ -16,7 +16,7 @@ import { rsvp } from "../src/content/rsvp.ts";
 import { site } from "../src/content/site.ts";
 
 // What /admin starts from (`defaults` in src/lib/content.ts), built from the same files.
-const details = { deadline: rsvp.deadline, contact: rsvp.contact, churchTime: places.church.time, venueTime: places.venue.time };
+const details = { deadline: rsvp.deadline, churchTime: places.church.time, venueTime: places.venue.time };
 const clone = <T>(v: T): T => structuredClone(v);
 
 const errors = <T>(checked: Checked<T>) => {
@@ -47,7 +47,7 @@ test("over-long fields are rejected under their path", () => {
   const questions = [{ question: "Otázka?", answer: "x".repeat(CONTENT_LIMITS.answer + 1) }];
   assert.deepEqual(Object.keys(errors(checkFaq(questions))), ["0.answer"]);
 
-  assert.ok(errors(checkDetails({ ...details, contact: "x".repeat(CONTENT_LIMITS.contact + 1) }, site.date)).contact);
+  assert.ok(errors(checkDetails({ ...details, churchTime: "25:00" }, site.date)).churchTime);
 });
 
 test("lists longer than their limit are rejected as a whole", () => {

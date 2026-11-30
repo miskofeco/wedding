@@ -21,7 +21,7 @@ export const defaults: EditableContent = {
   programme: events,
   requests: { intro: requestsIntro, items: requests },
   faq,
-  details: { deadline: rsvp.deadline, contact: rsvp.contact, churchTime: places.church.time, venueTime: places.venue.time },
+  details: { deadline: rsvp.deadline, churchTime: places.church.time, venueTime: places.venue.time },
 };
 
 export function check<K extends ContentKey>(key: K, value: unknown): Checked<EditableContent[K]> {
@@ -91,7 +91,7 @@ export const getSiteContent = cache(async (): Promise<SiteContent> => {
     requests: content.requests.items,
     requestsIntro: content.requests.intro,
     faq: content.faq,
-    rsvp: { ...rsvp, deadline: d.deadline, contact: d.contact },
+    rsvp: { ...rsvp, deadline: d.deadline },
     places: {
       church: { ...places.church, time: d.churchTime },
       venue: { ...places.venue, time: d.venueTime },

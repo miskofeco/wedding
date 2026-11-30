@@ -259,12 +259,10 @@ function FormSteps({
   state,
   pending,
   privacy,
-  contact,
 }: {
   state: RsvpState;
   pending: boolean;
   privacy: string;
-  contact: string | null;
 }) {
   const [name, setName] = useState(state.values.name ?? "");
   const [guests, setGuests] = useState(state.values.guests || "1");
@@ -426,13 +424,7 @@ function FormSteps({
           {pending ? "Odosielam…" : "Odoslať odpoveď"}
         </button>
         <p className="field__hint">
-          {tie(
-            `${privacy} ${
-              contact
-                ? `Ak chcete niečo opraviť alebo vymazať skôr, napíšte nám: ${contact}.`
-                : "Ak chcete niečo opraviť alebo vymazať skôr, dajte nám vedieť."
-            }`,
-          )}
+          {tie(`${privacy} Ak chcete niečo opraviť alebo vymazať skôr, dajte nám vedieť.`)}
         </p>
       </li>
     </ol>
@@ -440,14 +432,13 @@ function FormSteps({
 }
 
 interface RsvpFormProps {
-  contact: string | null;
   /** Google Calendar link for the thank-you screen (built on the server). */
   calendarUrl: string;
   /** Who sees the answer, where it is kept and when it is deleted. */
   privacy: string;
 }
 
-export function RsvpForm({ contact, calendarUrl, privacy }: RsvpFormProps) {
+export function RsvpForm({ calendarUrl, privacy }: RsvpFormProps) {
   const [state, action, pending] = useActionState(submitRsvp, initialRsvpState);
   const submission = useSyncExternalStore(keyStore.subscribe, keyStore.get, keyStore.server);
   const v = state.values;
@@ -519,7 +510,7 @@ export function RsvpForm({ contact, calendarUrl, privacy }: RsvpFormProps) {
           )}
         </p>
         <p className="field__hint">
-          {contact ? `Ak sa niečo zmení, napíšte nám: ${contact}.` : "Ak sa niečo zmení, dajte nám, prosím, vedieť."}
+          Ak sa niečo zmení, dajte nám, prosím, vedieť.
         </p>
       </div>
     );
@@ -531,7 +522,7 @@ export function RsvpForm({ contact, calendarUrl, privacy }: RsvpFormProps) {
         <h2 ref={done} tabIndex={-1}>
           Termín na odpoveď už uplynul.
         </h2>
-        <p className="lead">{contact ? `Ozvite sa nám, prosím, priamo: ${contact}.` : "Ozvite sa nám, prosím, priamo."}</p>
+        <p className="lead">Ozvite sa nám, prosím, priamo.</p>
       </div>
     );
   }
@@ -545,20 +536,19 @@ export function RsvpForm({ contact, calendarUrl, privacy }: RsvpFormProps) {
           {state.status === "unavailable" && (
             <p>
               <strong>Odpoveď sa zatiaľ nedá odoslať online, vašu odpoveď sme nedostali.</strong>{" "}
-              {contact ? `Dajte nám, prosím, vedieť priamo: ${contact}.` : "Dajte nám, prosím, vedieť osobne alebo telefonicky."}
+              Dajte nám, prosím, vedieť osobne alebo telefonicky.
             </p>
           )}
           {state.status === "failed" && (
             <p>
-              <strong>Odpoveď sa nepodarilo odoslať.</strong> Skúste to, prosím, o&nbsp;chvíľu znova
-              {contact ? ` alebo nám napíšte priamo: ${contact}.` : "."}
+              <strong>Odpoveď sa nepodarilo odoslať.</strong> Skúste to, prosím, o&nbsp;chvíľu znova.
             </p>
           )}
         </div>
       )}
 
       <input type="hidden" name="submission" value={submission} />
-      <FormSteps state={state} pending={pending} privacy={privacy} contact={contact} />
+      <FormSteps state={state} pending={pending} privacy={privacy} />
     </form>
   );
 }

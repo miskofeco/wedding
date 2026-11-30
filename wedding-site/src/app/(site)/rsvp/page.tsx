@@ -56,12 +56,10 @@ export default async function RsvpPage() {
             {closed ? (
               <div className="reply-end" role="status">
                 <h2>Termín na odpoveď už uplynul.</h2>
-                <p className="lead">
-                  {rsvp.contact ? `Ozvite sa nám, prosím, priamo: ${rsvp.contact}.` : "Ozvite sa nám, prosím, priamo."}
-                </p>
+                <p className="lead">Ozvite sa nám, prosím, priamo.</p>
               </div>
             ) : (
-              <RsvpForm contact={rsvp.contact} calendarUrl={googleCalendarUrl(content)} privacy={rsvp.privacy} />
+              <RsvpForm calendarUrl={googleCalendarUrl(content)} privacy={rsvp.privacy} />
             )}
           </div>
 
