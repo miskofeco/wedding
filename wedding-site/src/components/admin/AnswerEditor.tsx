@@ -178,6 +178,15 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
               })}
             </ol>
           </fieldset>
+
+          <div className="adm-field">
+            <label htmlFor={`${p}-stay`}>Záujem o penzión (nezáväzne)</label>
+            <select className="adm-input" id={`${p}-stay`} name="stay" defaultValue={answer?.stay ?? ""}>
+              <option value="">Neodpovedali</option>
+              <option value="yes">Áno</option>
+              <option value="no">Nie</option>
+            </select>
+          </div>
         </>
       )}
 

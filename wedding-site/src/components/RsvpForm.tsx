@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { submitRsvp } from "@/app/(site)/rsvp/actions";
+import { stays } from "@/content";
 import { art } from "@/lib/art";
 import { tie } from "@/lib/format";
 import { initialRsvpState, LIMITS, type Field, type RsvpState } from "@/lib/rsvp";
@@ -213,6 +214,46 @@ function DietList({ state, people }: { state: RsvpState; people: string[] }) {
   );
 }
 
+/** The guesthouse held for the guests (the stay marked `reserved`), if there is one. */
+const held = stays.find((s) => s.reserved);
+/** Rough price the couple gave; the guesthouse's own price list is not final yet. */
+const HELD_PRICE = "približne 30\u00A0€ za osobu";
+
+/** Non-binding yes / no about the held guesthouse. Optional: neither radio is picked at first. */
+function StayStep({ state }: { state: RsvpState }) {
+  if (!held) return null;
+  const km = typeof held.distanceKm === "number" ? `, ${held.distanceKm.toLocaleString("sk-SK")}\u00A0km od stodoly` : "";
+  return (
+    <li className="step step--coming">
+      <fieldset className="step__set" aria-describedby="stay-hint">
+        <legend className="step__title">
+          <h2 className="step__heading">Prespíte v&nbsp;penzióne?</h2>
+        </legend>
+        <p className="field__hint" id="stay-hint">
+          {tie(
+            `${held.name} (${held.town}${km}) máme celý zarezervovaný pre našich hostí. Nocľah vyjde ${HELD_PRICE}. Zatiaľ len zisťujeme záujem, odpoveď vás k ničomu nezaväzuje. Nepovinné.`,
+          )}
+        </p>
+        {typeof held.url === "string" && (
+          <a className="link stay-pick__link" href={held.url} target="_blank" rel="noopener noreferrer">
+            Pozrieť penzión<span className="sr-only"> (otvorí sa v novom okne)</span>
+          </a>
+        )}
+        <div className="kidpick stay-pick" role="radiogroup" aria-label="Záujem o penzión">
+          <label className="kidpick__opt">
+            <input type="radio" name="stay" value="yes" defaultChecked={state.values.stay === "yes"} />
+            <span>Áno, mám záujem</span>
+          </label>
+          <label className="kidpick__opt">
+            <input type="radio" name="stay" value="no" defaultChecked={state.values.stay === "no"} />
+            <span>Nie, ďakujem</span>
+          </label>
+        </div>
+      </fieldset>
+    </li>
+  );
+}
+
 /** The numbered stops. Remounts with the form after each attempt, so its state starts from the echoed values. */
 function FormSteps({
   state,
@@ -278,7 +319,7 @@ function FormSteps({
               />
               <Tint className="tile__art" src={art("champagne-toast", "black")} c="butter" c2="peony" reveal={false} />
               <span className="tile__title">Áno, s radosťou</span>
-              <span className="tile__note">Ďalej už len kto príde a&nbsp;strava.</span>
+              <span className="tile__note">Ďalej už len kto príde, strava a&nbsp;nocľah.</span>
             </label>
             <label className="tile tile--no">
               <input type="radio" name="attending" value="no" id="attending-no" defaultChecked={state.values.attending === "no"} />
@@ -325,6 +366,8 @@ function FormSteps({
         </p>
         <DietList state={state} people={people} />
       </li>
+
+      <StayStep state={state} />
 
       <li className="step" id="odkaz">
         <h2 className="step__heading">

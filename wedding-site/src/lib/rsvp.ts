@@ -12,6 +12,7 @@ export type Field =
   | "name"
   | "attending"
   | "guests"
+  | "stay"
   | "message"
   | `party-${number}`
   | `kid-${number}`
@@ -44,8 +45,12 @@ export interface RsvpAnswer {
   diets: string[];
   /** The household's diets in one text (`dietSummary`); older answers have only this. */
   dietary: string;
+  /** Non-binding interest in the guesthouse held for guests: "yes", "no", or "" when not answered. */
+  stay: StayInterest;
   message: string;
 }
+
+export type StayInterest = "yes" | "no" | "";
 
 export const initialRsvpState: RsvpState = { status: "idle", errors: {}, values: {} };
 
@@ -64,9 +69,10 @@ export function parseRsvp(form: FormData):
   const attendingRaw = clean(form.get("attending"), 3);
   const guestsRaw = clean(form.get("guests"), 2);
   const message = clean(form.get("message"), LIMITS.message, true);
+  const stayRaw = clean(form.get("stay"), 3);
   // One `party` input per guest after the respondent (inputs party-2 … party-N, in order).
   const others = form.getAll("party").map((v) => clean(v, LIMITS.name));
-  const values: RsvpState["values"] = { name, attending: attendingRaw, guests: guestsRaw, message };
+  const values: RsvpState["values"] = { name, attending: attendingRaw, guests: guestsRaw, stay: stayRaw, message };
   others.forEach((o, i) => (values[`party-${i + 2}`] = o));
   // `kid-N` radios pair with `party-N`; anything but "kid" counts as an adult.
   const kidFlags = others.map((_, i) => clean(form.get(`kid-${i + 2}`), 5) === "kid");
@@ -104,7 +110,9 @@ export function parseRsvp(form: FormData):
   const party = attending ? [name, ...others.slice(0, guests - 1)] : [];
   const kids = attending ? [false, ...kidFlags.slice(0, guests - 1)] : [];
   const diets = allDiets.slice(0, party.length);
-  return { ok: true, answer: { name, attending, guests, party, kids, diets, dietary: dietSummary(party, diets), message }, values };
+  // Optional: anything but a clear yes or no counts as not answered.
+  const stay: StayInterest = attending && (stayRaw === "yes" || stayRaw === "no") ? stayRaw : "";
+  return { ok: true, answer: { name, attending, guests, party, kids, diets, dietary: dietSummary(party, diets), stay, message }, values };
 }
 
 /**

@@ -36,6 +36,11 @@ test("upsert writes a row once per id and updates it in place", () => {
   assert.deepEqual(rows[0].party, row.party);
   assert.deepEqual(rows[0].kids, [false, true]);
   assert.equal(rows[0].guests, 2);
+  assert.equal(rows[0].stay, "", "no answer about the guesthouse");
+
+  assert.ok(gs.post({ secret, action: "upsert", row: { ...row, stay: "yes" } }).ok);
+  assert.equal(gs.post({ secret, action: "list" }).rows[0].stay, "yes");
+  assert.ok(gs.sheets.get("Odpovede").rows[1].includes("áno"));
 
   assert.ok(gs.post({ secret, action: "upsert", row: { ...row, message: "Ahoj" } }).ok);
   rows = gs.post({ secret, action: "list" }).rows;
@@ -85,7 +90,7 @@ test("adds headers missing from an older sheet", () => {
   const gs = loadCodeGs({ secret });
   gs.post({ secret, action: "upsert", row });
   const sheet = gs.sheets.get("Odpovede");
-  sheet.rows[0].splice(-3); // an old sheet: no „Dospelý / dieťa“, „Kľúč odoslania“ or „Pozvánka“ yet
+  sheet.rows[0].splice(-4); // an old sheet: no „Dospelý / dieťa“, „Kľúč odoslania“, „Pozvánka“ or „Záujem o penzión“ yet
   gs.post({ secret, action: "list" });
-  assert.deepEqual(sheet.rows[0].slice(-3), ["Dospelý / dieťa", "Kľúč odoslania", "Pozvánka"]);
+  assert.deepEqual(sheet.rows[0].slice(-4), ["Dospelý / dieťa", "Kľúč odoslania", "Pozvánka", "Záujem o penzión"]);
 });

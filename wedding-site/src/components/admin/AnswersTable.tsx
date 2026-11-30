@@ -11,7 +11,7 @@ import { formatShort, formatStamp, plural } from "./format";
 import { Icon } from "./Icon";
 import { SortHeader, type Sort } from "./SortHeader";
 
-type Filter = "all" | "yes" | "no" | "diet" | "kids" | "note" | "unlinked";
+type Filter = "all" | "yes" | "no" | "diet" | "kids" | "stay" | "note" | "unlinked";
 type Key = "name" | "guests" | "submitted";
 
 interface Props {
@@ -39,6 +39,7 @@ export function AnswersTable({ answers, invites, inviteOf, linkedBy, initialOpen
     { id: "no", label: "Neprídu", test: (a) => !a.attending },
     { id: "diet", label: "Strava", test: (a) => a.attending && a.dietary !== "" },
     { id: "kids", label: "S deťmi", test: (a) => a.attending && kidsOf(a) > 0 },
+    { id: "stay", label: "Penzión", test: (a) => a.attending && a.stay === "yes" },
     { id: "note", label: "S odkazom", test: (a) => a.message !== "" },
     ...(invites.length ? [{ id: "unlinked" as const, label: "Bez pozvánky", test: (a: StoredAnswer) => !inviteOf[a.id] }] : []),
   ];
@@ -219,6 +220,14 @@ export function AnswersTable({ answers, invites, inviteOf, linkedBy, initialOpen
                 <div>
                   <dt>Strava a alergie</dt>
                   <dd>{current.dietary || <span className="adm-muted">Nič neuviedli</span>}</dd>
+                </div>
+              )}
+              {current.attending && (
+                <div>
+                  <dt>Záujem o penzión</dt>
+                  <dd>
+                    {current.stay === "yes" ? "Áno, nezáväzne" : current.stay === "no" ? "Nie" : <span className="adm-muted">Neodpovedali</span>}
+                  </dd>
                 </div>
               )}
               <div>

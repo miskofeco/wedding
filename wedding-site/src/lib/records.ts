@@ -188,6 +188,9 @@ export interface Summary {
   adults: number;
   kids: number;
   diets: number;
+  /** Households coming that would like the guesthouse, and how many people they are. */
+  stayHouseholds: number;
+  stayPeople: number;
   invitedHouseholds: number;
   invitedPeople: number;
   waitingHouseholds: number;
@@ -234,6 +237,8 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], linked = l
     adults: guests - kids,
     kids,
     diets: coming.filter((a) => a.dietary.trim() !== "").length,
+    stayHouseholds: coming.filter((a) => a.stay === "yes").length,
+    stayPeople: coming.filter((a) => a.stay === "yes").reduce((n, a) => n + a.guests, 0),
     invitedHouseholds: invites.length,
     invitedPeople: invites.reduce((n, i) => n + i.expected, 0),
     waitingHouseholds,

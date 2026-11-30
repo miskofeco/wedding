@@ -20,6 +20,7 @@ test("a household that is coming, with every guest named", () => {
       ["diet-1", "bezlepková"],
       ["diet-3", " alergia   na orechy "],
       ["diet-4", "hidden place, dropped"],
+      ["stay", "yes"],
       ["message", "Tešíme sa!\r\nAhoj"],
     ]),
   );
@@ -32,6 +33,7 @@ test("a household that is coming, with every guest named", () => {
     kids: [false, false, true],
     diets: ["bezlepková", "", "alergia na orechy"],
     dietary: "Jana Nováková: bezlepková\nEma Nováková: alergia na orechy",
+    stay: "yes",
     message: "Tešíme sa!\nAhoj",
   });
 });
@@ -56,6 +58,21 @@ test("one guest's diet is the note alone; an over-long note is refused only for 
   const r3 = parseRsvp(form([["name", "Jana"], ["attending", "yes"], ["guests", "1"], ["diet-2", long]]));
   assert.ok(r3.ok);
   assert.deepEqual(r3.answer.diets, [""]);
+});
+
+test("guesthouse interest is optional, and dropped when not coming", () => {
+  const base: [string, string][] = [["name", "Jana"], ["attending", "yes"], ["guests", "1"]];
+  const pick = (extra: [string, string][]) => {
+    const r = parseRsvp(form([...base, ...extra]));
+    assert.ok(r.ok);
+    return r.answer.stay;
+  };
+  assert.equal(pick([]), "");
+  assert.equal(pick([["stay", "no"]]), "no");
+  assert.equal(pick([["stay", "maybe"]]), "");
+  const r = parseRsvp(form([["name", "Jana"], ["attending", "no"], ["stay", "yes"]]));
+  assert.ok(r.ok);
+  assert.equal(r.answer.stay, "");
 });
 
 test("diet summary lists only the guests with a note", () => {

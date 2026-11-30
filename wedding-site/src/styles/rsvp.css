@@ -169,6 +169,9 @@
 .diet__row--you .diet__num { background: var(--sage); }
 .diet__body { display: grid; gap: 10px; min-width: 0; }
 .diet__who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; font: 600 1.25rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+/* the held guesthouse: its link, then a yes / no pill pair */
+.stay-pick__link { display: inline-block; margin: 4px 0 14px; }
+.stay-pick { margin-top: 0; }
 .diet__field { display: grid; gap: 10px; min-width: 0; }
 
 /* the invitation beside the steps */

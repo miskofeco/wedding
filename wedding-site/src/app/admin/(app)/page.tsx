@@ -245,6 +245,23 @@ export default async function OverviewPage() {
             </div>
           </dl>
         </section>
+
+        <section className="adm-panel" aria-labelledby="stay-h">
+          <header className="adm-panel__head">
+            <h2 id="stay-h">Záujem o penzión</h2>
+          </header>
+          <dl className="adm-facts">
+            <div>
+              <dt>Domácnosti so záujmom</dt>
+              <dd>{s.stayHouseholds}</dd>
+            </div>
+            <div>
+              <dt>Ľudí v nich spolu</dt>
+              <dd>{s.stayPeople}</dd>
+            </div>
+          </dl>
+          <p className="adm-field__hint">Nezáväzný záujem z odpovedí. Presný počet si overte priamo s hosťami.</p>
+        </section>
       </div>
 
       <section className="adm-devices" aria-label="Prihlásené zariadenia">

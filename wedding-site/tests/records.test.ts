@@ -16,6 +16,7 @@ const answer = (over: Partial<StoredAnswer>): StoredAnswer => ({
   kids: [false, true],
   diets: ["", ""],
   dietary: "",
+  stay: "",
   message: "",
   ...over,
 });
@@ -91,6 +92,12 @@ test("people coming: one row per person", () => {
       ["Peter Novák", true],
     ],
   );
+});
+
+test("summary counts the households and people interested in the guesthouse", () => {
+  const s = summarize([answer({ stay: "yes" }), answer({ id: "a2", guests: 1, party: ["X Y"], kids: [false], diets: [""], stay: "no" }), answer({ id: "a3", attending: false, guests: 0, party: [], kids: [], diets: [], stay: "yes" })], []);
+  assert.equal(s.stayHouseholds, 1);
+  assert.equal(s.stayPeople, 2);
 });
 
 test("people coming: each person's own diet, or the household's text for an older answer", () => {

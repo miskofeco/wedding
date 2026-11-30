@@ -30,7 +30,7 @@ const get = (kind: string) => GET(new Request(`http://localhost/admin/export/${k
 
 // A guest name that a spreadsheet would run as a formula.
 const formula = "=HYPERLINK(\"https://example.invalid\",\"Klik\")";
-await createAnswer({ name: formula, attending: true, guests: 1, party: [formula], kids: [false], diets: ["bez lepku"], dietary: "bez lepku", message: "" }, "web");
+await createAnswer({ name: formula, attending: true, guests: 1, party: [formula], kids: [false], diets: ["bez lepku"], dietary: "bez lepku", stay: "yes", message: "" }, "web");
 await createInvites([{ household: "Exportovci", members: [formula], expected: 1, side: "both", group: "", contact: "", note: "" }]);
 
 test("without a signed cookie, no export and no data", async () => {

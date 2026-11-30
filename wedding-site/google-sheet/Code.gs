@@ -39,7 +39,8 @@ var TABLES = {
       { key: 'source', header: 'Zdroj' },
       { key: 'kids', header: 'Dospelý / dieťa' },
       { key: 'submission', header: 'Kľúč odoslania' },
-      { key: 'invite', header: 'Pozvánka' }
+      { key: 'invite', header: 'Pozvánka' },
+      { key: 'stay', header: 'Záujem o penzión' }
     ]
   },
   invites: {
@@ -221,7 +222,9 @@ function cleanAnswer(a) {
     party: party,
     kids: kids,
     dietary: attending ? text(a.dietary, LIMITS.dietary) : '',
-    message: text(a.message, LIMITS.message)
+    message: text(a.message, LIMITS.message),
+    // Non-binding interest in the guesthouse: yes, no, or not answered.
+    stay: attending && (a.stay === 'yes' || a.stay === 'no') ? a.stay : ''
   });
 }
 
@@ -264,6 +267,7 @@ function toRow(table, a) {
     if (c.key === 'party' || c.key === 'members') return safe((v || []).join('\n'));
     // Same lines as the names: dospelý or dieťa.
     if (c.key === 'kids') return (v || []).map(function (k) { return k ? 'dieťa' : 'dospelý'; }).join('\n');
+    if (c.key === 'stay') return v === 'yes' ? 'áno' : v === 'no' ? 'nie' : '';
     return safe(v === undefined ? '' : v);
   });
 }
@@ -281,6 +285,7 @@ function fromRow(table, r) {
     // Rows from before the column existed have no flags: everyone is an adult.
     var flags = a.kids === '' ? [] : a.kids.split('\n');
     a.kids = a.party.map(function (_, i) { return flags[i] === 'dieťa'; });
+    a.stay = a.stay === 'áno' ? 'yes' : a.stay === 'nie' ? 'no' : '';
   } else {
     a.expected = Number(a.expected) || 0;
     a.members = a.members === '' ? [] : a.members.split('\n');

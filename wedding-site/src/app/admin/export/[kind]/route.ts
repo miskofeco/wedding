@@ -18,11 +18,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
   const linked = linkAnswers(answers, invites);
   const household = (id: string) => invites.find((x) => x.id === linked.inviteOf.get(id))?.household ?? "";
 
+  const STAY = { yes: "áno", no: "nie", "": "" } as const;
   let rows: (string | number)[][];
   switch (kind) {
     case "odpovede":
       rows = [
-        ["Meno", "Príde", "Počet hostí", "Z toho detí", "Mená hostí", "Strava a alergie", "Odkaz", "Pozvánka", "Prijaté", "Zdroj"],
+        ["Meno", "Príde", "Počet hostí", "Z toho detí", "Mená hostí", "Strava a alergie", "Záujem o penzión", "Odkaz", "Pozvánka", "Prijaté", "Zdroj"],
         ...answers.map((x) => [
           x.name,
           x.attending ? "áno" : "nie",
@@ -30,6 +31,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
           x.kids.filter(Boolean).length,
           x.party.join(", "),
           x.dietary,
+          x.attending ? STAY[x.stay] : "",
           x.message,
           household(x.id),
           formatStamp(x.submittedAt),
