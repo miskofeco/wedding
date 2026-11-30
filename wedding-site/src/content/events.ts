@@ -32,15 +32,6 @@ export const events: ProgrammeEvent[] = [
     tint: ["butter", "peony"],
   },
   {
-    id: "vecera",
-    title: "Večera",
-    time: null,
-    place: "Stodola Zlatník · stodola",
-    description: "Spoločná večera pri jednom dlhom stole.",
-    drawing: "dinner-table",
-    tint: ["peony", "sage"],
-  },
-  {
     id: "tanec",
     title: "Prvý tanec",
     time: null,
@@ -48,6 +39,15 @@ export const events: ProgrammeEvent[] = [
     description: "Otvoríme parket. Potom je rad na vás.",
     drawing: "dance-twirl",
     tint: ["sage", "peony"],
+  },
+  {
+    id: "vecera",
+    title: "Večera",
+    time: null,
+    place: "Stodola Zlatník · stodola",
+    description: "Spoločná večera pri jednom dlhom stole.",
+    drawing: "dinner-table",
+    tint: ["peony", "sage"],
   },
   {
     id: "torta",
