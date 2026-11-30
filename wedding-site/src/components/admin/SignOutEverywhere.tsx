@@ -3,6 +3,8 @@
 import { useActionState, useState } from "react";
 import { signOutEverywhere } from "@/app/admin/actions";
 import { initialAdminState } from "@/lib/admin";
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { Icon } from "./Icon";
 
 /** „Odhlásiť všetky zariadenia“, asked once inline like a delete: every other device signs in again. */
@@ -15,29 +17,34 @@ export function SignOutEverywhere() {
   }, initialAdminState);
 
   return (
-    <>
+    <div className="flex flex-wrap items-center gap-2">
       {confirming ? (
-        <form action={run} className="adm-confirm" role="group" aria-label="Odhlásiť všetky zariadenia">
+        <form
+          action={run}
+          className="flex flex-wrap items-center gap-2 rounded-md bg-declined-soft py-1 pr-1 pl-3 text-xs font-medium"
+          role="group"
+          aria-label="Odhlásiť všetky zariadenia"
+        >
           <span>Odhlásiť všetky ostatné zariadenia?</span>
-          <button type="submit" className="adm-btn adm-btn--danger" disabled={pending}>
+          <Button type="submit" className="bg-destructive text-primary-foreground hover:bg-destructive/90" disabled={pending}>
             {pending ? "Odhlasujem…" : "Áno, odhlásiť"}
-          </button>
-          <button type="button" className="adm-btn" onClick={() => setConfirming(false)} disabled={pending}>
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setConfirming(false)} disabled={pending}>
             Nie
-          </button>
+          </Button>
         </form>
       ) : (
-        <button type="button" className="adm-btn" onClick={() => setConfirming(true)}>
-          <Icon name="logout" />
+        <Button type="button" variant="outline" onClick={() => setConfirming(true)}>
+          <Icon name="logout" data-icon="inline-start" />
           Odhlásiť všetky zariadenia
-        </button>
+        </Button>
       )}
-      {state.status === "saved" && <p role="status">{state.message}</p>}
-      {state.status === "error" && (
-        <p className="adm-field__error" role="alert">
+      {state.status === "saved" && (
+        <p role="status" className="text-xs text-muted-foreground">
           {state.message}
         </p>
       )}
-    </>
+      {state.status === "error" && <FieldError>{state.message}</FieldError>}
+    </div>
   );
 }

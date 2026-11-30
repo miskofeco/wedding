@@ -3,7 +3,7 @@ import { site } from "@/content";
 import { readContent } from "@/lib/content";
 import { InvitesTable } from "@/components/admin/InvitesTable";
 import { plural } from "@/components/admin/format";
-import { Notice, PageHead } from "@/components/admin/PageHead";
+import { Notice, Page, PageHead } from "@/components/admin/PageHead";
 import { loadBoard } from "../../data";
 
 export const metadata: Metadata = { title: "Pozvaní" };
@@ -15,7 +15,7 @@ export default async function InvitesPage({ searchParams }: { searchParams: Prom
   const s = board.summary;
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
   return (
-    <main className="adm-page">
+    <Page>
       <PageHead
         title="Pozvaní"
         sub={
@@ -27,7 +27,7 @@ export default async function InvitesPage({ searchParams }: { searchParams: Prom
       {s.unlinked > 0 && (
         <Notice tone="info">
           {s.unlinked} {plural(s.unlinked, ["odpoveď sa nepodarilo", "odpovede sa nepodarilo", "odpovedí sa nepodarilo"])} priradiť podľa mena.{" "}
-          <a href="/admin/odpovede?filter=bez">Priradiť v Odpovediach</a>
+          <a href="/admin/odpovede?filter=bez" className="font-semibold underline underline-offset-3">Priradiť v Odpovediach</a>
         </Notice>
       )}
       <InvitesTable
@@ -41,6 +41,6 @@ export default async function InvitesPage({ searchParams }: { searchParams: Prom
         deadline={content.details.deadline}
         siteUrl={siteUrl.startsWith("https://") ? siteUrl : null}
       />
-    </main>
+    </Page>
   );
 }

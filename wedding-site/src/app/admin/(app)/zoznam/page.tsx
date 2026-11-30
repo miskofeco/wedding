@@ -4,13 +4,31 @@ import { site } from "@/content";
 import { looksLikeAllergy, SIDES } from "@/lib/records";
 import { formatDay, plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
-import { Notice, PageHead } from "@/components/admin/PageHead";
+import { Dash, TableCard } from "@/components/admin/DataTable";
+import { EmptyLine, Notice, Page, PageHead, Panel } from "@/components/admin/PageHead";
 import { PrintButton } from "@/components/admin/PrintButton";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { loadBoard } from "../../data";
 
 export const metadata: Metadata = { title: "Hostia a kuchyňa" };
 
 const sk = (a: string, b: string) => a.localeCompare(b, "sk");
+
+function Csv({ href }: { href: string }) {
+  return (
+    <Button variant="outline" size="sm" asChild className="adm-noprint">
+      <a href={href} download>
+        <Icon name="download" data-icon="inline-start" />
+        CSV
+      </a>
+    </Button>
+  );
+}
+const Kid = () => <Badge variant="info">dieťa</Badge>;
+const Allergen = () => <Badge variant="declined">alergén</Badge>;
 
 /**
  * Everyone coming, one row per person (each person once), the kitchen list per
@@ -30,7 +48,7 @@ export default async function PeoplePage() {
   const withInvites = board.invites.length > 0;
 
   return (
-    <main className="adm-page adm-print">
+    <Page className="adm-print">
       <PageHead title="Hostia a kuchyňa" sub={`Stav k ${formatDay(new Date().toISOString().slice(0, 10))} · svadba ${site.dateLabel}`}>
         <PrintButton />
       </PageHead>
@@ -38,198 +56,209 @@ export default async function PeoplePage() {
       {s.reviews > 0 && (
         <Notice tone="info">
           {s.reviews} {plural(s.reviews, ["vec čaká", "veci čakajú", "vecí čaká"])} na kontrolu. Každý človek je tu zarátaný iba raz, ale{" "}
-          <Link href="/admin/odpovede?filter=kontrola">pozrite si ich</Link> pred odoslaním zoznamu.
+          <Link href="/admin/odpovede?filter=kontrola" className="font-semibold underline underline-offset-3">
+            pozrite si ich
+          </Link>{" "}
+          pred odoslaním zoznamu.
         </Notice>
       )}
 
-      <section className="adm-strip" aria-label="Súhrn">
-        <p>
-          <strong>{s.guests}</strong> {plural(s.guests, ["hosť", "hostia", "hostí"])}
-        </p>
-        <p>
-          <strong>{s.adults}</strong> {plural(s.adults, ["dospelý", "dospelí", "dospelých"])}
-        </p>
-        <p>
-          <strong>{s.kids}</strong> {plural(s.kids, ["dieťa", "deti", "detí"])}
-        </p>
-        <p>
-          <strong>{s.diets}</strong> so stravou alebo alergiou
-        </p>
-        <p>
-          <strong>{s.stayPeople}</strong> so záujmom o penzión
-        </p>
-      </section>
+      <Card className="py-3" role="region" aria-label="Súhrn">
+        <CardContent>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+            {[
+              { n: s.guests, label: plural(s.guests, ["hosť", "hostia", "hostí"]) },
+              { n: s.adults, label: plural(s.adults, ["dospelý", "dospelí", "dospelých"]) },
+              { n: s.kids, label: plural(s.kids, ["dieťa", "deti", "detí"]) },
+              { n: s.diets, label: "so stravou alebo alergiou" },
+              { n: s.stayPeople, label: "so záujmom o penzión" },
+            ].map((f) => (
+              <div key={f.label} className="flex flex-col">
+                <dt className="order-2 text-xs text-muted-foreground">{f.label}</dt>
+                <dd className="font-heading text-2xl leading-tight font-semibold tabular-nums lining-nums">{f.n}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
 
-      <section className="adm-panel adm-panel--flush" aria-labelledby="people-h">
-        <header className="adm-panel__head">
-          <div>
-            <h2 id="people-h">Všetci hostia</h2>
-            <p className="adm-panel__sub">Zoradení podľa domácnosti, deti na konci každej</p>
-          </div>
-          <a className="adm-btn adm-btn--small adm-noprint" href="/admin/export/hostia" download>
-            <Icon name="download" size={16} />
-            CSV
-          </a>
-        </header>
+      <Panel
+        id="people-h"
+        title="Všetci hostia"
+        description="Zoradení podľa domácnosti, deti na konci každej"
+        action={<Csv href="/admin/export/hostia" />}
+      >
         {people.length === 0 ? (
-          <p className="adm-chart__empty">Zatiaľ nikto nepotvrdil účasť.</p>
+          <CardContent>
+            <EmptyLine>Zatiaľ nikto nepotvrdil účasť.</EmptyLine>
+          </CardContent>
         ) : (
-          <div className="adm-table-wrap">
-            <table className="adm-table adm-table--dense">
-              <thead>
-                <tr>
-                  <th scope="col" className="adm-num">
-                    #
-                  </th>
-                  <th scope="col">Meno</th>
-                  <th scope="col">Domácnosť</th>
-                  <th scope="col">Strava a alergie</th>
-                  {withInvites && <th scope="col">Strana</th>}
-                  {withInvites && <th scope="col">Skupina</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {people.map((p, i) => (
-                  <tr key={`${p.answerId}-${p.name}-${i}`}>
-                    <td className="adm-num adm-muted">{i + 1}</td>
-                    <th scope="row">
+          <TableCard flush>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col" className="w-10 text-right text-muted-foreground">
+                  #
+                </TableHead>
+                <TableHead scope="col">Meno</TableHead>
+                <TableHead scope="col">Domácnosť</TableHead>
+                <TableHead scope="col">Strava a alergie</TableHead>
+                {withInvites && <TableHead scope="col">Strana</TableHead>}
+                {withInvites && <TableHead scope="col">Skupina</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {people.map((p, i) => (
+                <TableRow key={`${p.answerId}-${p.name}-${i}`}>
+                  <TableCell className="text-right text-muted-foreground tabular-nums">{i + 1}</TableCell>
+                  <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
                       {p.name}
-                      {p.kid && <span className="adm-tag">dieťa</span>}
-                    </th>
-                    <td data-label="Domácnosť">{p.household}</td>
-                    <td data-label="Strava" data-empty={!p.dietary || undefined}>
-                      {p.dietary ? (
-                        <span className="adm-pre">
-                          {looksLikeAllergy(p.dietary) && <span className="adm-tag adm-tag--alert">alergén</span>} {p.dietary}
-                        </span>
-                      ) : (
-                        <span className="adm-muted">–</span>
-                      )}
-                    </td>
-                    {withInvites && (
-                      <td data-label="Strana" data-empty={!p.side || undefined}>
-                        {p.side ? SIDES[p.side] : <span className="adm-muted">–</span>}
-                      </td>
+                      {p.kid && <Kid />}
+                    </span>
+                  </TableHead>
+                  <TableCell data-label="Domácnosť" className="whitespace-normal">
+                    {p.household}
+                  </TableCell>
+                  <TableCell data-label="Strava" data-wide="" data-empty={!p.dietary || undefined} className="whitespace-pre-line">
+                    {p.dietary ? (
+                      <span className="inline-flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
+                        {looksLikeAllergy(p.dietary) && <Allergen />}
+                        {p.dietary}
+                      </span>
+                    ) : (
+                      <Dash />
                     )}
-                    {withInvites && (
-                      <td data-label="Skupina" data-empty={!p.group || undefined}>
-                        {p.group || <span className="adm-muted">–</span>}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </TableCell>
+                  {withInvites && (
+                    <TableCell data-label="Strana" data-empty={!p.side || undefined}>
+                      {p.side ? SIDES[p.side] : <Dash />}
+                    </TableCell>
+                  )}
+                  {withInvites && (
+                    <TableCell data-label="Skupina" data-empty={!p.group || undefined}>
+                      {p.group || <Dash />}
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </TableCard>
         )}
-      </section>
+      </Panel>
 
-      <section className="adm-panel adm-panel--flush adm-break" id="kuchyna" aria-labelledby="kitchen-h">
-        <header className="adm-panel__head">
-          <div>
-            <h2 id="kitchen-h">Pre kuchyňu</h2>
-            <p className="adm-panel__sub">
-              {s.adults} {plural(s.adults, ["porcia", "porcie", "porcií"])} pre dospelých, {s.kids} {plural(s.kids, ["detská", "detské", "detských"])}
-              {kitchen.length > 0 && ` · ${kitchen.length} ${plural(kitchen.length, ["človek", "ľudia", "ľudí"])} s poznámkou`}
-              {allergies > 0 && `, z toho ${allergies} s možným alergénom (sú prví)`}
-            </p>
-          </div>
-          <a className="adm-btn adm-btn--small adm-noprint" href="/admin/export/kuchyna" download>
-            <Icon name="download" size={16} />
-            CSV
-          </a>
-        </header>
+      <Panel
+        id="kitchen-h"
+        anchor="kuchyna"
+        className="adm-break scroll-mt-4"
+        title="Pre kuchyňu"
+        description={
+          <>
+            {s.adults} {plural(s.adults, ["porcia", "porcie", "porcií"])} pre dospelých, {s.kids} {plural(s.kids, ["detská", "detské", "detských"])}
+            {kitchen.length > 0 && ` · ${kitchen.length} ${plural(kitchen.length, ["človek", "ľudia", "ľudí"])} s poznámkou`}
+            {allergies > 0 && `, z toho ${allergies} s možným alergénom (sú prví)`}
+          </>
+        }
+        action={<Csv href="/admin/export/kuchyna" />}
+      >
         {kitchen.length === 0 ? (
-          <p className="adm-chart__empty">Nikto neuviedol stravu ani alergiu.</p>
+          <CardContent>
+            <EmptyLine>Nikto neuviedol stravu ani alergiu.</EmptyLine>
+          </CardContent>
         ) : (
-          <div className="adm-table-wrap">
-            <table className="adm-table adm-table--dense">
-              <thead>
-                <tr>
-                  <th scope="col">Meno</th>
-                  <th scope="col">Strava a alergie</th>
-                  <th scope="col">Domácnosť</th>
-                </tr>
-              </thead>
-              <tbody>
-                {kitchen.map((p, i) => (
-                  <tr key={`${p.answerId}-${i}`} data-alert={p.allergy || undefined}>
-                    <th scope="row">
+          <TableCard flush>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col">Meno</TableHead>
+                <TableHead scope="col">Strava a alergie</TableHead>
+                <TableHead scope="col">Domácnosť</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {kitchen.map((p, i) => (
+                <TableRow key={`${p.answerId}-${i}`} className={p.allergy ? "bg-declined-soft/35 hover:bg-declined-soft/50" : undefined}>
+                  <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
                       {p.name}
-                      {p.kid && <span className="adm-tag">dieťa</span>}
-                    </th>
-                    <td className="adm-pre" data-label="Strava">
-                      {p.allergy && <span className="adm-tag adm-tag--alert">alergén</span>} {p.dietary}
-                    </td>
-                    <td data-label="Domácnosť">{p.household}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      {p.kid && <Kid />}
+                    </span>
+                  </TableHead>
+                  <TableCell data-label="Strava" data-wide="" className="whitespace-pre-line">
+                    <span className="inline-flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
+                      {p.allergy && <Allergen />}
+                      {p.dietary}
+                    </span>
+                  </TableCell>
+                  <TableCell data-label="Domácnosť" className="whitespace-normal">
+                    {p.household}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </TableCard>
         )}
-        <p className="adm-field__hint adm-panel__foot">„Alergén“ je odhad podľa slov v poznámke. Kuchyni pošlite celý text.</p>
-      </section>
+        <CardFooter>
+          <p className="text-xs text-muted-foreground">„Alergén“ je odhad podľa slov v poznámke. Kuchyni pošlite celý text.</p>
+        </CardFooter>
+      </Panel>
 
-      <section className="adm-panel adm-panel--flush" id="penzion" aria-labelledby="stay-h">
-        <header className="adm-panel__head">
-          <div>
-            <h2 id="stay-h">Záujem o penzión</h2>
-            <p className="adm-panel__sub">
-              {stayYes.length} {plural(stayYes.length, ["domácnosť", "domácnosti", "domácností"])} so záujmom, spolu {s.stayPeople}{" "}
-              {plural(s.stayPeople, ["človek", "ľudia", "ľudí"])}. Nezáväzné, overte si to s hosťami.
-            </p>
-          </div>
-          <a className="adm-btn adm-btn--small adm-noprint" href="/admin/export/penzion" download>
-            <Icon name="download" size={16} />
-            CSV
-          </a>
-        </header>
+      <Panel
+        id="stay-h"
+        anchor="penzion"
+        className="scroll-mt-4"
+        title="Záujem o penzión"
+        description={
+          <>
+            {stayYes.length} {plural(stayYes.length, ["domácnosť", "domácnosti", "domácností"])} so záujmom, spolu {s.stayPeople}{" "}
+            {plural(s.stayPeople, ["človek", "ľudia", "ľudí"])}. Nezáväzné, overte si to s hosťami.
+          </>
+        }
+        action={<Csv href="/admin/export/penzion" />}
+      >
         {stay.length === 0 ? (
-          <p className="adm-chart__empty">Zatiaľ nikto neprejavil záujem.</p>
+          <CardContent>
+            <EmptyLine>Zatiaľ nikto neprejavil záujem.</EmptyLine>
+          </CardContent>
         ) : (
-          <div className="adm-table-wrap">
-            <table className="adm-table adm-table--dense">
-              <thead>
-                <tr>
-                  <th scope="col">Domácnosť</th>
-                  <th scope="col">Záujem</th>
-                  <th scope="col" className="adm-num">
-                    Ľudí
-                  </th>
-                  <th scope="col">Mená</th>
-                  {withInvites && <th scope="col">Kontakt</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {stay.map((u) => (
-                  <tr key={u.key}>
-                    <th scope="row">
-                      <Link href={`/admin/odpovede?id=${u.answerId}`}>{u.label}</Link>
-                    </th>
-                    <td data-label="Záujem">
-                      {u.stay === "yes" ? (
-                        <span className="adm-status adm-status--coming">Áno</span>
-                      ) : (
-                        <span className="adm-status adm-status--waiting">Neodpovedali</span>
-                      )}
-                    </td>
-                    <td className="adm-num" data-label="Ľudí">
-                      {u.people}
-                    </td>
-                    <td data-label="Mená">{u.names.join(", ")}</td>
-                    {withInvites && (
-                      <td data-label="Kontakt" data-empty={!u.contact || undefined}>
-                        {u.contact || <span className="adm-muted">–</span>}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <TableCard flush>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col">Domácnosť</TableHead>
+                <TableHead scope="col">Záujem</TableHead>
+                <TableHead scope="col" className="text-right">
+                  Ľudí
+                </TableHead>
+                <TableHead scope="col">Mená</TableHead>
+                {withInvites && <TableHead scope="col">Kontakt</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {stay.map((u) => (
+                <TableRow key={u.key}>
+                  <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
+                    <Link href={`/admin/odpovede?id=${u.answerId}`} className="hover:underline">
+                      {u.label}
+                    </Link>
+                  </TableHead>
+                  <TableCell data-label="Záujem">
+                    {u.stay === "yes" ? <Badge variant="coming">Áno</Badge> : <Badge variant="waiting">Neodpovedali</Badge>}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums" data-label="Ľudí">
+                    {u.people}
+                  </TableCell>
+                  <TableCell data-label="Mená" data-wide="" className="whitespace-normal">
+                    {u.names.join(", ")}
+                  </TableCell>
+                  {withInvites && (
+                    <TableCell data-label="Kontakt" data-empty={!u.contact || undefined}>
+                      {u.contact || <Dash />}
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </TableCard>
         )}
-      </section>
-    </main>
+      </Panel>
+    </Page>
   );
 }

@@ -3,10 +3,12 @@ const paths = {
   overview: "M3.5 10.5 10 4l6.5 6.5M5.5 9v7h3.25v-4h2.5v4h3.25V9",
   answers: "M4 4.5h12v8.5H9l-3.5 3v-3H4zM7 8h6M7 10.5h4",
   invites: "M3.5 6h13v9h-13zM3.5 6.5 10 11l6.5-4.5",
-  people: "M7.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 16c.5-2.6 2.3-4 4.5-4s4 1.4 4.5 4M13 4.2a2.4 2.4 0 0 1 0 4.6M14.5 12.2c1.3.6 2.2 1.9 2.5 3.8",
+  people:
+    "M7.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 16c.5-2.6 2.3-4 4.5-4s4 1.4 4.5 4M13 4.2a2.4 2.4 0 0 1 0 4.6M14.5 12.2c1.3.6 2.2 1.9 2.5 3.8",
   content: "M4.5 3.5h7l4 4v9h-11zM11.5 3.5v4h4M7 11h6M7 13.5h4",
   search: "M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM13.5 13.5 17 17",
   plus: "M10 4.5v11M4.5 10h11",
+  minus: "M4.5 10h11",
   download: "M10 3.5v9M6.5 9 10 12.5 13.5 9M4 15.5h12",
   print: "M6 7.5V3.5h8v4M6 13.5H4V8h12v5.5h-2M6 11.5h8v5H6z",
   copy: "M7.5 7.5h8.5v8.5H7.5zM12.5 7.5V4H4v8.5h3.5",
@@ -27,16 +29,19 @@ const paths = {
   chevron: "M8 5l5 5-5 5",
   phone: "M6 3.5h3l1 4-2 1.2a8 8 0 0 0 3.3 3.3l1.2-2 4 1v3a1.5 1.5 0 0 1-1.6 1.5A13 13 0 0 1 4.5 5.1 1.5 1.5 0 0 1 6 3.5Z",
   calendar: "M4 5h12v11H4zM4 8.5h12M7.5 3v3.5M12.5 3v3.5",
-  globe: "M10 16.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM3.5 10h13M10 3.5c1.8 1.8 2.6 4 2.6 6.5S11.8 14.7 10 16.5C8.2 14.7 7.4 12.5 7.4 10S8.2 5.3 10 3.5Z",
+  globe:
+    "M10 16.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM3.5 10h13M10 3.5c1.8 1.8 2.6 4 2.6 6.5S11.8 14.7 10 16.5C8.2 14.7 7.4 12.5 7.4 10S8.2 5.3 10 3.5Z",
   undo: "M7.5 6.5 4.5 9.5l3 3M4.5 9.5h7a4 4 0 0 1 0 8h-2",
+  chevronDown: "M5 8l5 5 5-5",
+  loader: "M10 3.5a6.5 6.5 0 1 1-6.5 6.5",
+  panel: "M3.5 4.5h13v11h-13zM8 4.5v11",
 } as const;
 
 export type IconName = keyof typeof paths;
 
-export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
+export function Icon({ name, size = 20, className, ...rest }: { name: IconName; size?: number } & Omit<React.ComponentProps<"svg">, "name">) {
   return (
     <svg
-      className={className ? `adm-icon ${className}` : "adm-icon"}
       width={size}
       height={size}
       viewBox="0 0 20 20"
@@ -45,8 +50,10 @@ export function Icon({ name, size = 20, className }: { name: IconName; size?: nu
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
-      aria-hidden="true"
+      aria-hidden={rest.role ? undefined : true}
       focusable="false"
+      {...rest}
+      className={className ? `adm-icon ${className}` : "adm-icon"}
     >
       <path d={paths[name]} />
     </svg>

@@ -6,7 +6,8 @@ import { requireAdmin } from "@/lib/auth";
 import { readContent } from "@/lib/content";
 import { dbConfigured } from "@/lib/db";
 import { DetailsEditor, FaqEditor, ProgrammeEditor, RequestsEditor } from "@/components/admin/ContentEditors";
-import { Notice, PageHead } from "@/components/admin/PageHead";
+import { Notice, Page, PageHead } from "@/components/admin/PageHead";
+import { cn } from "@/lib/utils";
 
 const parts = {
   program: { label: "Program", sub: "Chvíle dňa v poradí, ako idú za sebou. Cesta na webe vedie cez ne." },
@@ -30,14 +31,26 @@ export default async function ContentPage({ params }: { params: Promise<{ part: 
   const { content, updatedAt } = await readContent();
 
   return (
-    <main className="adm-page adm-page--narrow">
+    <Page narrow>
       <PageHead title="Obsah webu" sub={parts[part].sub} />
-      <nav className="adm-tabs" aria-label="Časti webu">
-        {(Object.keys(parts) as Part[]).map((p) => (
-          <Link key={p} href={`/admin/obsah/${p}`} aria-current={p === part ? "page" : undefined}>
-            {parts[p].label}
-          </Link>
-        ))}
+      {/* Drawn like shadcn TabsList, but each part is its own page, so these are links. */}
+      <nav className="w-fit max-w-full overflow-x-auto rounded-md bg-muted p-0.5 [scrollbar-width:none]" aria-label="Časti webu">
+        <ul className="flex gap-0.5">
+          {(Object.keys(parts) as Part[]).map((p) => (
+            <li key={p} className="shrink-0">
+              <Link
+                href={`/admin/obsah/${p}`}
+                aria-current={p === part ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-7 items-center rounded-sm px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground max-md:h-11",
+                  p === part && "bg-card text-foreground shadow-xs",
+                )}
+              >
+                {parts[p].label}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
       {!dbConfigured() && (
         <Notice>
@@ -48,6 +61,6 @@ export default async function ContentPage({ params }: { params: Promise<{ part: 
       {part === "prosby" && <RequestsEditor initial={content.requests} updatedAt={updatedAt.requests} />}
       {part === "otazky" && <FaqEditor initial={content.faq} updatedAt={updatedAt.faq} />}
       {part === "udaje" && <DetailsEditor initial={content.details} updatedAt={updatedAt.details} weddingDay={site.date} />}
-    </main>
+    </Page>
   );
 }

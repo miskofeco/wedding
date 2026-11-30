@@ -4,12 +4,84 @@ import { readContent } from "@/lib/content";
 import { daysUntil, looksLikeAllergy, repliesByDay } from "@/lib/records";
 import { formatDay, plural, ago } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
-import { Notice, PageHead } from "@/components/admin/PageHead";
+import { EmptyLine, Notice, Page, PageHead, Panel, PanelLink } from "@/components/admin/PageHead";
 import { RepliesChart } from "@/components/admin/RepliesChart";
 import { SignOutEverywhere } from "@/components/admin/SignOutEverywhere";
 import { SidesChart } from "@/components/admin/SidesChart";
 import { describeReview, FLAG } from "@/components/admin/review";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 import { loadBoard } from "../data";
+
+/** One headline number with its label and a line of context. */
+function Stat({
+  label,
+  value,
+  meta,
+  lead,
+  children,
+}: {
+  label: string;
+  value: React.ReactNode;
+  meta?: React.ReactNode;
+  lead?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Card className={cn("gap-2", lead && "bg-coming-soft ring-0")}>
+      <CardHeader>
+        <CardDescription className={cn("font-medium", lead && "text-foreground")}>{label}</CardDescription>
+        <CardTitle className="font-heading text-4xl leading-none font-semibold tracking-tight tabular-nums lining-nums">{value}</CardTitle>
+      </CardHeader>
+      {(meta || children) && (
+        <CardContent
+          className={cn(
+            "text-xs/relaxed text-muted-foreground [&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-3",
+            lead && "text-foreground",
+          )}
+        >
+          {children}
+          {meta}
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
+/** A short list inside a card: rows split by hairlines. */
+function Rows({ children }: { children: React.ReactNode }) {
+  return <ul className="flex flex-col divide-y divide-border">{children}</ul>;
+}
+function Row({ lead, title, meta }: { lead: React.ReactNode; title: React.ReactNode; meta?: React.ReactNode }) {
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 py-2 first:pt-0 last:pb-0">
+      {lead}
+      <span className="truncate text-xs font-semibold [&_a]:hover:underline">{title}</span>
+      {meta && <span className="col-start-2 truncate text-xs text-muted-foreground">{meta}</span>}
+    </li>
+  );
+}
+function More({ n }: { n: number }) {
+  return n > 0 ? <p className="pt-2 text-xs text-muted-foreground">a ďalších {n}</p> : null;
+}
+/** Big numbers in tinted tiles. */
+function Facts({ items, className }: { items: { label: string; value: React.ReactNode; note?: React.ReactNode }[]; className?: string }) {
+  return (
+    <dl className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3", className)}>
+      {items.map((f) => (
+        <div key={f.label} className="flex flex-col gap-0.5 rounded-md bg-waiting-soft/70 px-3 py-2.5">
+          <dt className="text-xs text-muted-foreground">{f.label}</dt>
+          <dd className="font-heading text-2xl leading-tight font-semibold tabular-nums lining-nums">{f.value}</dd>
+          {f.note && <dd className="text-xs font-medium text-muted-foreground">{f.note}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** The couple's first screen: where the replies stand, what is still missing, what changed lately. */
 export default async function OverviewPage() {
@@ -30,22 +102,22 @@ export default async function OverviewPage() {
   const gaps = [
     ...(deadline ? [] : [{ href: "/admin/obsah/udaje", text: "Termín na odpovede nie je nastavený" }]),
     ...(content.details.churchTime ? [] : [{ href: "/admin/obsah/udaje", text: "Čas obradu na paneli Sobáš" }]),
-    ...content.programme
-      .filter((e) => !e.time && !e.relativeTime)
-      .map((e) => ({ href: "/admin/obsah/program", text: `Čas v programe: ${e.title}` })),
+    ...content.programme.filter((e) => !e.time && !e.relativeTime).map((e) => ({ href: "/admin/obsah/program", text: `Čas v programe: ${e.title}` })),
     ...content.faq.filter((q) => !q.answer).map((q) => ({ href: "/admin/obsah/otazky", text: `Odpoveď: ${q.question}` })),
   ];
 
   return (
-    <main className="adm-page">
+    <Page>
       <PageHead
         title="Prehľad"
         sub={`${site.weekday[0].toUpperCase()}${site.weekday.slice(1)} ${formatDay(site.date)} · ${board.answers.length} ${plural(board.answers.length, ["odpoveď", "odpovede", "odpovedí"])}`}
       >
-        <Link className="adm-btn adm-btn--primary" href="/admin/odpovede?nova=1">
-          <Icon name="plus" />
-          Pridať odpoveď
-        </Link>
+        <Button asChild>
+          <Link href="/admin/odpovede?nova=1">
+            <Icon name="plus" data-icon="inline-start" />
+            Pridať odpoveď
+          </Link>
+        </Button>
       </PageHead>
 
       {board.db !== "ok" && (
@@ -57,273 +129,244 @@ export default async function OverviewPage() {
         </Notice>
       )}
 
-      <section className="adm-kpis" aria-label="Súhrn">
-        <div className="adm-kpi adm-kpi--lead">
-          <p className="adm-kpi__label">Prídu</p>
-          <p className="adm-kpi__value">{s.guests}</p>
-          <p className="adm-kpi__meta">
-            {s.adults} {plural(s.adults, ["dospelý", "dospelí", "dospelých"])} · {s.kids} {plural(s.kids, ["dieťa", "deti", "detí"])}
-          </p>
-        </div>
-        <div className="adm-kpi">
-          <p className="adm-kpi__label">Odpovedalo</p>
-          <p className="adm-kpi__value">
-            {s.invitedHouseholds ? (
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Súhrn">
+        <Stat
+          lead
+          label="Prídu"
+          value={s.guests}
+          meta={`${s.adults} ${plural(s.adults, ["dospelý", "dospelí", "dospelých"])} · ${s.kids} ${plural(s.kids, ["dieťa", "deti", "detí"])}`}
+        />
+        <Stat
+          label="Odpovedalo"
+          value={
+            s.invitedHouseholds ? (
               <>
                 {s.invitedHouseholds - s.waitingHouseholds}
-                <span className="adm-kpi__of"> z {s.invitedHouseholds}</span>
+                <span className="text-xl font-normal tracking-normal text-muted-foreground"> z {s.invitedHouseholds}</span>
               </>
             ) : (
               s.answers
-            )}
-          </p>
+            )
+          }
+        >
           {replyRate !== null ? (
-            <div className="adm-meter" role="img" aria-label={`${replyRate} % pozvaných odpovedalo`}>
-              <span style={{ width: `${replyRate}%` }} />
-            </div>
+            <Progress
+              value={replyRate}
+              aria-label={`${replyRate} % pozvaných odpovedalo`}
+              className="mt-1 h-1.5 [&>[data-slot=progress-indicator]]:bg-coming"
+            />
           ) : (
-            <p className="adm-kpi__meta">
+            <p>
               <Link href="/admin/pozvani">Pridajte zoznam pozvaných</Link> a uvidíte, kto chýba
             </p>
           )}
-        </div>
-        <div className="adm-kpi">
-          <p className="adm-kpi__label">Čakáme na</p>
-          <p className="adm-kpi__value">{s.waitingHouseholds}</p>
-          <p className="adm-kpi__meta">
-            {s.waitingHouseholds ? (
+        </Stat>
+        <Stat
+          label="Čakáme na"
+          value={s.waitingHouseholds}
+          meta={
+            s.waitingHouseholds ? (
               <Link href="/admin/pozvani?stav=caka">
                 {s.waitingPeople} {plural(s.waitingPeople, ["človek", "ľudia", "ľudí"])} bez odpovede
               </Link>
             ) : (
               "domácností"
-            )}
-          </p>
-        </div>
-        <div className="adm-kpi">
-          <p className="adm-kpi__label">Termín odpovedí</p>
-          {deadline && left !== null ? (
-            <>
-              <p className="adm-kpi__value">{left >= 0 ? left : "Po"}</p>
-              <p className="adm-kpi__meta">
-                {left >= 0 ? `${plural(left, ["deň", "dni", "dní"])} do ${formatDay(deadline)}` : `termíne ${formatDay(deadline)}`}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="adm-kpi__value adm-kpi__value--muted">—</p>
-              <p className="adm-kpi__meta">
-                <Link href="/admin/obsah/udaje">Nastaviť termín</Link>
-              </p>
-            </>
-          )}
-        </div>
+            )
+          }
+        />
+        {deadline && left !== null ? (
+          <Stat
+            label="Termín odpovedí"
+            value={left >= 0 ? left : "Po"}
+            meta={left >= 0 ? `${plural(left, ["deň", "dni", "dní"])} do ${formatDay(deadline)}` : `termíne ${formatDay(deadline)}`}
+          />
+        ) : (
+          <Stat
+            label="Termín odpovedí"
+            value={<span className="text-muted-foreground">—</span>}
+            meta={<Link href="/admin/obsah/udaje">Nastaviť termín</Link>}
+          />
+        )}
       </section>
 
       {reviews.length > 0 && (
-        <section className="adm-panel adm-review" aria-labelledby="review-h">
-          <header className="adm-panel__head">
-            <div>
-              <h2 id="review-h">
-                Na kontrolu <span className="adm-review__count">{reviews.length}</span>
-              </h2>
-              <p className="adm-panel__sub">Veci, ktoré čísla samé nevyriešia. Počty vyššie už rátajú každého človeka iba raz.</p>
-            </div>
-            <Link className="adm-panel__link" href="/admin/odpovede?filter=kontrola">
-              Všetky
-              <Icon name="chevron" size={16} />
-            </Link>
-          </header>
-          <ul className="adm-review__list">
-            {reviews.slice(0, 6).map((r) => (
-              <li key={r.key}>
-                <Link href={r.href} className="adm-review__item">
-                  <span className="adm-flagtag">{FLAG[r.kind]}</span>
-                  <span className="adm-review__title">{r.title}</span>
-                  <span className="adm-review__detail">{r.detail}</span>
-                  <Icon name="chevron" size={16} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {reviews.length > 6 && <p className="adm-feed__more">a ďalších {reviews.length - 6}</p>}
-        </section>
+        <Panel
+          id="review-h"
+          className="bg-review-soft/45"
+          title={
+            <>
+              Na kontrolu <Badge className="tabular-nums">{reviews.length}</Badge>
+            </>
+          }
+          description="Veci, ktoré čísla samé nevyriešia. Počty vyššie už rátajú každého človeka iba raz."
+          action={<PanelLink href="/admin/odpovede?filter=kontrola">Všetky</PanelLink>}
+        >
+          <CardContent>
+            <ul className="flex flex-col gap-1">
+              {reviews.slice(0, 6).map((r) => (
+                <li key={r.key}>
+                  <Link
+                    href={r.href}
+                    className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md px-2.5 py-2 transition-colors hover:bg-card md:grid-cols-[9.5rem_minmax(0,12rem)_minmax(0,1fr)_auto]"
+                  >
+                    <Badge variant="review" className="bg-review-soft">
+                      {FLAG[r.kind]}
+                    </Badge>
+                    <span className="truncate text-xs font-semibold max-md:col-start-1">{r.title}</span>
+                    <span className="text-xs text-muted-foreground max-md:col-start-1">{r.detail}</span>
+                    <Icon name="chevron" className="size-4 text-muted-foreground max-md:col-start-2 max-md:row-span-3 max-md:row-start-1" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <More n={reviews.length - 6} />
+          </CardContent>
+        </Panel>
       )}
 
-      <div className="adm-grid">
-        <section className="adm-panel adm-grid__wide" aria-labelledby="chart-h">
-          <header className="adm-panel__head">
-            <div>
-              <h2 id="chart-h">Potvrdení hostia v čase</h2>
-              <p className="adm-panel__sub">Súčet ľudí z odpovedí „áno“ podľa dňa odoslania</p>
-            </div>
-          </header>
-          <RepliesChart days={repliesByDay(board.answers, new Date(), g.counted)} invited={s.invitedPeople} deadline={deadline} />
-        </section>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <Panel id="chart-h" className="md:col-span-2" title="Potvrdení hostia v čase" description="Súčet ľudí z odpovedí „áno“ podľa dňa odoslania">
+          <CardContent>
+            <RepliesChart days={repliesByDay(board.answers, new Date(), g.counted)} invited={s.invitedPeople} deadline={deadline} />
+          </CardContent>
+        </Panel>
 
-        <section className="adm-panel" aria-labelledby="sides-h">
-          <header className="adm-panel__head">
-            <div>
-              <h2 id="sides-h">Podľa strany</h2>
-              <p className="adm-panel__sub">Ľudia, nie domácnosti</p>
-            </div>
-          </header>
-          {s.invitedPeople + s.guests === 0 ? (
-            <p className="adm-chart__empty">Zatiaľ nie sú pozvaní ani odpovede.</p>
-          ) : (
-            <SidesChart sides={s.sides} />
-          )}
-        </section>
+        <Panel id="sides-h" title="Podľa strany" description="Ľudia, nie domácnosti">
+          <CardContent>
+            {s.invitedPeople + s.guests === 0 ? <EmptyLine>Zatiaľ nie sú pozvaní ani odpovede.</EmptyLine> : <SidesChart sides={s.sides} />}
+          </CardContent>
+        </Panel>
 
-        <section className="adm-panel" aria-labelledby="recent-h">
-          <header className="adm-panel__head">
-            <h2 id="recent-h">Posledné odpovede</h2>
-            <Link className="adm-panel__link" href="/admin/odpovede">
-              Všetky
-              <Icon name="chevron" size={16} />
-            </Link>
-          </header>
-          {board.answers.length === 0 ? (
-            <p className="adm-chart__empty">Keď hostia odpovedia cez formulár, objavia sa tu.</p>
-          ) : (
-            <ul className="adm-feed">
-              {board.answers.slice(0, 6).map((a) => (
-                <li key={a.id}>
-                  <span className={`adm-status adm-status--${a.attending ? "coming" : "declined"}`}>{a.attending ? "Áno" : "Nie"}</span>
-                  <Link href={`/admin/odpovede?id=${a.id}`} className="adm-feed__name">
-                    {a.name}
-                  </Link>
-                  <span className="adm-feed__meta">
-                    {a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} · {ago(a.submittedAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="adm-panel" aria-labelledby="waiting-h">
-          <header className="adm-panel__head">
-            <h2 id="waiting-h">Ešte neodpovedali</h2>
-            {waiting.length > 0 && (
-              <Link className="adm-panel__link" href="/admin/pozvani?stav=caka">
-                Pripomenúť
-                <Icon name="chevron" size={16} />
-              </Link>
+        <Panel id="recent-h" title="Posledné odpovede" action={<PanelLink href="/admin/odpovede">Všetky</PanelLink>}>
+          <CardContent>
+            {board.answers.length === 0 ? (
+              <EmptyLine>Keď hostia odpovedia cez formulár, objavia sa tu.</EmptyLine>
+            ) : (
+              <Rows>
+                {board.answers.slice(0, 6).map((a) => (
+                  <Row
+                    key={a.id}
+                    lead={<Badge variant={a.attending ? "coming" : "declined"}>{a.attending ? "Áno" : "Nie"}</Badge>}
+                    title={<Link href={`/admin/odpovede?id=${a.id}`}>{a.name}</Link>}
+                    meta={`${a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} · ${ago(a.submittedAt)}`}
+                  />
+                ))}
+              </Rows>
             )}
-          </header>
-          {board.invites.length === 0 ? (
-            <p className="adm-chart__empty">
-              <Link href="/admin/pozvani">Pridajte pozvaných</Link>, aby ste videli, kto ešte neodpovedal.
-            </p>
-          ) : waiting.length === 0 ? (
-            <p className="adm-chart__empty">Odpovedali všetci pozvaní.</p>
-          ) : (
-            <ul className="adm-feed">
-              {waiting.slice(0, 6).map((i) => (
-                <li key={i.id}>
-                  <span className="adm-status adm-status--waiting">Čaká</span>
-                  <span className="adm-feed__name">{i.household}</span>
-                  <span className="adm-feed__meta">
-                    {i.expected} {plural(i.expected, ["osoba", "osoby", "osôb"])}
-                    {i.remindedAt ? ` · pripomenuté ${ago(i.remindedAt)}` : ""}
-                  </span>
-                </li>
-              ))}
-              {waiting.length > 6 && <li className="adm-feed__more">a ďalších {waiting.length - 6}</li>}
-            </ul>
-          )}
-        </section>
+          </CardContent>
+        </Panel>
 
-        <section className="adm-panel" aria-labelledby="gaps-h">
-          <header className="adm-panel__head">
-            <h2 id="gaps-h">Na doplnenie na webe</h2>
-            <Link className="adm-panel__link" href="/admin/obsah">
-              Obsah webu
-              <Icon name="chevron" size={16} />
-            </Link>
-          </header>
-          {gaps.length === 0 ? (
-            <p className="adm-chart__empty">Všetko podstatné je vyplnené.</p>
-          ) : (
-            <ul className="adm-todo">
-              {gaps.slice(0, 8).map((g) => (
-                <li key={g.text}>
-                  <Link href={g.href}>{g.text}</Link>
-                </li>
-              ))}
-              {gaps.length > 8 && <li className="adm-feed__more">a ďalších {gaps.length - 8}</li>}
-            </ul>
-          )}
-        </section>
+        <Panel
+          id="waiting-h"
+          title="Ešte neodpovedali"
+          action={waiting.length > 0 ? <PanelLink href="/admin/pozvani?stav=caka">Pripomenúť</PanelLink> : undefined}
+        >
+          <CardContent>
+            {board.invites.length === 0 ? (
+              <EmptyLine>
+                <Link href="/admin/pozvani" className="font-medium text-foreground underline underline-offset-3">
+                  Pridajte pozvaných
+                </Link>
+                , aby ste videli, kto ešte neodpovedal.
+              </EmptyLine>
+            ) : waiting.length === 0 ? (
+              <EmptyLine>Odpovedali všetci pozvaní.</EmptyLine>
+            ) : (
+              <>
+                <Rows>
+                  {waiting.slice(0, 6).map((i) => (
+                    <Row
+                      key={i.id}
+                      lead={<Badge variant="waiting">Čaká</Badge>}
+                      title={i.household}
+                      meta={`${i.expected} ${plural(i.expected, ["osoba", "osoby", "osôb"])}${i.remindedAt ? ` · pripomenuté ${ago(i.remindedAt)}` : ""}`}
+                    />
+                  ))}
+                </Rows>
+                <More n={waiting.length - 6} />
+              </>
+            )}
+          </CardContent>
+        </Panel>
 
-        <section className="adm-panel" aria-labelledby="kitchen-h">
-          <header className="adm-panel__head">
-            <h2 id="kitchen-h">Pre kuchyňu</h2>
-            <Link className="adm-panel__link" href="/admin/zoznam#kuchyna">
-              Zoznam
-              <Icon name="chevron" size={16} />
-            </Link>
-          </header>
-          <dl className="adm-facts">
-            <div>
-              <dt>Porcie pre dospelých</dt>
-              <dd>{s.adults}</dd>
-            </div>
-            <div>
-              <dt>Detské porcie</dt>
-              <dd>{s.kids}</dd>
-            </div>
-            <div>
-              <dt>Ľudia so stravou alebo alergiou</dt>
-              <dd>
-                {s.diets}
-                {allergies > 0 && <span className="adm-facts__note">z toho {allergies} s možným alergénom</span>}
-              </dd>
-            </div>
-          </dl>
-        </section>
+        <Panel id="gaps-h" title="Na doplnenie na webe" action={<PanelLink href="/admin/obsah">Obsah webu</PanelLink>}>
+          <CardContent>
+            {gaps.length === 0 ? (
+              <EmptyLine>Všetko podstatné je vyplnené.</EmptyLine>
+            ) : (
+              <>
+                <ul className="flex flex-col">
+                  {gaps.slice(0, 8).map((g) => (
+                    <li key={g.text}>
+                      <Link href={g.href} className="flex min-h-8 items-center gap-2.5 py-1 text-xs hover:underline">
+                        <span aria-hidden="true" className="size-3.5 shrink-0 rounded-sm border-[1.5px] border-input" />
+                        {g.text}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <More n={gaps.length - 8} />
+              </>
+            )}
+          </CardContent>
+        </Panel>
 
-        <section className="adm-panel" aria-labelledby="stay-h">
-          <header className="adm-panel__head">
-            <h2 id="stay-h">Záujem o penzión</h2>
-            <Link className="adm-panel__link" href="/admin/zoznam#penzion">
-              Zoznam
-              <Icon name="chevron" size={16} />
-            </Link>
-          </header>
-          <dl className="adm-facts adm-facts--two">
-            <div>
-              <dt>Domácnosti so záujmom</dt>
-              <dd>{s.stayHouseholds}</dd>
-            </div>
-            <div>
-              <dt>Ľudí v nich spolu</dt>
-              <dd>{s.stayPeople}</dd>
-            </div>
-          </dl>
-          {staying.length > 0 && (
-            <ul className="adm-feed">
-              {staying.slice(0, 4).map((u) => (
-                <li key={u.key}>
-                  <span className="adm-feed__count">{u.people}</span>
-                  <Link href={`/admin/odpovede?id=${u.answerId}`} className="adm-feed__name">
-                    {u.label}
-                  </Link>
-                  <span className="adm-feed__meta">{u.names.join(", ")}</span>
-                </li>
-              ))}
-              {staying.length > 4 && <li className="adm-feed__more">a ďalších {staying.length - 4}</li>}
-            </ul>
-          )}
-          <p className="adm-field__hint">Nezáväzný záujem z odpovedí. Presný počet si overte priamo s hosťami.</p>
-        </section>
+        <Panel id="kitchen-h" title="Pre kuchyňu" action={<PanelLink href="/admin/zoznam#kuchyna">Zoznam</PanelLink>}>
+          <CardContent>
+            <Facts
+              items={[
+                { label: "Porcie pre dospelých", value: s.adults },
+                { label: "Detské porcie", value: s.kids },
+                {
+                  label: "So stravou alebo alergiou",
+                  value: s.diets,
+                  note: allergies > 0 ? `z toho ${allergies} s možným alergénom` : undefined,
+                },
+              ]}
+            />
+          </CardContent>
+        </Panel>
+
+        <Panel id="stay-h" title="Záujem o penzión" action={<PanelLink href="/admin/zoznam#penzion">Zoznam</PanelLink>}>
+          <CardContent className="flex flex-col gap-3">
+            <Facts
+              className="sm:grid-cols-2"
+              items={[
+                { label: "Domácnosti so záujmom", value: s.stayHouseholds },
+                { label: "Ľudí v nich spolu", value: s.stayPeople },
+              ]}
+            />
+            {staying.length > 0 && (
+              <>
+                <Rows>
+                  {staying.slice(0, 4).map((u) => (
+                    <Row
+                      key={u.key}
+                      lead={
+                        <span className="grid size-7 place-items-center rounded-full bg-coming-soft text-xs font-semibold tabular-nums">
+                          {u.people}
+                        </span>
+                      }
+                      title={<Link href={`/admin/odpovede?id=${u.answerId}`}>{u.label}</Link>}
+                      meta={u.names.join(", ")}
+                    />
+                  ))}
+                </Rows>
+                <More n={staying.length - 4} />
+              </>
+            )}
+          </CardContent>
+          <CardFooter>
+            <p className="text-xs text-muted-foreground">Nezáväzný záujem z odpovedí. Presný počet si overte priamo s hosťami.</p>
+          </CardFooter>
+        </Panel>
       </div>
 
-      <section className="adm-devices" aria-label="Prihlásené zariadenia">
+      <Separator className="my-2" />
+      <section className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground" aria-label="Prihlásené zariadenia">
         <p>Stratený telefón alebo prihlásenie na cudzom počítači? Odhláste všetky zariadenia okrem tohto.</p>
         <SignOutEverywhere />
       </section>
-    </main>
+    </Page>
   );
 }

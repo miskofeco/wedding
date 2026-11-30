@@ -2,56 +2,74 @@
 
 import { useState, useTransition } from "react";
 import { syncSheet } from "@/app/admin/actions";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Icon } from "./Icon";
 
-/** The Google Sheet's state in the sidebar, with a button that copies waiting rows now. */
-export function SyncButton({ configured, pending, url }: { configured: boolean; pending: number; url: string | null }) {
+/** The Google Sheet's state in the sidebar, with a button that copies waiting rows now. `compact` is the phone top bar. */
+export function SyncButton({ configured, pending, url, compact }: { configured: boolean; pending: number; url: string | null; compact?: boolean }) {
   const [busy, start] = useTransition();
   const [note, setNote] = useState<string | null>(null);
+  const sync = () =>
+    start(async () => {
+      const r = await syncSheet();
+      setNote(r.left ? `${r.left} sa nepodarilo, skúste neskôr` : "Hotovo");
+    });
+  const dot = <span aria-hidden="true" className={cn("inline-block size-2 shrink-0 rounded-full", pending ? "bg-sidebar-ring" : "bg-[#8fbf6d]")} />;
+  const stateText = <span className="sr-only">{pending ? `${pending} zmien čaká` : "aktuálna"}</span>;
 
   if (!configured) {
-    return (
-      <p className="adm-sync adm-sync--off">
+    return compact ? null : (
+      <p className="flex items-center gap-2 px-2 py-1.5 text-xs text-sidebar-foreground [&_svg]:size-4">
         <Icon name="sheet" />
-        <span>Tabuľka Google nie je pripojená</span>
+        Tabuľka Google nie je pripojená
       </p>
     );
   }
+
+  if (compact) {
+    return pending > 0 ? (
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="relative text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        disabled={busy}
+        onClick={sync}
+        aria-label={`Synchronizovať tabuľku Google (${pending})`}
+      >
+        <Icon name="sync" className={busy ? "adm-spin" : undefined} />
+        <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-sidebar-ring" />
+        {note && (
+          <span className="sr-only" role="status">
+            {note}
+          </span>
+        )}
+      </Button>
+    ) : null;
+  }
+
   return (
-    <div className="adm-sync">
-      <p className="adm-sync__state">
+    <div className="flex flex-col gap-1.5 px-2 py-1.5 text-xs text-sidebar-foreground">
+      <p className="flex items-center gap-2 [&_svg]:size-4">
         <Icon name="sheet" />
         {url ? (
-          <a href={url} target="_blank" rel="noopener noreferrer">
+          <a href={url} target="_blank" rel="noopener noreferrer" className="hover:text-sidebar-accent-foreground hover:underline">
             Tabuľka Google<span className="sr-only"> (otvorí sa v novom okne)</span>
           </a>
         ) : (
           <span>Tabuľka Google</span>
         )}
-        <span className={pending ? "adm-dot adm-dot--waiting" : "adm-dot adm-dot--ok"} />
-        <span className="sr-only">{pending ? `${pending} zmien čaká` : "aktuálna"}</span>
+        {dot}
+        {stateText}
       </p>
       {pending > 0 && (
-        <button
-          type="button"
-          className="adm-sync__btn"
-          disabled={busy}
-          onClick={() =>
-            start(async () => {
-              const r = await syncSheet();
-              setNote(r.left ? `${r.left} sa nepodarilo, skúste neskôr` : "Hotovo");
-            })
-          }
-        >
-          <Icon name="sync" className={busy ? "adm-spin" : undefined} />
+        <Button type="button" size="sm" className="w-fit bg-sidebar-ring text-primary hover:bg-sidebar-ring/85" disabled={busy} onClick={sync}>
+          <Icon name="sync" data-icon="inline-start" className={busy ? "adm-spin" : undefined} />
           {busy ? "Synchronizujem…" : `Synchronizovať (${pending})`}
-        </button>
+        </Button>
       )}
-      {note && (
-        <p className="adm-sync__note" role="status">
-          {note}
-        </p>
-      )}
+      {note && <p role="status">{note}</p>}
     </div>
   );
 }

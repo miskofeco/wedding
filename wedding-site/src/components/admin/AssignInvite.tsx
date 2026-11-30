@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { assignInvite } from "@/app/admin/actions";
 import { initialAdminState } from "@/lib/admin";
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 
 /**
  * One tap to link an answer to an invitation (or, with `inviteId` null, to let
@@ -24,18 +26,14 @@ export function AssignInvite({
 }) {
   const [state, action, pending] = useActionState(assignInvite, initialAdminState);
   return (
-    <form action={action} className="adm-assign" onClick={(e) => e.stopPropagation()}>
+    <form action={action} className="inline-flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
       <input type="hidden" name="id" value={answerId} />
       <input type="hidden" name="invite" value={inviteId ?? ""} />
-      <button type="submit" className={`adm-btn adm-btn--small${quiet ? " adm-btn--ghost" : ""}`} disabled={pending} aria-busy={pending || undefined}>
+      <Button type="submit" size="sm" variant={quiet ? "ghost" : "outline"} disabled={pending} aria-busy={pending || undefined}>
         {pending ? "Ukladám…" : label}
         {hint && <span className="sr-only"> {hint}</span>}
-      </button>
-      {state.status === "error" && (
-        <span className="adm-field__error" role="alert">
-          {state.message}
-        </span>
-      )}
+      </Button>
+      {state.status === "error" && <FieldError>{state.message}</FieldError>}
     </form>
   );
 }

@@ -22,7 +22,7 @@ export function RepliesChart({ days, invited, deadline }: { days: DayCount[]; in
   }, []);
 
   if (days.length === 0) {
-    return <p className="adm-chart__empty">Graf sa ukáže po prvej odpovedi.</p>;
+    return <p className="text-xs/relaxed text-muted-foreground">Graf sa ukáže po prvej odpovedi.</p>;
   }
 
   const last = days[days.length - 1].people;
@@ -102,13 +102,13 @@ export function RepliesChart({ days, invited, deadline }: { days: DayCount[]; in
         )}
       </svg>
       {h && hover !== null && (
-        <div className="adm-tip" style={{ left: Math.min(Math.max(x(hover), 90), w - 90), top: Math.max(0, y(h.people) - 74) }}>
+        <div className="pointer-events-none absolute z-10 grid min-w-38 -translate-x-1/2 gap-0.5 rounded-md bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/10" style={{ left: Math.min(Math.max(x(hover), 90), w - 90), top: Math.max(0, y(h.people) - 74) }}>
           <strong>{formatDay(h.day)}</strong>
           <span>
             {h.people} {plural(h.people, ["hosť príde", "hostia prídu", "hostí príde"])}
           </span>
           {(h.yes > 0 || h.no > 0) && (
-            <span className="adm-tip__soft">
+            <span className="text-muted-foreground">
               v ten deň: {h.yes} áno · {h.no} nie
             </span>
           )}

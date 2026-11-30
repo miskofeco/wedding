@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { Icon } from "./Icon";
 
 type State = { status: string; message?: string; at: number };
@@ -30,27 +32,28 @@ export function ConfirmDelete({
 
   if (!confirming) {
     return (
-      <button type="button" className="adm-btn adm-btn--danger-quiet" onClick={() => setConfirming(true)}>
-        <Icon name="trash" />
+      <Button type="button" variant="destructive" onClick={() => setConfirming(true)}>
+        <Icon name="trash" data-icon="inline-start" />
         Vymazať<span className="sr-only"> {what}</span>
-      </button>
+      </Button>
     );
   }
   return (
-    <form action={run} className="adm-confirm" role="group" aria-label={`Vymazať ${what}`}>
+    <form
+      action={run}
+      className="flex flex-wrap items-center gap-2 rounded-md bg-declined-soft py-1 pr-1 pl-3 text-xs font-medium"
+      role="group"
+      aria-label={`Vymazať ${what}`}
+    >
       <input type="hidden" name="id" value={id} />
       <span>Naozaj vymazať {what}?</span>
-      <button type="submit" className="adm-btn adm-btn--danger" disabled={pending}>
+      <Button type="submit" className="bg-destructive text-primary-foreground hover:bg-destructive/90" disabled={pending}>
         {pending ? "Mažem…" : "Áno, vymazať"}
-      </button>
-      <button type="button" className="adm-btn" onClick={() => setConfirming(false)} disabled={pending}>
+      </Button>
+      <Button type="button" variant="ghost" onClick={() => setConfirming(false)} disabled={pending}>
         Nie
-      </button>
-      {state.status === "error" && (
-        <span className="adm-field__error" role="alert">
-          {state.message}
-        </span>
-      )}
+      </Button>
+      {state.status === "error" && <FieldError className="basis-full">{state.message}</FieldError>}
     </form>
   );
 }

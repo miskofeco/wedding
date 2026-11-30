@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AnswersTable } from "@/components/admin/AnswersTable";
 import { plural } from "@/components/admin/format";
-import { Notice, PageHead } from "@/components/admin/PageHead";
+import { Notice, Page, PageHead } from "@/components/admin/PageHead";
 import { loadBoard } from "../../data";
 
 export const metadata: Metadata = { title: "Odpovede" };
@@ -12,7 +12,7 @@ export default async function AnswersPage({ searchParams }: { searchParams: Prom
   const id = typeof q.id === "string" ? q.id : null;
   const s = board.summary;
   return (
-    <main className="adm-page">
+    <Page>
       <PageHead
         title="Odpovede"
         sub={`${s.households} ${plural(s.households, ["domácnosť príde", "domácnosti prídu", "domácností príde"])} (${s.guests} ${plural(s.guests, ["človek", "ľudia", "ľudí"])}) · ${s.declinedHouseholds} nepríde${s.reviews ? ` · ${s.reviews} na kontrolu` : ""}`}
@@ -29,6 +29,6 @@ export default async function AnswersPage({ searchParams }: { searchParams: Prom
         initialOpen={q.nova === "1" ? "new" : id}
         initialFilter={q.filter === "kontrola" ? "review" : q.filter === "bez" ? "unlinked" : "all"}
       />
-    </main>
+    </Page>
   );
 }

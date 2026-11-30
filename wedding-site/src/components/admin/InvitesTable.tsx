@@ -6,9 +6,18 @@ import { initialInviteState } from "@/lib/admin";
 import { fold, SIDES, type Guests, type Invite, type InviteStatus, type Review, type Side, type StoredAnswer } from "@/lib/records";
 import { AssignInvite } from "./AssignInvite";
 import { ConfirmDelete } from "./ConfirmDelete";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Separator } from "@/components/ui/separator";
+import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { Dash, Detail, DetailList, EmptyState, FilterChips, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
 import { Drawer } from "./Drawer";
 import { ago, formatDay, formatShort, plural } from "./format";
 import { Icon } from "./Icon";
+import { Notice } from "./PageHead";
 import { describeReview, FLAG, MATCH_LABEL } from "./review";
 import { BulkInvites, InviteEditor } from "./InviteForms";
 import { SortHeader, type Sort } from "./SortHeader";
@@ -101,144 +110,153 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
 
   return (
     <>
-      <div className="adm-toolbar">
-        <label className="adm-search">
-          <Icon name="search" />
-          <span className="sr-only">Hľadať</span>
-          <input type="search" placeholder="Hľadať domácnosť, meno, skupinu…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        <div className="adm-chips" role="group" aria-label="Stav">
-          {(["all", "waiting", "coming", "declined"] as Status[]).map((s) => (
-            <button key={s} type="button" className="adm-chip" aria-pressed={status === s} onClick={() => setStatus(s)}>
-              {s === "all" ? "Všetci" : STATUS[s]}
-              <span className="adm-chip__count">{count(s)}</span>
-            </button>
+      <Toolbar>
+        <SearchBox placeholder="Hľadať domácnosť, meno, skupinu…" value={query} onChange={setQuery} />
+        <FilterChips
+          label="Stav"
+          value={status}
+          onChange={setStatus}
+          options={(["all", "waiting", "coming", "declined"] as Status[]).map((st) => ({
+            id: st,
+            label: st === "all" ? "Všetci" : STATUS[st],
+            count: count(st),
+          }))}
+        />
+        <NativeSelect aria-label="Strana" value={side} onChange={(e) => setSide(e.target.value as Side | "all")} className="bg-card max-md:w-full">
+          <NativeSelectOption value="all">Obe strany</NativeSelectOption>
+          {(Object.keys(SIDES) as Side[]).map((sd) => (
+            <NativeSelectOption key={sd} value={sd}>
+              {SIDES[sd]}
+            </NativeSelectOption>
           ))}
-        </div>
-        <label className="adm-select">
-          <span className="sr-only">Strana</span>
-          <select value={side} onChange={(e) => setSide(e.target.value as Side | "all")}>
-            <option value="all">Obe strany</option>
-            {(Object.keys(SIDES) as Side[]).map((s) => (
-              <option key={s} value={s}>
-                {SIDES[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="adm-toolbar__end">
-          <a className="adm-btn" href="/admin/export/pozvani" download>
-            <Icon name="download" />
-            CSV
-          </a>
-          <button type="button" className="adm-btn" onClick={() => setOpen("bulk")}>
+        </NativeSelect>
+        <ToolbarEnd>
+          <Button variant="outline" asChild>
+            <a href="/admin/export/pozvani" download>
+              <Icon name="download" data-icon="inline-start" />
+              CSV
+            </a>
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setOpen("bulk")}>
             Vložiť zoznam
-          </button>
-          <button type="button" className="adm-btn adm-btn--primary" onClick={() => setOpen("new")}>
-            <Icon name="plus" />
+          </Button>
+          <Button type="button" onClick={() => setOpen("new")}>
+            <Icon name="plus" data-icon="inline-start" />
             Pridať pozvánku
-          </button>
-        </div>
-      </div>
+          </Button>
+        </ToolbarEnd>
+      </Toolbar>
 
-      <div className="adm-table-wrap">
-        <table className="adm-table">
-          <caption className="sr-only">Pozvaní, {visible.length} z {rows.length}</caption>
-          <thead>
-            <tr>
-              <SortHeader label="Domácnosť" k="household" sort={sort} onSort={setSort} />
-              <th scope="col">Strana</th>
-              <th scope="col">Skupina</th>
-              <SortHeader label="Pozvaných" k="expected" sort={sort} onSort={setSort} num />
-              <SortHeader label="Stav" k="status" sort={sort} onSort={setSort} />
-              <th scope="col">Pripomenuté</th>
-              <th scope="col">
-                <span className="sr-only">Akcie</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map(({ invite: i, status: st, coming }) => (
-              <tr key={i.id} onClick={() => (setOpen(i.id), setMode("view"))} aria-selected={open === i.id || undefined}>
-                <th scope="row">
-                  <button type="button" className="adm-rowlink" onClick={(e) => (e.stopPropagation(), setOpen(i.id), setMode("view"))}>
-                    {i.household}
-                  </button>
-                  {i.members.length > 0 && <span className="adm-cell__sub">{i.members.join(", ")}</span>}
-                </th>
-                <td data-label="Strana">
-                  <span className={`adm-sidetag adm-sidetag--${i.side}`}>{SIDES[i.side]}</span>
-                </td>
-                <td data-label="Skupina" data-empty={!i.group || undefined}>
-                  {i.group || <span className="adm-muted">–</span>}
-                </td>
-                <td className="adm-num" data-label="Pozvaných">
-                  {i.expected}
-                </td>
-                <td data-label="Stav">
-                  <span className={`adm-status adm-status--${st}`}>{STATUS[st]}</span>
-                  {st === "coming" && coming !== i.expected && (
-                    <span className="adm-cell__sub">
-                      {coming} z {i.expected}
-                    </span>
-                  )}
-                  {(reviewsOf.get(i.id)?.length ?? 0) > 0 && (
-                    <span className="adm-flags">
-                      {[...new Set(reviewsOf.get(i.id)!.map((r) => r.kind))].map((k) => (
-                        <span key={k} className="adm-flagtag">
-                          {FLAG[k]}
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                  {st === "waiting" && maybe.has(i.id) && (
-                    <span className="adm-cell__sub adm-maybe">Možno odpovedal(a): {maybe.get(i.id)!.map((m) => m.answer.name).join(", ")}</span>
-                  )}
-                </td>
-                <td className="adm-stamp" data-label="Pripomenuté" data-empty={!i.remindedAt || undefined}>
-                  {i.remindedAt ? formatShort(i.remindedAt) : <span className="adm-muted">–</span>}
-                </td>
-                <td className="adm-row-actions">
-                  {st === "waiting" && (
-                    <button
-                      type="button"
-                      className="adm-btn adm-btn--small"
-                      onClick={(e) => (e.stopPropagation(), setOpen(i.id), setMode("remind"))}
-                    >
-                      <Icon name="bell" size={16} />
-                      Pripomenúť<span className="sr-only"> {i.household}</span>
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {rows.length === 0 ? (
-          <div className="adm-empty">
-            <h2>Zoznam pozvaných je prázdny</h2>
-            <p>
-              Pridajte domácnosti, ktoré pozývate. Odpovede z webu sa k nim priradia podľa mien a uvidíte, kto ešte neodpovedal. Celý zoznam
-              vložíte naraz cez „Vložiť zoznam“.
-            </p>
-            <button type="button" className="adm-btn adm-btn--primary" onClick={() => setOpen("bulk")}>
+      <TableCard>
+        <TableCaption className="sr-only">
+          Pozvaní, {visible.length} z {rows.length}
+        </TableCaption>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <SortHeader label="Domácnosť" k="household" sort={sort} onSort={setSort} />
+            <TableHead scope="col">Strana</TableHead>
+            <TableHead scope="col">Skupina</TableHead>
+            <SortHeader label="Pozvaných" k="expected" sort={sort} onSort={setSort} num />
+            <SortHeader label="Stav" k="status" sort={sort} onSort={setSort} />
+            <TableHead scope="col">Pripomenuté</TableHead>
+            <TableHead scope="col">
+              <span className="sr-only">Akcie</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {visible.map(({ invite: i, status: st, coming }) => (
+            <TableRow
+              key={i.id}
+              onClick={() => (setOpen(i.id), setMode("view"))}
+              data-state={open === i.id ? "selected" : undefined}
+              aria-selected={open === i.id || undefined}
+              className="cursor-pointer"
+            >
+              <TableHead scope="row" className="h-auto min-w-40 py-2.5 font-semibold whitespace-normal">
+                <button type="button" className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), setOpen(i.id), setMode("view"))}>
+                  {i.household}
+                </button>
+                {i.members.length > 0 && <Sub>{i.members.join(", ")}</Sub>}
+              </TableHead>
+              <TableCell data-label="Strana">
+                <Badge variant={i.side === "bride" ? "bride" : i.side === "groom" ? "groom" : "both"}>{SIDES[i.side]}</Badge>
+              </TableCell>
+              <TableCell data-label="Skupina" data-empty={!i.group || undefined}>
+                {i.group || <Dash />}
+              </TableCell>
+              <TableCell className="text-right tabular-nums" data-label="Pozvaných">
+                {i.expected}
+              </TableCell>
+              <TableCell data-label="Stav" className="whitespace-normal">
+                <Badge variant={st}>{STATUS[st]}</Badge>
+                {st === "coming" && coming !== i.expected && (
+                  <Sub>
+                    {coming} z {i.expected}
+                  </Sub>
+                )}
+                {(reviewsOf.get(i.id)?.length ?? 0) > 0 && (
+                  <span className="mt-1.5 flex flex-wrap gap-1">
+                    {[...new Set(reviewsOf.get(i.id)!.map((r) => r.kind))].map((k) => (
+                      <Badge key={k} variant="review">
+                        {FLAG[k]}
+                      </Badge>
+                    ))}
+                  </span>
+                )}
+                {st === "waiting" && maybe.has(i.id) && (
+                  <Sub className="italic">
+                    Možno odpovedal(a):{" "}
+                    {maybe
+                      .get(i.id)!
+                      .map((m) => m.answer.name)
+                      .join(", ")}
+                  </Sub>
+                )}
+              </TableCell>
+              <TableCell className="text-muted-foreground" data-label="Pripomenuté" data-empty={!i.remindedAt || undefined}>
+                {i.remindedAt ? formatShort(i.remindedAt) : <Dash />}
+              </TableCell>
+              <TableCell className="text-right" data-actions="">
+                {st === "waiting" && (
+                  <Button type="button" variant="outline" size="sm" onClick={(e) => (e.stopPropagation(), setOpen(i.id), setMode("remind"))}>
+                    <Icon name="bell" data-icon="inline-start" />
+                    Pripomenúť<span className="sr-only"> {i.household}</span>
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </TableCard>
+      {rows.length === 0 ? (
+        <EmptyState
+          title="Zoznam pozvaných je prázdny"
+          action={
+            <Button type="button" onClick={() => setOpen("bulk")}>
               Vložiť zoznam
-            </button>
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="adm-empty">
-            <p>Tomuto výberu nič nezodpovedá.</p>
-            <button type="button" className="adm-btn" onClick={() => (setQuery(""), setStatus("all"), setSide("all"))}>
+            </Button>
+          }
+        >
+          Pridajte domácnosti, ktoré pozývate. Odpovede z webu sa k nim priradia podľa mien a uvidíte, kto ešte neodpovedal. Celý zoznam vložíte naraz
+          cez „Vložiť zoznam“.
+        </EmptyState>
+      ) : visible.length === 0 ? (
+        <EmptyState
+          action={
+            <Button variant="outline" onClick={() => (setQuery(""), setStatus("all"), setSide("all"))}>
               Zrušiť filter
-            </button>
-          </div>
-        ) : null}
-      </div>
+            </Button>
+          }
+        >
+          Tomuto výberu nič nezodpovedá.
+        </EmptyState>
+      ) : null}
 
       <Drawer
         open={open === "new" || open === "bulk" || current !== undefined}
         onClose={close}
-        title={open === "new" ? "Nová pozvánka" : open === "bulk" ? "Vložiť zoznam pozvaných" : current?.invite.household ?? ""}
+        title={open === "new" ? "Nová pozvánka" : open === "bulk" ? "Vložiť zoznam pozvaných" : (current?.invite.household ?? "")}
         sub={
           current &&
           `${SIDES[current.invite.side]}${current.invite.group ? ` · ${current.invite.group}` : ""} · ${current.invite.expected} ${plural(current.invite.expected, ["osoba", "osoby", "osôb"])}`
@@ -253,97 +271,95 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
         ) : current && mode === "remind" ? (
           <Reminder invite={current.invite} text={message(current.invite)} onBack={() => setMode("view")} />
         ) : current ? (
-          <div className="adm-detail">
+          <div className="flex flex-col gap-5">
             {(reviewsOf.get(current.invite.id) ?? []).map((r) => {
               const t = describeReview(r, answerById, inviteById);
               return (
-                <p key={t.key} className="adm-notice adm-notice--review">
+                <Notice key={t.key} tone="review">
                   <strong>{FLAG[r.kind]}.</strong> {t.detail}
-                </p>
+                </Notice>
               );
             })}
-            <dl className="adm-dl">
-              <div>
-                <dt>Stav</dt>
-                <dd>
-                  <span className={`adm-status adm-status--${current.status}`}>{STATUS[current.status]}</span>
-                  {current.status === "coming" && (
-                    <span className="adm-muted">
-                      {" "}
-                      {current.coming} z {current.invite.expected}
-                    </span>
-                  )}
-                </dd>
-              </div>
-              {current.invite.members.length > 0 && (
-                <div>
-                  <dt>Mená</dt>
-                  <dd>{current.invite.members.join(", ")}</dd>
-                </div>
-              )}
-              <div>
-                <dt>Odpovede</dt>
-                <dd>
-                  {current.answerIds.length ? (
-                    <ul className="adm-namelist">
-                      {current.answerIds.map((id) => answerById.get(id)).filter((a) => a !== undefined).map((a) => (
+            <DetailList>
+              <Detail label="Stav">
+                <Badge variant={current.status}>{STATUS[current.status]}</Badge>
+                {current.status === "coming" && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    {current.coming} z {current.invite.expected}
+                  </span>
+                )}
+              </Detail>
+              {current.invite.members.length > 0 && <Detail label="Mená">{current.invite.members.join(", ")}</Detail>}
+              <Detail label="Odpovede">
+                {current.answerIds.length ? (
+                  <ul className="flex flex-col gap-1">
+                    {current.answerIds
+                      .map((id) => answerById.get(id))
+                      .filter((a) => a !== undefined)
+                      .map((a) => (
                         <li key={a.id}>
-                          <a href={`/admin/odpovede?id=${a.id}`}>{a.name}</a>{" "}
-                          <span className="adm-muted">
+                          <a href={`/admin/odpovede?id=${a.id}`} className="font-medium underline underline-offset-3">
+                            {a.name}
+                          </a>{" "}
+                          <span className="text-muted-foreground">
                             {a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} · {ago(a.submittedAt)}
                             {a.attending && guests.counted[a.id] < a.guests && ` · rátame ${guests.counted[a.id]}`}
                           </span>
                         </li>
                       ))}
-                    </ul>
-                  ) : (
-                    <span className="adm-muted">Zatiaľ žiadna</span>
-                  )}
-                  {maybe.has(current.invite.id) && (
-                    <ul className="adm-suggestions" aria-label="Odpovede, ktoré môžu patriť k tejto pozvánke">
-                      {maybe.get(current.invite.id)!.map(({ answer: a, kind }) => (
-                        <li key={a.id}>
-                          <span>
-                            <strong>{a.name}</strong>
-                            <span className="adm-cell__sub">
-                              {MATCH_LABEL[kind]} · {a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} ·{" "}
-                              {ago(a.submittedAt)}
-                            </span>
-                          </span>
-                          <AssignInvite answerId={a.id} inviteId={current.invite.id} label="Priradiť" hint={`odpoveď ${a.name}`} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Kontakt</dt>
-                <dd>{current.invite.contact || <span className="adm-muted">–</span>}</dd>
-              </div>
+                  </ul>
+                ) : (
+                  <span className="text-muted-foreground">Zatiaľ žiadna</span>
+                )}
+                {maybe.has(current.invite.id) && (
+                  <ul className="mt-2.5 flex flex-col gap-1.5" aria-label="Odpovede, ktoré môžu patriť k tejto pozvánke">
+                    {maybe.get(current.invite.id)!.map(({ answer: a, kind }) => (
+                      <li
+                        key={a.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-highlight px-3 py-2 ring-1 ring-border"
+                      >
+                        <span className="min-w-0">
+                          <strong className="font-semibold">{a.name}</strong>
+                          <Sub>
+                            {MATCH_LABEL[kind]} · {a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} ·{" "}
+                            {ago(a.submittedAt)}
+                          </Sub>
+                        </span>
+                        <AssignInvite answerId={a.id} inviteId={current.invite.id} label="Priradiť" hint={`odpoveď ${a.name}`} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Detail>
+              <Detail label="Kontakt">{current.invite.contact || <Dash />}</Detail>
               {current.invite.note && (
-                <div>
-                  <dt>Poznámka</dt>
-                  <dd className="adm-pre">{current.invite.note}</dd>
-                </div>
+                <Detail label="Poznámka" className="whitespace-pre-line [overflow-wrap:anywhere]">
+                  {current.invite.note}
+                </Detail>
               )}
-              <div>
-                <dt>Pripomenuté</dt>
-                <dd>{current.invite.remindedAt ? formatShort(current.invite.remindedAt) : <span className="adm-muted">Nie</span>}</dd>
-              </div>
-            </dl>
-            <div className="adm-form__actions">
-              <button type="button" className="adm-btn adm-btn--primary" onClick={() => setMode("edit")}>
-                <Icon name="edit" />
+              <Detail label="Pripomenuté">
+                {current.invite.remindedAt ? formatShort(current.invite.remindedAt) : <span className="text-muted-foreground">Nie</span>}
+              </Detail>
+            </DetailList>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={() => setMode("edit")}>
+                <Icon name="edit" data-icon="inline-start" />
                 Upraviť
-              </button>
+              </Button>
               {current.status === "waiting" && (
-                <button type="button" className="adm-btn" onClick={() => setMode("remind")}>
-                  <Icon name="bell" />
+                <Button type="button" variant="outline" onClick={() => setMode("remind")}>
+                  <Icon name="bell" data-icon="inline-start" />
                   Pripomenúť
-                </button>
+                </Button>
               )}
-              <ConfirmDelete id={current.invite.id} what={`pozvánku ${current.invite.household}`} action={removeInvite} initial={initialInviteState} onDone={close} />
+              <ConfirmDelete
+                id={current.invite.id}
+                what={`pozvánku ${current.invite.household}`}
+                action={removeInvite}
+                initial={initialInviteState}
+                onDone={close}
+              />
             </div>
           </div>
         ) : null}
@@ -361,16 +377,15 @@ function Reminder({ invite, text, onBack }: { invite: Invite; text: string; onBa
   const email = isEmail(invite.contact) ? invite.contact : null;
 
   return (
-    <div className="adm-form">
-      <div className="adm-field">
-        <label htmlFor="remind-text">Správa</label>
-        <textarea className="adm-input adm-input--tall" id="remind-text" rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <p className="adm-field__hint">Upravte ju podľa seba. Odkaz vedie priamo na formulár.</p>
-      </div>
-      <div className="adm-form__actions">
-        <button
+    <FieldGroup>
+      <Field>
+        <FieldLabel htmlFor="remind-text">Správa</FieldLabel>
+        <Textarea id="remind-text" rows={6} className="min-h-40" value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <FieldDescription>Upravte ju podľa seba. Odkaz vedie priamo na formulár.</FieldDescription>
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button
           type="button"
-          className="adm-btn adm-btn--primary"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(draft);
@@ -380,44 +395,45 @@ function Reminder({ invite, text, onBack }: { invite: Invite; text: string; onBa
             }
           }}
         >
-          <Icon name={copied ? "check" : "copy"} />
+          <Icon name={copied ? "check" : "copy"} data-icon="inline-start" />
           {copied ? "Skopírované" : "Kopírovať"}
-        </button>
+        </Button>
         {phone && (
-          <a className="adm-btn" href={`sms:${phone}?&body=${encodeURIComponent(draft)}`}>
-            <Icon name="phone" />
-            SMS
-          </a>
+          <Button variant="outline" asChild>
+            <a href={`sms:${phone}?&body=${encodeURIComponent(draft)}`}>
+              <Icon name="phone" data-icon="inline-start" />
+              SMS
+            </a>
+          </Button>
         )}
         {email && (
-          <a className="adm-btn" href={`mailto:${email}?subject=${encodeURIComponent("Prídete na našu svadbu?")}&body=${encodeURIComponent(draft)}`}>
-            <Icon name="message" />
-            E-mail
-          </a>
+          <Button variant="outline" asChild>
+            <a href={`mailto:${email}?subject=${encodeURIComponent("Prídete na našu svadbu?")}&body=${encodeURIComponent(draft)}`}>
+              <Icon name="message" data-icon="inline-start" />
+              E-mail
+            </a>
+          </Button>
         )}
       </div>
-      {!invite.contact && <p className="adm-field__hint">Pridajte kontakt v úprave pozvánky a ponúkne sa aj SMS alebo e-mail.</p>}
-      <form action={mark} className="adm-form__actions adm-form__actions--split">
+      {!invite.contact && <FieldDescription>Pridajte kontakt v úprave pozvánky a ponúkne sa aj SMS alebo e-mail.</FieldDescription>}
+      <Separator />
+      <form action={mark} className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="id" value={invite.id} />
         <input type="hidden" name="reminded" value={invite.remindedAt ? "no" : "yes"} />
-        <button type="submit" className="adm-btn" disabled={pending}>
-          <Icon name="check" />
+        <Button type="submit" variant="outline" disabled={pending}>
+          <Icon name="check" data-icon="inline-start" />
           {invite.remindedAt ? "Zrušiť označenie" : "Označiť ako pripomenuté"}
-        </button>
-        <button type="button" className="adm-btn adm-btn--ghost" onClick={onBack}>
+        </Button>
+        <Button type="button" variant="ghost" onClick={onBack}>
           Späť
-        </button>
+        </Button>
         {state.status === "saved" && (
-          <span className="adm-field__ok" role="status">
+          <span className="text-xs font-semibold text-coming" role="status">
             Uložené
           </span>
         )}
-        {state.status === "error" && (
-          <span className="adm-field__error" role="alert">
-            {state.message}
-          </span>
-        )}
+        {state.status === "error" && <FieldError>{state.message}</FieldError>}
       </form>
-    </div>
+    </FieldGroup>
   );
 }

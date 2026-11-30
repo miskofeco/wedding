@@ -126,7 +126,7 @@ Public launch: set `comingSoon` to `false`, commit, push, deploy. The test site 
 ```
 src/app/            root layout (fonts, metadata), error pages; (site)/ public page and rsvp/; admin/ (app)/ pages, login, actions, export/ CSV
 src/proxy.ts        the strict Content Security Policy for /admin (the only path it runs on)
-src/components/     Nav, RouteTimeline (the road), RevealObserver, Tint, Drawing, RsvpForm, admin/
+src/components/     Nav, RouteTimeline (the road), RevealObserver, Tint, Drawing, RsvpForm, admin/, ui/ (shadcn/ui, admin only)
 src/lib/            db (libSQL), answers + invites (records, Sheet mirror), mirror (sync), records (matching, totals, CSV), content + site-content (editable content), sheet (Google Sheet client), rsvp (validation), auth + session (admin login), limit, csp, ics, art, format, sun
 google-sheet/       Code.gs (Apps Script) and SETUP.md
 scripts/            sync-art, sync-fills, prepare-photos, check-assets, sheet-mock + sheet-fake, sun-data (+ sun/ samples)
@@ -135,5 +135,7 @@ src/components/sections/  Hero, Programme, Places, Requests, Palette, GoldenHour
 src/content/        all words and facts, typed
 src/styles/         tokens → base → components → sections → motion on every page; rsvp.css on /rsvp, admin.css on /admin
 ```
+
+The admin is built with Tailwind CSS 4 and shadcn/ui (Radix, style `radix-mira`, see `components.json`). Tailwind runs only inside `src/styles/admin.css`, which only `/admin` loads, so the guest pages never get its reset or utilities. That file maps the shadcn theme variables onto the site palette and reverts the guest site's global element rules on `/admin`. Add components with `npx shadcn@latest add <name>` and swap their icons for `components/admin/Icon.tsx`; the agent skill for it is in `.claude/skills/shadcn`.
 
 Without JavaScript every section is visible. The road between programme landmarks needs JavaScript, and the RSVP form still submits. With reduced motion everything appears in place.
