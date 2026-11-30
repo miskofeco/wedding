@@ -28,6 +28,12 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   // Names of guests 2…N; the first guest is the person in „Meno a priezvisko“.
   const [names, setNames] = useState(() => Array.from({ length: LIMITS.guestsMax - 1 }, (_, i) => answer?.party?.[i + 1] ?? ""));
   const [kids, setKids] = useState(() => Array.from({ length: LIMITS.guestsMax - 1 }, (_, i) => answer?.kids?.[i + 1] ?? false));
+  // One diet per person, the respondent first. An answer from before per-person notes starts with its household text on the respondent.
+  const legacy = answer && !answer.diets.some(Boolean) ? answer.dietary.slice(0, LIMITS.diet) : "";
+  const [diets, setDiets] = useState(() =>
+    Array.from({ length: LIMITS.guestsMax }, (_, i) => answer?.diets?.[i] || (i === 0 ? legacy : "")),
+  );
+  const [name, setName] = useState(answer?.name ?? "");
   const err = (f: keyof AdminFormState["errors"]) =>
     state.errors[f] ? (
       <p className="adm-field__error" id={`${p}-${f}-error`}>
@@ -47,7 +53,16 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
       )}
       <div className="adm-field">
         <label htmlFor={`${p}-name`}>Meno a priezvisko</label>
-        <input className="adm-input" id={`${p}-name`} name="name" required maxLength={LIMITS.name} defaultValue={answer?.name} {...invalid("name")} />
+        <input
+          className="adm-input"
+          id={`${p}-name`}
+          name="name"
+          required
+          maxLength={LIMITS.name}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          {...invalid("name")}
+        />
         {err("name")}
       </div>
 
@@ -136,11 +151,33 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
             </fieldset>
           )}
 
-          <div className="adm-field">
-            <label htmlFor={`${p}-dietary`}>Strava a alergie</label>
-            <textarea className="adm-input" id={`${p}-dietary`} name="dietary" rows={2} maxLength={LIMITS.dietary} defaultValue={answer?.dietary} />
-            {err("dietary")}
-          </div>
+          <fieldset className="adm-field">
+            <legend>Strava a alergie</legend>
+            <ol className="adm-party">
+              {diets.slice(0, guests).map((value, i) => {
+                const field = `diet-${i + 1}` as const;
+                const who = (i === 0 ? name : names[i - 1]).trim() || `${i + 1}. hosť`;
+                return (
+                  <li key={field}>
+                    <label className={guests > 1 ? "adm-field__hint" : "sr-only"} htmlFor={`${p}-${field}`}>
+                      {who}
+                    </label>
+                    <input
+                      className="adm-input"
+                      id={`${p}-${field}`}
+                      name={field}
+                      autoComplete="off"
+                      maxLength={LIMITS.diet}
+                      value={value}
+                      onChange={(e) => setDiets((all) => all.map((x, j) => (j === i ? e.target.value : x)))}
+                      {...invalid(field)}
+                    />
+                    {err(field)}
+                  </li>
+                );
+              })}
+            </ol>
+          </fieldset>
         </>
       )}
 

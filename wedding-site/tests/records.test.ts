@@ -14,6 +14,7 @@ const answer = (over: Partial<StoredAnswer>): StoredAnswer => ({
   guests: 2,
   party: ["Jana Nováková", "Peter Novák"],
   kids: [false, true],
+  diets: ["", ""],
   dietary: "",
   message: "",
   ...over,
@@ -90,6 +91,13 @@ test("people coming: one row per person", () => {
       ["Peter Novák", true],
     ],
   );
+});
+
+test("people coming: each person's own diet, or the household's text for an older answer", () => {
+  const own = peopleComing([answer({ diets: ["", "bez laktózy"], dietary: "Peter Novák: bez laktózy" })], []);
+  assert.deepEqual(own.map((p) => p.dietary), ["", "bez laktózy"]);
+  const older = peopleComing([answer({ dietary: "obaja bez mäsa" })], []);
+  assert.deepEqual(older.map((p) => p.dietary), ["obaja bez mäsa", "obaja bez mäsa"]);
 });
 
 test("CSV neutralises formulas and quotes separators", () => {

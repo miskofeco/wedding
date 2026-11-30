@@ -19,7 +19,7 @@
  * (name, yes/no, number of guests) for every new answer sent from the website.
  */
 
-var LIMITS = { name: 100, dietary: 500, message: 1000, guestsMax: 10, members: 20, contact: 200, note: 500 };
+var LIMITS = { name: 100, dietary: 3100, message: 1000, guestsMax: 10, members: 20, contact: 200, note: 500 };
 
 // Column order per tab. Headers are Slovak for the couple; keys are for the site.
 // New columns are appended last so existing sheets keep their layout.

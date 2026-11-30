@@ -47,7 +47,7 @@ test.after(async () => {
 });
 
 const name = "Zrkadlový Test";
-const answer = { name, attending: true, guests: 1, party: [name], kids: [false], dietary: "", message: "" };
+const answer = { name, attending: true, guests: 1, party: [name], kids: [false], diets: [""], dietary: "", message: "" };
 const row = async (id: string) =>
   (await (await db()).execute({ sql: "SELECT sheet_pending, deleted_at FROM answers WHERE id = ?", args: [id] })).rows[0];
 

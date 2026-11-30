@@ -59,7 +59,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       break;
     case "hostia":
       rows = [
-        ["Meno", "Vek", "Domácnosť", "Strana", "Skupina", "Strava domácnosti"],
+        ["Meno", "Vek", "Domácnosť", "Strana", "Skupina", "Strava a alergie"],
         ...peopleComing(answers, invites, linked).map((p) => [
           p.name,
           p.kid ? "dieťa" : "dospelý",

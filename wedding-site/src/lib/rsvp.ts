@@ -1,10 +1,21 @@
 // Shared RSVP types and validation. Runs on the server (authoritative) and is
 // safe to import on the client (no secrets here).
 
-export const LIMITS = { name: 100, dietary: 500, message: 1000, guestsMax: 10 } as const;
+/** `diet`: one guest's diet or allergy note. */
+export const LIMITS = { name: 100, diet: 200, message: 1000, guestsMax: 10 } as const;
 
-/** `party-2` … `party-10`: the name of the second, third … guest. `kid-2` … `kid-10`: "kid" or "adult" for the same guest. */
-export type Field = "name" | "attending" | "guests" | "dietary" | "message" | `party-${number}` | `kid-${number}`;
+/**
+ * `party-2` … `party-10`: the name of the second, third … guest. `kid-2` … `kid-10`: "kid" or "adult" for the same guest.
+ * `diet-1` … `diet-10`: what that guest doesn't eat, the respondent being `diet-1`.
+ */
+export type Field =
+  | "name"
+  | "attending"
+  | "guests"
+  | "message"
+  | `party-${number}`
+  | `kid-${number}`
+  | `diet-${number}`;
 
 export type RsvpStatus =
   | "idle"
@@ -29,6 +40,9 @@ export interface RsvpAnswer {
   party: string[];
   /** One flag per name in `party` (same order): true for a child. The respondent is never one. */
   kids: boolean[];
+  /** One diet or allergy note per name in `party` (same order), "" for none. */
+  diets: string[];
+  /** The household's diets in one text (`dietSummary`); older answers have only this. */
   dietary: string;
   message: string;
 }
@@ -49,15 +63,17 @@ export function parseRsvp(form: FormData):
   const name = clean(form.get("name"), LIMITS.name);
   const attendingRaw = clean(form.get("attending"), 3);
   const guestsRaw = clean(form.get("guests"), 2);
-  const dietary = clean(form.get("dietary"), LIMITS.dietary, true);
   const message = clean(form.get("message"), LIMITS.message, true);
   // One `party` input per guest after the respondent (inputs party-2 … party-N, in order).
   const others = form.getAll("party").map((v) => clean(v, LIMITS.name));
-  const values: RsvpState["values"] = { name, attending: attendingRaw, guests: guestsRaw, dietary, message };
+  const values: RsvpState["values"] = { name, attending: attendingRaw, guests: guestsRaw, message };
   others.forEach((o, i) => (values[`party-${i + 2}`] = o));
   // `kid-N` radios pair with `party-N`; anything but "kid" counts as an adult.
   const kidFlags = others.map((_, i) => clean(form.get(`kid-${i + 2}`), 5) === "kid");
   kidFlags.forEach((k, i) => (values[`kid-${i + 2}`] = k ? "kid" : "adult"));
+  // `diet-N` pairs with the N-th person, the respondent being 1.
+  const allDiets = Array.from({ length: LIMITS.guestsMax }, (_, i) => clean(form.get(`diet-${i + 1}`), LIMITS.diet));
+  allDiets.forEach((d, i) => d && (values[`diet-${i + 1}`] = d));
   const errors: RsvpState["errors"] = {};
 
   if (name.length < 2) errors.name = "Napíšte, prosím, svoje meno.";
@@ -78,13 +94,29 @@ export function parseRsvp(form: FormData):
         else if (o.length > LIMITS.name) errors[`party-${n}`] = `Meno môže mať najviac ${LIMITS.name} znakov.`;
       }
   }
-  if (dietary.length > LIMITS.dietary) errors.dietary = `Najviac ${LIMITS.dietary} znakov.`;
+  // Only the people coming: notes left in hidden places are dropped, not refused.
+  allDiets.slice(0, errors.guests ? 0 : guests).forEach((d, i) => {
+    if (d.length > LIMITS.diet) errors[`diet-${i + 1}`] = `Najviac ${LIMITS.diet} znakov.`;
+  });
   if (message.length > LIMITS.message) errors.message = `Najviac ${LIMITS.message} znakov.`;
 
   if (Object.keys(errors).length > 0) return { ok: false, errors, values };
   const party = attending ? [name, ...others.slice(0, guests - 1)] : [];
   const kids = attending ? [false, ...kidFlags.slice(0, guests - 1)] : [];
-  return { ok: true, answer: { name, attending, guests, party, kids, dietary: attending ? dietary : "", message }, values };
+  const diets = allDiets.slice(0, party.length);
+  return { ok: true, answer: { name, attending, guests, party, kids, diets, dietary: dietSummary(party, diets), message }, values };
+}
+
+/**
+ * The household's diets as one text for the kitchen list, exports and the Sheet:
+ * the note alone for one person, else one „Meno: poznámka“ line per person who has one.
+ */
+export function dietSummary(party: string[], diets: string[]): string {
+  if (party.length === 1) return diets[0] ?? "";
+  return party
+    .map((name, i) => (diets[i] ? `${name}: ${diets[i]}` : ""))
+    .filter(Boolean)
+    .join("\n");
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -294,6 +294,7 @@ export interface Person {
   /** The respondent who answered for this person. */
   household: string;
   answerId: string;
+  /** This person's diet note; for answers from before per-person notes, the household's text. */
   dietary: string;
   side: Side | null;
   group: string;
@@ -307,12 +308,13 @@ export function peopleComing(answers: StoredAnswer[], invites: Invite[], linked 
     .flatMap((a) => {
       const inv = byId.get(linked.inviteOf.get(a.id) ?? "");
       const names = a.party.length ? a.party : [a.name];
+      const perPerson = a.diets.some(Boolean) || a.dietary === "";
       return names.map((name, i) => ({
         name,
         kid: a.kids[i] === true,
         household: a.name,
         answerId: a.id,
-        dietary: a.dietary,
+        dietary: perPerson ? (a.diets[i] ?? "") : a.dietary,
         side: inv?.side ?? null,
         group: inv?.group ?? "",
       }));

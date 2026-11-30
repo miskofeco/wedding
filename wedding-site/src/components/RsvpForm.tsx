@@ -75,10 +75,20 @@ function GuestsField({ state, value, onChange }: { state: RsvpState; value: stri
  * One required name per guest, each with an adult / child choice. The first place is the
  * respondent (from step 1); answers typed for places that are removed come back if the count goes up again.
  */
-function PartyNames({ state, count, you }: { state: RsvpState; count: number; you: string }) {
-  const [names, setNames] = useState(() =>
-    Array.from({ length: LIMITS.guestsMax - 1 }, (_, i) => state.values[`party-${i + 2}`] ?? ""),
-  );
+function PartyNames({
+  state,
+  count,
+  you,
+  names,
+  setNames,
+}: {
+  state: RsvpState;
+  count: number;
+  you: string;
+  /** Names of guests 2…10, kept for places that are removed. */
+  names: string[];
+  setNames: (update: (all: string[]) => string[]) => void;
+}) {
   const [kids, setKids] = useState(() =>
     Array.from({ length: LIMITS.guestsMax - 1 }, (_, i) => state.values[`kid-${i + 2}`] === "kid"),
   );
@@ -135,31 +145,55 @@ const items = (text: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-/** Free text with quick chips that add or remove a common diet. */
-function DietField({ state }: { state: RsvpState }) {
-  const [text, setText] = useState(state.values.dietary ?? "");
+/** Quick chips that add or remove a common diet, above one line of free text. */
+function DietField({ state, n, guest }: { state: RsvpState; n: number; guest: string }) {
+  const field = `diet-${n}` as const;
+  const [text, setText] = useState(state.values[field] ?? "");
   const has = (d: string) => items(text).some((i) => i.toLowerCase() === d);
   const toggle = (d: string) =>
     setText((t) => (has(d) ? items(t).filter((i) => i.toLowerCase() !== d) : [...items(t), d]).join(", "));
   return (
-    <>
-      <div className="chips" role="group" aria-label="Časté možnosti">
+    <div className="diet__field">
+      <div className="chips" role="group" aria-label={`Časté možnosti: ${guest}`}>
         {DIETS.map((d) => (
           <button key={d} type="button" className="chip" aria-pressed={has(d)} onClick={() => toggle(d)}>
             {d}
           </button>
         ))}
       </div>
-      <textarea
-        id="dietary"
-        name="dietary"
-        rows={2}
-        maxLength={LIMITS.dietary}
+      <input
+        id={field}
+        name={field}
+        autoComplete="off"
+        maxLength={LIMITS.diet}
+        placeholder="Napríklad alergia na orechy"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        aria-describedby={described("dietary", state, "dietary-hint")}
+        aria-invalid={state.errors[field] ? true : undefined}
+        aria-describedby={described(field, state)}
       />
-    </>
+      <FieldError id={field} state={state} />
+    </div>
+  );
+}
+
+/** One diet field per person coming, the respondent first. With one person the step heading is the label. */
+function DietList({ state, people }: { state: RsvpState; people: string[] }) {
+  const several = people.length > 1;
+  return (
+    <ol className={several ? "diet" : "diet diet--one"}>
+      {people.map((guest, i) => (
+        <li className="diet__row" key={i}>
+          {several && (
+            <label className="diet__who" htmlFor={`diet-${i + 1}`}>
+              {guest}
+              {i === 0 && <span className="party__tag">vy</span>}
+            </label>
+          )}
+          <DietField state={state} n={i + 1} guest={guest} />
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -177,8 +211,15 @@ function FormSteps({
 }) {
   const [name, setName] = useState(state.values.name ?? "");
   const [guests, setGuests] = useState(state.values.guests || "1");
+  const [names, setNames] = useState(() =>
+    Array.from({ length: LIMITS.guestsMax - 1 }, (_, i) => state.values[`party-${i + 2}`] ?? ""),
+  );
   const n = Number.parseInt(guests, 10);
   const count = Number.isInteger(n) ? Math.min(LIMITS.guestsMax, Math.max(1, n)) : 1;
+  const people = [
+    name.trim() || "Vy",
+    ...names.slice(0, count - 1).map((g, i) => g.trim() || `${i + 2}. hosť`),
+  ];
   return (
     <ol className="steps">
       <li className="step">
@@ -248,20 +289,25 @@ function FormSteps({
             Pomôže nám to pri zasadacom poriadku a&nbsp;pri plánovaní veľkosti porcií.
           </InfoTip>
         </p>
-        <PartyNames state={state} count={count} you={name} />
+        <PartyNames state={state} count={count} you={name} names={names} setNames={setNames} />
       </li>
 
       <li className="step step--coming">
         <h2 className="step__heading">
-          <label className="step__title" htmlFor="dietary">
-            Niečo, čo nejete?
-          </label>
+          {count === 1 ? (
+            <label className="step__title" htmlFor="diet-1">
+              Niečo, čo nejete?
+            </label>
+          ) : (
+            <span className="step__title">Niečo, čo nejete?</span>
+          )}
         </h2>
-        <p className="field__hint" id="dietary-hint">
-          Vyberte alebo dopíšte, napríklad alergiu. Nepovinné.
+        <p className="field__hint">
+          {count === 1
+            ? "Vyberte alebo dopíšte, napríklad alergiu. Nepovinné."
+            : "Pri každom hosťovi vyberte alebo dopíšte, napríklad alergiu. Nepovinné."}
         </p>
-        <DietField state={state} />
-        <FieldError id="dietary" state={state} />
+        <DietList state={state} people={people} />
       </li>
 
       <li className="step" id="odkaz">

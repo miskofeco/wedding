@@ -27,6 +27,7 @@ const answer = {
   guests: 1,
   party: ["Test Hosť"],
   kids: [false],
+  diets: [""],
   dietary: "",
   message: "",
 };
@@ -75,18 +76,21 @@ const findInvite = async (id: string) => {
 };
 
 test("an answer is created, updated, assigned and deleted", async () => {
-  const created = await createAnswer({ ...answer, name: "Tretí Test", dietary: "bez lepku" }, "web");
+  const created = await createAnswer({ ...answer, name: "Tretí Test", diets: ["bez lepku"], dietary: "bez lepku" }, "web");
   assert.ok(created.ok);
   const id = created.data;
   assert.deepEqual(
     { ...(await findAnswer(id)), id: "", submittedAt: "", updatedAt: "" },
-    { ...answer, name: "Tretí Test", dietary: "bez lepku", id: "", submittedAt: "", updatedAt: "", source: "web", inviteId: null, sheetPending: true },
+    { ...answer, name: "Tretí Test", diets: ["bez lepku"], dietary: "bez lepku", id: "", submittedAt: "", updatedAt: "", source: "web", inviteId: null, sheetPending: true },
   );
 
   // Declining drops the party and the diet but keeps the message.
   assert.ok((await updateAnswer(id, { ...answer, name: "Tretí Test", attending: false, message: "Prepáčte" }, null)).ok);
   const declined = await findAnswer(id);
-  assert.deepEqual([declined?.attending, declined?.guests, declined?.party, declined?.dietary, declined?.message], [false, 0, [], "", "Prepáčte"]);
+  assert.deepEqual(
+    [declined?.attending, declined?.guests, declined?.party, declined?.diets, declined?.dietary, declined?.message],
+    [false, 0, [], [], "", "Prepáčte"],
+  );
 
   assert.ok((await setAnswerInvite(id, "some-invite")).ok);
   assert.equal((await findAnswer(id))?.inviteId, "some-invite");

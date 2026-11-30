@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isPastDeadline, parseRsvp, submissionKey } from "../src/lib/rsvp.ts";
+import { dietSummary, isPastDeadline, parseRsvp, submissionKey } from "../src/lib/rsvp.ts";
 
 const form = (fields: [string, string][]) => {
   const f = new FormData();
@@ -17,7 +17,9 @@ test("a household that is coming, with every guest named", () => {
       ["party", "Peter Novák"],
       ["party", "Ema Nováková"],
       ["kid-3", "kid"],
-      ["dietary", "bezlepková"],
+      ["diet-1", "bezlepková"],
+      ["diet-3", " alergia   na orechy "],
+      ["diet-4", "hidden place, dropped"],
       ["message", "Tešíme sa!\r\nAhoj"],
     ]),
   );
@@ -28,17 +30,37 @@ test("a household that is coming, with every guest named", () => {
     guests: 3,
     party: ["Jana Nováková", "Peter Novák", "Ema Nováková"],
     kids: [false, false, true],
-    dietary: "bezlepková",
+    diets: ["bezlepková", "", "alergia na orechy"],
+    dietary: "Jana Nováková: bezlepková\nEma Nováková: alergia na orechy",
     message: "Tešíme sa!\nAhoj",
   });
 });
 
 test("not coming drops guests and diet", () => {
-  const r = parseRsvp(form([["name", "Jana"], ["attending", "no"], ["guests", "4"], ["dietary", "vegánska"]]));
+  const r = parseRsvp(form([["name", "Jana"], ["attending", "no"], ["guests", "4"], ["diet-1", "vegánska"]]));
   assert.ok(r.ok);
   assert.equal(r.answer.guests, 0);
   assert.deepEqual(r.answer.party, []);
+  assert.deepEqual(r.answer.diets, []);
   assert.equal(r.answer.dietary, "");
+});
+
+test("one guest's diet is the note alone; an over-long note is refused only for someone coming", () => {
+  const r = parseRsvp(form([["name", "Jana"], ["attending", "yes"], ["guests", "1"], ["diet-1", "vegánska"]]));
+  assert.ok(r.ok);
+  assert.equal(r.answer.dietary, "vegánska");
+
+  const long = "x".repeat(201);
+  const r2 = parseRsvp(form([["name", "Jana"], ["attending", "yes"], ["guests", "1"], ["diet-1", long]]));
+  assert.ok(!r2.ok && r2.errors["diet-1"]);
+  const r3 = parseRsvp(form([["name", "Jana"], ["attending", "yes"], ["guests", "1"], ["diet-2", long]]));
+  assert.ok(r3.ok);
+  assert.deepEqual(r3.answer.diets, [""]);
+});
+
+test("diet summary lists only the guests with a note", () => {
+  assert.equal(dietSummary(["A B", "C D", "E F"], ["", "", ""]), "");
+  assert.equal(dietSummary(["A B", "C D"], ["", "bez laktózy"]), "C D: bez laktózy");
 });
 
 test("missing answers and unnamed guests are errors", () => {

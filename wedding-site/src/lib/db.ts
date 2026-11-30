@@ -75,6 +75,8 @@ const SCHEMA = [
 const MIGRATIONS: string[] = [
   // Answers deleted before deleting cleared the key give it up too.
   "UPDATE answers SET submission = NULL WHERE deleted_at IS NOT NULL",
+  // One diet note per guest (JSON, same order as `party`); older answers keep only `dietary`.
+  "ALTER TABLE answers ADD COLUMN diets TEXT NOT NULL DEFAULT '[]'",
 ];
 
 let client: Promise<Client> | null = null;

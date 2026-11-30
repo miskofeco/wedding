@@ -24,6 +24,7 @@ const list = <T>(v: unknown, pick: (x: unknown) => T): T[] => {
 export function toAnswer(r: Row): StoredAnswer {
   const party = list(r.party, String);
   const kids = list(r.kids, (k) => k === true);
+  const diets = list(r.diets, (d) => (typeof d === "string" ? d : ""));
   return {
     id: str(r.id),
     submittedAt: str(r.submitted_at),
@@ -36,6 +37,7 @@ export function toAnswer(r: Row): StoredAnswer {
     guests: Number(r.guests) || 0,
     party,
     kids: party.map((_, i) => kids[i] === true),
+    diets: party.map((_, i) => diets[i] ?? ""),
     dietary: str(r.dietary),
     message: str(r.message),
   };
@@ -67,6 +69,7 @@ const fields = (a: RsvpAnswer) => [
   JSON.stringify(a.attending ? a.kids : []),
   a.attending ? a.dietary : "",
   a.message,
+  JSON.stringify(a.attending ? a.diets : []),
 ];
 
 /**
@@ -89,8 +92,8 @@ export function createAnswer(answer: RsvpAnswer, source: "web" | "admin", submis
     const now = nowIso();
     try {
       await client.execute({
-        sql: `INSERT INTO answers (id, submitted_at, updated_at, source, submission, name, attending, guests, party, kids, dietary, message, invite_id)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        sql: `INSERT INTO answers (id, submitted_at, updated_at, source, submission, name, attending, guests, party, kids, dietary, message, diets, invite_id)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [id, now, now, source, submission || null, ...fields(answer), inviteId],
       });
     } catch (err) {
@@ -107,7 +110,7 @@ export function updateAnswer(id: string, answer: RsvpAnswer, inviteId: string | 
   return guarded("update", async () => {
     const res = await (await db()).execute({
       sql: `UPDATE answers SET name = ?, attending = ?, guests = ?, party = ?, kids = ?, dietary = ?, message = ?,
-            invite_id = ?, updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL`,
+            diets = ?, invite_id = ?, updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL`,
       args: [...fields(answer), inviteId, nowIso(), id],
     });
     return res.rowsAffected ? { ok: true, data: true } : { ok: false, error: "not_found" };
