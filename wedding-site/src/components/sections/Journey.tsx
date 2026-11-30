@@ -26,9 +26,8 @@ const SCALE_KM = 1;
  * The places to sleep sit beside their pins on a leader line.
  */
 export async function Journey() {
-  const { events, places } = await getSiteContent();
+  const { places } = await getSiteContent();
   const { church, venue } = places;
-  const ceremony = events[0];
   const project = projection(church.at, [470, 165], PX_PER_KM);
   const [cx, cy] = project(church.at);
   const [bx, by] = project(venue.at);
@@ -194,62 +193,6 @@ export async function Journey() {
           obce, zalesnené kopce, rieka Ondava a vodná nádrž Domaša.
         </figcaption>
       </figure>
-
-      <div className="wrap">
-        <ul className="journey__stops" data-rv-stagger="90">
-          <li className="rv" data-stop="church" style={{ "--c": "var(--apricot)" } as CSSProperties}>
-            <h3>
-              <Write text="Skrabské" />
-            </h3>
-            <p>
-              {church.name ?? "Kostol"}
-              {church.address && <span className="journey__addr">{church.address}</span>}
-            </p>
-            <p className="journey__when">Obrad{ceremony?.time && ` · ${ceremony.time}`}</p>
-            <a className="link" href={mapHref(church)} target="_blank" rel="noopener noreferrer">
-              {mapLabel(church, "ku kostolu")}
-              <span className="sr-only"> (otvorí sa v novom okne)</span>
-            </a>
-          </li>
-          <li className="rv" data-stop="barn" style={{ "--c": "var(--sage)" } as CSSProperties}>
-            <h3>
-              <Write text="Zlatník" />
-            </h3>
-            <p>
-              {venue.name ?? "Stodola"}
-              {venue.address && <span className="journey__addr">{venue.address}</span>}
-            </p>
-            <p className="journey__when">Oslava, záhrada a&nbsp;jazierko · {venue.time ? `od ${venue.time}` : "po obrade"}</p>
-            <p className="journey__park">
-              <span className="journey__p" aria-hidden="true">
-                P
-              </span>
-              Parkovanie priamo pri stodole
-            </p>
-            <a className="link" href={mapHref(venue)} target="_blank" rel="noopener noreferrer">
-              {mapLabel(venue, "do stodoly")}
-              <span className="sr-only"> (otvorí sa v novom okne)</span>
-            </a>
-          </li>
-          <li className="rv" data-stop="stay" style={{ "--c": "var(--white)" } as CSSProperties}>
-            <h3>
-              <Write text="Nocľah" />
-            </h3>
-            {stays.map((s) => (
-              <p key={s.name}>
-                {s.name}
-                <span className="journey__addr">
-                  {s.address ?? s.town}
-                  {s.distanceKm !== null && ` · ${formatKm(s.distanceKm)} od stodoly`}
-                </span>
-              </p>
-            ))}
-            <a className="link" href="#ubytovanie">
-              Pozrieť ubytovanie
-            </a>
-          </li>
-        </ul>
-      </div>
 
     </section>
   );

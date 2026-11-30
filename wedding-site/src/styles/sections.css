@@ -488,14 +488,7 @@
 /* ===== journey: the drawn map ===== */
 .journey { position: relative; overflow: hidden; padding: var(--section-pad) 0; background: var(--butter); }
 .journey__head { display: grid; gap: 16px; max-width: 62ch; margin-bottom: clamp(20px, 3vw, 40px); }
-.journey__stops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 3vw, 48px); list-style: none; margin-top: clamp(8px, 2vw, 24px); }
-.journey__addr { display: block; font-size: var(--text-small); }
-.journey__when { font-size: var(--text-small); font-weight: 600; }
-.journey__stops li { position: relative; display: grid; gap: 2px; padding-left: 30px; }
-.journey__stops li::before { content: ""; position: absolute; left: 0; top: 0.45em; width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--ink); transition: transform var(--t-nudge) var(--ease-stamp); }
-.journey__stops h3 { font-size: clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem); }
 .journey { --sweep: var(--white); }
-.journey__stops a { justify-self: start; margin-top: 4px; }
 .journey__map { margin: 0 auto; max-width: 1560px; padding: 0 clamp(0px, 2vw, 32px); }
 .map { display: block; width: 100%; height: auto; overflow: hidden; }
 .map__river { fill: none; stroke: var(--blue); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round; }
@@ -513,8 +506,6 @@
 .map__parking rect { fill: var(--sign); }
 .map__parking .map__parking-edge { fill: none; stroke: var(--white); stroke-width: 2.5; }
 .map__parking text { font-family: var(--font-text); font-weight: 700; font-size: 34px; fill: var(--white); }
-.journey__park { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); }
-.journey__p { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 4px; background: var(--sign); color: var(--white); font-weight: 700; line-height: 1; }
 .map__road-band { fill: none; stroke: var(--asphalt); stroke-width: 30; stroke-linecap: round; }
 .map__road { fill: none; stroke: var(--white); stroke-width: 3; stroke-dasharray: 10 12; stroke-linecap: round; }
 .map__road-band--minor { stroke-width: 18; }
@@ -554,10 +545,6 @@
 .map a[data-stop]:focus-visible .map__hit { stroke: var(--ink); }
 .map [data-stop] .map__lm { transform: translateY(calc(var(--on, 0) * -8px)) rotate(calc(var(--on, 0) * -2deg)); }
 .map__pin[data-stop] { transform: scale(calc(1 + var(--on, 0) * 0.5)); }
-.journey__stops [data-stop]::before { transform: scale(calc(1 + var(--on, 0) * 0.35)); }
-@media (max-width: 900px) {
-  .journey__stops { grid-template-columns: 1fr; }
-}
 @media (max-width: 760px) {
   .map__town { font-size: 66px; }
   .map__town--small { font-size: 44px; }
