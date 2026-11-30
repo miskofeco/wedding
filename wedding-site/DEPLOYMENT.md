@@ -33,6 +33,7 @@ Do not attach `test.baskamisko.sk` to the existing `wedding-site` project: that 
 | `SITE_VARIANT` | `public` | `test` |
 | `NEXT_PUBLIC_SITE_URL` | `https://www.baskamisko.sk` (already configured) | `https://test.baskamisko.sk` |
 | `TEST_SITE_PASSWORD` | Leave unset | A unique password of at least 16 characters |
+| `RSVP_CODE` | The code printed on the invitation, at least 6 letters or digits | Any test code, at least 6 letters or digits |
 | `ADMIN_PASSWORD` | Keep the existing value | A separate admin password, at least 12 characters |
 | `ADMIN_SESSION_SECRET` | Keep the existing value | A separate random secret, at least 32 characters |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Keep the existing database | Optional for a visual preview; see below |

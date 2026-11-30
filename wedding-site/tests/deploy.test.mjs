@@ -33,7 +33,8 @@ if (command === "pull") {
   fs.writeFileSync(".vercel/project.json", JSON.stringify({projectName: project}));
   const values = { SITE_VARIANT: process.env.BAD_VARIANT === variant ? "wrong" : variant,
     NEXT_PUBLIC_SITE_URL: variant === "test" ? "https://test.baskamisko.sk" : "https://www.baskamisko.sk",
-    TEST_SITE_PASSWORD: process.env.MISSING_PASSWORD ? "" : process.env.SENSITIVE_PASSWORD ? "[SENSITIVE]" : "test-fixture-password" };
+    TEST_SITE_PASSWORD: process.env.MISSING_PASSWORD ? "" : process.env.SENSITIVE_PASSWORD ? "[SENSITIVE]" : "test-fixture-password",
+    RSVP_CODE: process.env.MISSING_CODE === variant ? "abc" : "fixture-2027" };
   if (variant === "public") values.TURSO_DATABASE_URL = "libsql://fixture-production";
   if (process.env.SENSITIVE_DB === variant) values.TURSO_DATABASE_URL = "[SENSITIVE]";
   const previous = process.env.KEEP_LOCAL_VALUES && fs.existsSync(".vercel/.env.production.local") ? require("node:util").parseEnv(fs.readFileSync(".vercel/.env.production.local", "utf8")) : {};
@@ -76,7 +77,7 @@ test("one release validates both projects, builds with isolated settings and dep
 });
 
 test("missing password or wrong public variant stops before either project is built or deployed", () => {
-  for (const overrides of [{ MISSING_PASSWORD: "1" }, { BAD_VARIANT: "public" }]) {
+  for (const overrides of [{ MISSING_PASSWORD: "1" }, { BAD_VARIANT: "public" }, { MISSING_CODE: "public" }]) {
     const result = release([], overrides);
     assert.equal(result.status, 1);
     assert.ok(result.calls.every((c) => c.command === "pull"));

@@ -92,6 +92,10 @@ try {
     const env = parseEnv(state[1].toString());
     if (env.SITE_VARIANT !== name) throw new Error(`Set SITE_VARIANT=${name} in ${target.project} → Settings → Environment Variables → Production.`);
     if (env.NEXT_PUBLIC_SITE_URL !== target.url) throw new Error(`Set NEXT_PUBLIC_SITE_URL=${target.url} in ${target.project} (Production).`);
+    // Without the invitation code the RSVP form refuses every answer (src/lib/rsvp-code.ts, same rule).
+    if (env.RSVP_CODE !== sensitivePlaceholder && (env.RSVP_CODE || "").normalize("NFD").replace(/[\u0300-\u036f\s-]/g, "").length < 6) {
+      throw new Error(`Set RSVP_CODE (the code printed on the invitation, at least 6 letters or digits) in ${target.project} (Production).`);
+    }
     if (name === "test") {
       if (env.TEST_SITE_PASSWORD === sensitivePlaceholder) {
         console.log("TEST_SITE_PASSWORD is configured as a Vercel Secret. Its value stays on Vercel; the deployed site enforces the 16-character minimum.");

@@ -281,6 +281,32 @@ function FormSteps({
     <ol className="steps">
       <li className="step">
         <h2 className="step__heading">
+          <label className="step__title" htmlFor="code">
+            Kód z&nbsp;pozvánky
+          </label>
+        </h2>
+        <p className="field__hint" id="code-hint">
+          Nájdete ho na pozvánke. Na veľkých písmenách ani medzerách nezáleží.
+        </p>
+        <input
+          id="code"
+          name="code"
+          className="code-input"
+          required
+          autoComplete="off"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={64}
+          defaultValue={state.values.code}
+          aria-invalid={state.errors.code ? true : undefined}
+          aria-describedby={described("code", state, "code-hint")}
+        />
+        <FieldError id="code" state={state} />
+      </li>
+
+      <li className="step">
+        <h2 className="step__heading">
           <label className="step__title" htmlFor="name">
             Ako sa voláte?
           </label>

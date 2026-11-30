@@ -209,6 +209,8 @@
 .field textarea, .step textarea { resize: vertical; }
 .field input:focus-visible, .field textarea:focus-visible, .step input:focus-visible, .step textarea:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; background: var(--white); }
 .field--short input { max-width: 140px; }
+/* the invitation code reads like the printed one: capitals, spaced out. Its error stays until the server accepts it */
+.step .code-input { max-width: 320px; text-transform: uppercase; letter-spacing: 0.12em; font-variant-numeric: lining-nums; }
 .field [aria-invalid="true"], .step input[aria-invalid="true"], .step textarea[aria-invalid="true"] { box-shadow: inset 0 -4px 0 var(--apricot); }
 .tiles[aria-invalid="true"] .tile { box-shadow: inset 0 -4px 0 var(--apricot); }
 /* an error clears as soon as the step is answered, without waiting for the next submit */

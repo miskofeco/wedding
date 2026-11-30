@@ -9,6 +9,7 @@ export const LIMITS = { name: 100, diet: 200, message: 1000, guestsMax: 10 } as 
  * `diet-1` … `diet-10`: what that guest doesn't eat, the respondent being `diet-1`.
  */
 export type Field =
+  | "code"
   | "name"
   | "attending"
   | "guests"
