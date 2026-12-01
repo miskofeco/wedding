@@ -42,6 +42,9 @@ export interface Invite {
 /** What the invite form edits. */
 export type InviteInput = Pick<Invite, "household" | "members" | "expected" | "side" | "group" | "contact" | "note">;
 
+/** The groups the invite form offers. Older invites may hold other values; the form keeps those. */
+export const INVITE_GROUPS = ["Rodina", "Práca", "Kamaráti", "Známi"] as const;
+
 export const INVITE_LIMITS = { household: 100, members: 20, expectedMax: 20, group: 60, contact: 200, note: 500 } as const;
 
 const line = (v: FormDataEntryValue | null, max: number) =>

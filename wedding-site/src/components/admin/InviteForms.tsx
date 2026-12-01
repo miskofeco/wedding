@@ -3,10 +3,11 @@
 import { useActionState } from "react";
 import { addInvitesInBulk, saveInvite } from "@/app/admin/actions";
 import { initialInviteState, type InviteFormState } from "@/lib/admin";
-import { INVITE_LIMITS, SIDES, type Invite, type Side } from "@/lib/records";
+import { INVITE_GROUPS, INVITE_LIMITS, SIDES, type Invite, type Side } from "@/lib/records";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
@@ -28,6 +29,22 @@ function SidePick({ value, error }: { value: Side; error?: string }) {
       <Segmented name="side" options={sideOptions} defaultValue={value} />
       {error && <FieldError>{error}</FieldError>}
     </FieldSet>
+  );
+}
+
+/** The fixed groups, then any other group already used, so editing an older invite keeps its value. */
+function GroupSelect({ id, groups, value }: { id: string; groups: string[]; value?: string }) {
+  const known: string[] = [...INVITE_GROUPS];
+  const extra = [...new Set([...groups, value ?? ""])].filter((g) => g && !known.includes(g));
+  return (
+    <NativeSelect id={id} name="group" defaultValue={value ?? ""} className="w-full">
+      <NativeSelectOption value="">Bez skupiny</NativeSelectOption>
+      {[...known, ...extra].map((g) => (
+        <NativeSelectOption key={g} value={g}>
+          {g}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
   );
 }
 
@@ -95,19 +112,7 @@ export function InviteEditor({ invite, groups, onDone }: { invite?: Invite; grou
           </Field>
           <Field>
             <FieldLabel htmlFor={`${p}-group`}>Skupina</FieldLabel>
-            <Input
-              id={`${p}-group`}
-              name="group"
-              list={`${p}-groups`}
-              maxLength={INVITE_LIMITS.group}
-              placeholder="Rodina, Práca…"
-              defaultValue={invite?.group}
-            />
-            <datalist id={`${p}-groups`}>
-              {groups.map((g) => (
-                <option key={g} value={g} />
-              ))}
-            </datalist>
+            <GroupSelect id={`${p}-group`} groups={groups} value={invite?.group} />
           </Field>
         </div>
         <SidePick value={invite?.side ?? "both"} error={state.errors.side} />
@@ -153,12 +158,7 @@ export function BulkInvites({ groups, onDone }: { groups: string[]; onDone: () =
         <SidePick value="both" />
         <Field>
           <FieldLabel htmlFor="bulk-group">Skupina pre všetkých</FieldLabel>
-          <Input id="bulk-group" name="group" list="bulk-groups" maxLength={INVITE_LIMITS.group} />
-          <datalist id="bulk-groups">
-            {groups.map((g) => (
-              <option key={g} value={g} />
-            ))}
-          </datalist>
+          <GroupSelect id="bulk-group" groups={groups} />
         </Field>
         <Actions pending={pending} label="Pridať všetkých" busy="Pridávam…" onCancel={onDone} />
       </FieldGroup>
