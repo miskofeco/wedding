@@ -4,4 +4,4 @@
  * always show the full site. SITE_VARIANT=test also shows the full site, behind
  * the password gate, even in Production. Set to false and deploy to open the invitation.
  */
-export const comingSoon = true;
+export const comingSoon = false;

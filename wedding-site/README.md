@@ -103,7 +103,7 @@ Plain HTTP to localhost and a local database file are accepted only outside prod
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the complete Vercel and Websupport setup.
 
-- `baskamisko.sk` redirects to `www.baskamisko.sk`: project `wedding-site`, the public coming-soon page while `comingSoon` in `src/content/launch.ts` is true.
+- `baskamisko.sk` redirects to `www.baskamisko.sk`: project `wedding-site`, the full public invitation and RSVP. The launch switch in `src/content/launch.ts` is off.
 - `test.baskamisko.sk`: project `wedding-site-test`, the full invitation behind a browser password prompt (username `test`, server-only `TEST_SITE_PASSWORD`). Admin has its own separate login.
 - Both use Vercel's **Production** environment, with `SITE_VARIANT=public` and `SITE_VARIANT=test` respectively. The test variant is fixed into its build and stays protected on every hostname.
 - Git pushes don't deploy. Photos and masks aren't in git, so build and upload from this computer, with Node 24.

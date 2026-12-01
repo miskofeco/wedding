@@ -97,16 +97,22 @@ test("test deployment protects the invitation, actions, assets and admin on ever
   } finally { await missing.stop(); }
 });
 
-test("public production keeps the coming-soon page and the separate admin login", { timeout: 180_000 }, async () => {
+test("public production serves the full invitation and RSVP with a separate admin login", { timeout: 180_000 }, async () => {
   await build("public");
   const server = await start({ NEXT_PUBLIC_SITE_URL: "https://www.baskamisko.sk" });
   try {
-    for (const path of ["/", "/rsvp", "/unknown-guest-page"]) {
+    for (const path of ["/", "/rsvp"]) {
       const response = await fetch(server.base + path);
       assert.equal(response.status, 200, path);
-      assert.match(await response.text(), /class="soon"/);
+      const html = await response.text();
+      assert.doesNotMatch(html, /class="soon"/);
+      assert.match(html, path === "/" ? /href="\/rsvp"/ : /name="code"/);
       assert.equal(response.headers.has("www-authenticate"), false);
     }
+    assert.equal((await fetch(server.base + "/unknown-guest-page")).status, 404);
+    const admin = await fetch(server.base + "/admin", { redirect: "manual" });
+    assert.equal(admin.status, 307);
+    assert.equal(new URL(admin.headers.get("location")!, server.base).pathname, "/admin/login");
     assert.equal((await fetch(server.base + "/admin/login")).status, 200);
     assert.equal((await fetch(server.base + "/icon.svg")).status, 200);
   } finally { await server.stop(); }

@@ -2,7 +2,7 @@
 
 | Address | Vercel project | What visitors see |
 | --- | --- | --- |
-| `baskamisko.sk` → `www.baskamisko.sk` | `wedding-site` | The existing coming-soon page |
+| `baskamisko.sk` → `www.baskamisko.sk` | `wedding-site` | The full public invitation and RSVP |
 | `test.baskamisko.sk` | `wedding-site-test` | A password prompt, then the full invitation |
 
 Websupport manages DNS. Vercel hosts both sites and provides HTTPS. The two projects build the same source separately with their own Production settings. `npm run deploy` publishes both. Git pushes do not deploy; the photos and masks exist only on this computer.
@@ -53,7 +53,7 @@ Enter secrets directly in Vercel. Never commit them or use a `NEXT_PUBLIC_` pref
 
    Run `\password wedding_public_app` and `\password wedding_test_app` to set different random passwords. Enable connections with `ALTER ROLE wedding_public_app LOGIN;` and `ALTER ROLE wedding_test_app LOGIN;`.
 3. Use **Transaction pooler** for the application URLs at `aws-0-eu-west-2.pooler.supabase.com:6543`, database `postgres`. Set the username to `wedding_public_app.dmsalpxewsfmuhtixiey` or `wedding_test_app.dmsalpxewsfmuhtixiey` and use the matching URL-encoded password. Keep one URL per site. The app uses verified TLS and applies each site's search path inside the transaction.
-4. Add `SUPABASE_DATABASE_URL` as a **Production** Secret in [wedding-site-test](https://vercel.com/miskofecos-projects/wedding-site-test/settings/environment-variables) using the test URL. Add the public URL in [wedding-site](https://vercel.com/miskofecos-projects/wedding-site/settings/environment-variables). Deploy test first and verify a test RSVP appears in its admin. Then run `npm run deploy:public` and verify the coming-soon page and `/admin`.
+4. Add `SUPABASE_DATABASE_URL` as a **Production** Secret in [wedding-site-test](https://vercel.com/miskofecos-projects/wedding-site-test/settings/environment-variables) using the test URL. Add the public URL in [wedding-site](https://vercel.com/miskofecos-projects/wedding-site/settings/environment-variables). Deploy test first and verify a test RSVP appears in its admin. Then run `npm run deploy:public` and verify the invitation, `/rsvp` and `/admin`.
 
 The hosted sites start with fresh Supabase data. The admin CSV exports read from the matching Supabase schema.
 
@@ -115,13 +115,13 @@ npm run deploy:test
 
 Afterwards, open a private browser window and verify:
 
-- `https://baskamisko.sk` redirects to `https://www.baskamisko.sk` and shows coming soon. `/rsvp` also shows coming soon.
+- `https://baskamisko.sk` redirects to `https://www.baskamisko.sk` and shows the full invitation. `/rsvp` shows the invitation-code form.
 - `https://test.baskamisko.sk` asks for the test credentials. Canceling or entering the wrong password must not reveal the invitation.
 - After signing in, the full invitation and `/rsvp` open. `/admin` still asks for its separate admin login.
 - Submit a test RSVP and verify it appears only in the test admin and database.
 
-Local checks: `npm test`, `npm run lint`, `npm run typecheck`, and `npm run test:preview`. The last command builds both variants with throwaway settings and checks the password gate, pages, assets, form requests, admin login and public coming-soon rewrite. It needs the local photos/masks and never connects to the real database or Sheet.
+Local checks: `npm test`, `npm run lint`, `npm run typecheck`, and `npm run test:preview`. The last command builds both variants with throwaway settings and checks the password gate, pages, assets, form requests, admin login and public invitation access. It needs the local photos/masks and never connects to the real database or Sheet.
 
-## When the invitation is ready to open
+## Public invitation launch
 
-Set `comingSoon` to `false` in `src/content/launch.ts`, commit and push, then run `npm run deploy`. The public domain will show the full invitation. The test project stays password-protected. Roll back each project independently from its Vercel Deployments screen.
+`comingSoon` is `false` in `src/content/launch.ts`. The public domain serves the full invitation and RSVP. To restore the holding page, set it to `true`, commit and push, then run `npm run deploy:public`. The test project stays password-protected. Roll back each project independently from its Vercel Deployments screen.
