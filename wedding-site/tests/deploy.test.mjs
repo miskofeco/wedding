@@ -9,13 +9,15 @@ import { join } from "node:path";
 
 function release(args = [], overrides = {}) {
   const root = mkdtempSync(join(tmpdir(), "wedding-deploy-test-"));
-  const originalEnv = 'ORIGINAL="keep-this"\nTURSO_DATABASE_URL="libsql://fixture-stale"\n';
+  const originalEnv = 'ORIGINAL="keep-this"\nSUPABASE_DATABASE_URL="postgresql://wedding_public_app@fixture-stale/postgres"\n';
   try {
     mkdirSync(join(root, "scripts"));
     mkdirSync(join(root, ".bin"));
     mkdirSync(join(root, ".vercel"));
+    mkdirSync(join(root, "src/lib"), { recursive: true });
     copyFileSync(new URL("../scripts/deploy.mjs", import.meta.url), join(root, "scripts/deploy.mjs"));
     copyFileSync(new URL("../deploy-targets.json", import.meta.url), join(root, "deploy-targets.json"));
+    copyFileSync(new URL("../src/lib/supabase-connection.ts", import.meta.url), join(root, "src/lib/supabase-connection.ts"));
     writeFileSync(join(root, ".nvmrc"), process.versions.node.split(".")[0]);
     writeFileSync(join(root, ".gitignore"), ".vercel/\n.bin/\ncalls.jsonl\n");
     writeFileSync(join(root, ".vercel/project.json"), '{"original":true}');
@@ -27,7 +29,7 @@ const command = args[2];
 const project = args[args.indexOf("--project") + 1];
 const variant = project.endsWith("-test") ? "test" : "public";
 const pulled = fs.existsSync(".vercel/.env.production.local") ? require("node:util").parseEnv(fs.readFileSync(".vercel/.env.production.local", "utf8")) : {};
-fs.appendFileSync("calls.jsonl", JSON.stringify({ command, project, args, variant: process.env.SITE_VARIANT, db: process.env.TURSO_DATABASE_URL, password: process.env.TEST_SITE_PASSWORD, fileHasPlaceholder: Object.values(pulled).includes("[SENSITIVE]") }) + "\\n");
+fs.appendFileSync("calls.jsonl", JSON.stringify({ command, project, args, variant: process.env.SITE_VARIANT, db: process.env.SUPABASE_DATABASE_URL, password: process.env.TEST_SITE_PASSWORD, fileHasPlaceholder: Object.values(pulled).includes("[SENSITIVE]") }) + "\\n");
 if (process.env.FAIL_COMMAND === command && process.env.FAIL_TARGET === variant) process.exit(1);
 if (command === "pull") {
   fs.writeFileSync(".vercel/project.json", JSON.stringify({projectName: project}));
@@ -35,8 +37,9 @@ if (command === "pull") {
     NEXT_PUBLIC_SITE_URL: variant === "test" ? "https://test.baskamisko.sk" : "https://www.baskamisko.sk",
     TEST_SITE_PASSWORD: process.env.MISSING_PASSWORD ? "" : process.env.SENSITIVE_PASSWORD ? "[SENSITIVE]" : "test-fixture-password",
     RSVP_CODE: process.env.MISSING_CODE === variant ? "abc" : "fixture-2027" };
-  if (variant === "public") values.TURSO_DATABASE_URL = "libsql://fixture-production";
-  if (process.env.SENSITIVE_DB === variant) values.TURSO_DATABASE_URL = "[SENSITIVE]";
+  const role = process.env.WRONG_DB === variant ? "wedding_public_app" : "wedding_" + variant + "_app";
+  if (process.env.MISSING_DB !== variant) values.SUPABASE_DATABASE_URL = "postgresql://" + role + "@fixture-" + variant + "/postgres";
+  if (process.env.SENSITIVE_DB === variant) values.SUPABASE_DATABASE_URL = "[SENSITIVE]";
   const previous = process.env.KEEP_LOCAL_VALUES && fs.existsSync(".vercel/.env.production.local") ? require("node:util").parseEnv(fs.readFileSync(".vercel/.env.production.local", "utf8")) : {};
   fs.writeFileSync(".vercel/.env.production.local", Object.entries({...previous, ...values}).map(([k,v]) => k + "=" + JSON.stringify(v)).join("\\n"));
 }
@@ -48,10 +51,10 @@ if (command === "pull") {
     git("config", "branch.main.remote", ".");
     git("config", "branch.main.merge", "refs/heads/main");
     if (overrides.HOLD_LOCK) mkdirSync(join(root, ".vercel/deploy.lock"));
-    if (overrides.LOCAL_BUILD_DB) writeFileSync(join(root, ".vercel/build-public.env"), 'TURSO_DATABASE_URL="libsql://fixture-build-public"\n');
+    if (overrides.LOCAL_BUILD_DB) writeFileSync(join(root, ".vercel/build-public.env"), 'SUPABASE_DATABASE_URL="postgresql://wedding_public_app@fixture-build-public/postgres"\n');
     const result = spawnSync(process.execPath, ["scripts/deploy.mjs", ...args], {
       cwd: root, encoding: "utf8",
-      env: { ...process.env, PATH: `${join(root, ".bin")}:${process.env.PATH}`, TURSO_DATABASE_URL: "libsql://unwanted-local", ...overrides },
+      env: { ...process.env, PATH: `${join(root, ".bin")}:${process.env.PATH}`, SUPABASE_DATABASE_URL: "postgresql://wedding_public_app@unwanted-local/postgres", ...overrides },
     });
     assert.equal(readFileSync(join(root, ".vercel/project.json"), "utf8"), '{"original":true}');
     assert.equal(readFileSync(join(root, ".vercel/.env.production.local"), "utf8"), originalEnv);
@@ -70,7 +73,7 @@ test("one release validates both projects, builds with isolated settings and dep
     ["build", "wedding-site"], ["deploy", "wedding-site"],
   ]);
   const builds = result.calls.filter((c) => c.command === "build");
-  assert.deepEqual(builds.map((c) => [c.variant, c.db]), [["test", ""], ["public", "libsql://fixture-production"]]);
+  assert.deepEqual(builds.map((c) => [c.variant, c.db]), [["test", "postgresql://wedding_test_app@fixture-test/postgres"], ["public", "postgresql://wedding_public_app@fixture-public/postgres"]]);
   const deploys = result.calls.filter((c) => c.command === "deploy");
   assert.equal(deploys[0].args.find((a) => a.startsWith("commit=")), deploys[1].args.find((a) => a.startsWith("commit=")));
   assert.ok(deploys.every((c) => c.args.includes("--prod") && c.args.includes("--prebuilt")));
@@ -122,11 +125,13 @@ test("write-only passwords stay out of both local build inputs and are left to V
   }
 });
 
-test("Vercel pull cannot carry production credentials into a test project with no database", () => {
-  const result = release([], { KEEP_LOCAL_VALUES: "1" });
-  assert.equal(result.status, 0, result.stderr);
-  const testBuild = result.calls.find((c) => c.command === "build" && c.project === "wedding-site-test");
-  assert.equal(testBuild.db, "");
+test("preflight rejects a missing Supabase secret and the other site's database role", () => {
+  for (const overrides of [{ KEEP_LOCAL_VALUES: "1", MISSING_DB: "test" }, { WRONG_DB: "test" }]) {
+    const result = release([], overrides);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /SUPABASE_DATABASE_URL|wedding_test_app/);
+    assert.ok(result.calls.every((c) => c.command === "pull"));
+  }
 });
 
 test("write-only database settings build source defaults or use target-specific local build values", () => {
@@ -139,5 +144,5 @@ test("write-only database settings build source defaults or use target-specific 
   const configured = release([], { SENSITIVE_DB: "public", LOCAL_BUILD_DB: "1" });
   assert.equal(configured.status, 0, configured.stderr);
   const builds = configured.calls.filter((c) => c.command === "build");
-  assert.deepEqual(builds.map((c) => [c.variant, c.db]), [["test", ""], ["public", "libsql://fixture-build-public"]]);
+  assert.deepEqual(builds.map((c) => [c.variant, c.db]), [["test", "postgresql://wedding_test_app@fixture-test/postgres"], ["public", "postgresql://wedding_public_app@fixture-build-public/postgres"]]);
 });

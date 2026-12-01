@@ -24,7 +24,7 @@ const server = createServer((req, res) => {
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 
 const dir = mkdtempSync(join(tmpdir(), "svadba-mirror-"));
-process.env.TURSO_DATABASE_URL = `file:${join(dir, "test.db")}`;
+process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 process.env.RSVP_SHEET_URL = `http://localhost:${(server.address() as AddressInfo).port}`;
 process.env.RSVP_SHEET_SECRET = "mirror-test-secret";
 const { createAnswer, deleteAnswer } = await import("../src/lib/answers.ts");

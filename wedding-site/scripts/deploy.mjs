@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node
 import { parseEnv } from "node:util";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { postgresConnectionOptions } from "../src/lib/supabase-connection.ts";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const VERCEL = "vercel@63.1.2";
@@ -103,28 +104,21 @@ try {
         throw new Error("Set TEST_SITE_PASSWORD (at least 16 characters) in wedding-site-test (Production).");
       }
     }
-    // Optional local database values include admin-edited content in the first
-    // static render. Without them, build source defaults and keep DB access on
-    // Vercel; never send the placeholder as a database URL or token.
-    const localBuildPath = path.join(root, `.vercel/build-${name}.env`);
-    const buildSecrets = existsSync(localBuildPath) ? parseEnv(readFileSync(localBuildPath, "utf8")) : {};
-    let unavailableDatabaseSecret = false;
-    const usesSupabase = Boolean(env.SUPABASE_DATABASE_URL);
-    const databaseKeys = usesSupabase ? ["SUPABASE_DATABASE_URL"] : ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN"];
-    for (const key of databaseKeys) {
-      if (env[key] === sensitivePlaceholder) {
-        if (buildSecrets[key] && buildSecrets[key] !== sensitivePlaceholder) env[key] = buildSecrets[key];
-        else unavailableDatabaseSecret = true;
+    if (!env.SUPABASE_DATABASE_URL) throw new Error(`Set SUPABASE_DATABASE_URL in ${target.project} (Production).`);
+    if (env.SUPABASE_DATABASE_URL === sensitivePlaceholder) {
+      // When supplied, this local copy includes admin edits in the initial static build.
+      const localBuildPath = path.join(root, `.vercel/build-${name}.env`);
+      const buildSecrets = existsSync(localBuildPath) ? parseEnv(readFileSync(localBuildPath, "utf8")) : {};
+      const dbUrl = buildSecrets.SUPABASE_DATABASE_URL;
+      env.SUPABASE_DATABASE_URL = dbUrl && dbUrl !== sensitivePlaceholder ? dbUrl : "";
+      if (!env.SUPABASE_DATABASE_URL) console.log(`${target.project} will build with source content defaults. Vercel supplies the database secret at runtime.`);
+    }
+    if (env.SUPABASE_DATABASE_URL) {
+      try {
+        postgresConnectionOptions(env.SUPABASE_DATABASE_URL, `wedding_${name}`, false);
+      } catch {
+        throw new Error(`Use the wedding_${name}_app Supabase connection in ${target.project} and its local build settings.`);
       }
-    }
-    if (unavailableDatabaseSecret) {
-      for (const key of databaseKeys) env[key] = "";
-      console.log(`Database Secrets stay on Vercel. ${target.project} will build with source content defaults; to include admin edits in the initial build, add database build values in .vercel/build-${name}.env (see DEPLOYMENT.md).`);
-    }
-    // A runtime-only Supabase secret must not make the prebuild read legacy data.
-    if (usesSupabase) {
-      env.TURSO_DATABASE_URL = "";
-      env.TURSO_AUTH_TOKEN = "";
     }
     prepared.push({ name, target, state, env });
   }
@@ -138,12 +132,10 @@ try {
       // as credentials locally. Rewrite the file too: vercel build reads it again.
       const localEnv = Object.fromEntries(Object.entries(env).map(([key, value]) => [key, value === sensitivePlaceholder ? "" : value]));
       writeFileSync(path.join(root, files[1]), Object.entries(localEnv).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join("\n"), { mode: 0o600 });
-      // Empty optional values stop .env.local from leaking development database
-      // or Sheet settings into a target that deliberately leaves them unset.
+      // Empty optional values stop .env.local from leaking settings into either build.
       const buildEnv = {
         ...process.env,
-        SUPABASE_DATABASE_URL: "", TURSO_DATABASE_URL: "", TURSO_AUTH_TOKEN: "",
-        RSVP_SHEET_URL: "", RSVP_SHEET_SECRET: "", RSVP_SHEET_VIEW_URL: "",
+        SUPABASE_DATABASE_URL: "", RSVP_CODE: "",
         ADMIN_PASSWORD: "", ADMIN_SESSION_SECRET: "", TEST_SITE_PASSWORD: "",
         ...localEnv,
         VERCEL_ENV: "production",

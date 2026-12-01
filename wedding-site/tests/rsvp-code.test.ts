@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "svadba-rsvp-code-"));
-process.env.TURSO_DATABASE_URL = `file:${join(dir, "test.db")}`;
+process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 const { CODE_TRIES, checkCode, codeMatches, configuredCode, normalizeCode } = await import("../src/lib/rsvp-code.ts");
 const { db } = await import("../src/lib/db.ts");
 

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { jar } from "./fakes/next-headers.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "svadba-export-"));
-process.env.TURSO_DATABASE_URL = `file:${join(dir, "test.db")}`;
+process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 delete process.env.RSVP_SHEET_URL;
 delete process.env.RSVP_SHEET_SECRET;
 process.env.ADMIN_PASSWORD = "export-test-password";

@@ -17,7 +17,6 @@
     "deploy:check": "node scripts/deploy.mjs --check",
     "deploy:public": "node scripts/deploy.mjs --only=public",
     "deploy:test": "node scripts/deploy.mjs --only=test",
-    "db:import": "node scripts/import-wedding-db.mjs",
     "test:preview": "node --test tests/preview.e2e.ts",
     "art": "node scripts/sync-art.mjs",
     "fills": "node scripts/sync-fills.mjs",

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { jar } from "./fakes/next-headers.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "svadba-auth-"));
-process.env.TURSO_DATABASE_URL = `file:${join(dir, "test.db")}`;
+process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 process.env.ADMIN_PASSWORD = "auth-test-password";
 process.env.ADMIN_SESSION_SECRET = "auth-test-secret-auth-test-secret-00";
 const { isAdmin, revokeSessions, startSession } = await import("../src/lib/auth.ts");

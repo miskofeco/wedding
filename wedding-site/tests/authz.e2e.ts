@@ -23,8 +23,6 @@ const env = {
   ADMIN_PASSWORD: "authz-test-password",
   ADMIN_SESSION_SECRET: "authz-test-secret-authz-test-secret-0",
   SUPABASE_DATABASE_URL: "",
-  TURSO_DATABASE_URL: "",
-  TURSO_AUTH_TOKEN: "",
   RSVP_SHEET_URL: "",
   RSVP_SHEET_SECRET: "",
   RSVP_SHEET_VIEW_URL: "",

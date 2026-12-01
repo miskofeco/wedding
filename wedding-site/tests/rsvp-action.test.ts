@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "svadba-rsvp-action-"));
-process.env.TURSO_DATABASE_URL = `file:${join(dir, "test.db")}`;
+process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 process.env.RSVP_SHEET_URL = "";
 const { submitRsvp } = await import("../src/app/(site)/rsvp/actions.ts");
 const { initialRsvpState } = await import("../src/lib/rsvp.ts");

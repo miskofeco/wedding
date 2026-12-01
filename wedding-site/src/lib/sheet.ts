@@ -12,15 +12,13 @@ export type SheetTable = "answers" | "invites";
 const TIMEOUT_MS = 15_000;
 
 function endpoint(): string | null {
+  if (process.env.NODE_ENV === "production" || postgresConfigured()) return null;
   const url = process.env.RSVP_SHEET_URL ?? "";
-  if (url.startsWith("https://")) return url;
-  // `npm run sheet:mock` serves plain HTTP on localhost; allowed only outside production.
-  if (process.env.NODE_ENV !== "production" && url.startsWith("http://localhost:")) return url;
-  return null;
+  return url.startsWith("https://") || url.startsWith("http://localhost:") ? url : null;
 }
 
 export function sheetConfigured(): boolean {
-  return !postgresConfigured() && endpoint() !== null && Boolean(process.env.RSVP_SHEET_SECRET);
+  return endpoint() !== null && Boolean(process.env.RSVP_SHEET_SECRET);
 }
 
 async function call<T>(action: string, body: Record<string, unknown>, pick: (r: Record<string, unknown>) => T): Promise<SheetResult<T>> {

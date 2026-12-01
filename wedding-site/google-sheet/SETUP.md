@@ -1,6 +1,6 @@
-# Google Sheet setup (about 10 minutes)
+# Google Sheet setup for local development
 
-The Sheet keeps a readable copy of every RSVP and of the guest list. The site's database is the record; after each change the site copies it to the Sheet through a small Apps Script. You can open the Sheet at any time, but edits made there are not read back: change answers and guests in `/admin`.
+Use a private throwaway Sheet to exercise the optional local mirror. Hosted test and public sites store RSVPs in Supabase.
 
 ## 1. Create the Sheet and the script
 
@@ -29,7 +29,7 @@ Add a second script property `NOTIFY_EMAIL` with your address. Every new answer 
 
 ## 5. Connect the site
 
-Set these in Vercel → Settings → Environment Variables, or in `.env.local` for local testing:
+Set these in `.env.local` for local testing:
 
 | Variable | Value |
 | --- | --- |
@@ -39,11 +39,11 @@ Set these in Vercel → Settings → Environment Variables, or in `.env.local` f
 | `ADMIN_PASSWORD` | the password you will use at `/admin`, at least 12 characters (a random passphrase) |
 | `ADMIN_SESSION_SECRET` | another random string, at least 32 characters (`openssl rand -base64 48`) |
 
-The database variables (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`) come from the Turso integration in Vercel → Storage; see the README.
+The local mirror uses the SQLite development database when `SUPABASE_DATABASE_URL` is unset.
 
-Redeploy (`npm run deploy`) after changing variables. Then send one test RSVP from `/rsvp`, check it in `/admin` and in the Sheet, and delete it.
+Restart `npm run dev` after changing local variables. Then send one test RSVP from `/rsvp`, check it in `/admin` and in the Sheet, and delete it.
 
-**Pasting this version over the first one:** the site now sends `upsert` instead of `create`/`update`, so paste the new `Code.gs` and deploy a new version before deploying the site. Existing rows keep working; missing headers are added by themselves.
+For an older local mirror, deploy the current `Code.gs` before testing. The script adds any missing headers.
 
 ## Updating the script later
 
@@ -53,4 +53,4 @@ The current `Code.gs` ignores a copy older than the row already in the Sheet (by
 
 ## Privacy
 
-The Sheet and the database hold names, phone numbers or e-mails of invited guests, dietary needs (which can be health information) and messages. Keep the Sheet shared only with the two of you, and delete the data in both places by the date the RSVP page promises (`privacy` in `src/content/rsvp.ts`, three months after the wedding): delete the answers and invitations in `/admin`, then the Turso database. A deletion in `/admin` removes the row from the Sheet and then from the database; with no Sheet connected it leaves the database at once. If the Sheet can't be reached, the row waits (hidden in `/admin`) until „Synchronizovať“ gets through, so check that nothing is waiting. Put a reminder in your calendar now.
+Use synthetic guest records in the local test database and Sheet. A deletion in the local admin removes the row from the Sheet and then from SQLite. If the Sheet is unavailable, the deleted row stays hidden in admin until „Synchronizovať“ can reach it.

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "svadba-store-"));
-process.env.TURSO_DATABASE_URL = `file:${join(dir, "test.db")}`;
+process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 delete process.env.RSVP_SHEET_URL;
 delete process.env.RSVP_SHEET_SECRET;
 const { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, updateAnswer } = await import("../src/lib/answers.ts");

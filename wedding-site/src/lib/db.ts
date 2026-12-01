@@ -1,25 +1,18 @@
-// Supabase Postgres for the deployed sites. The libSQL adapter keeps local
-// development and deployments awaiting cutover on their existing database.
+// Supabase Postgres for deployed sites, SQLite for local development and tests.
 import "server-only";
 import type { Client, InStatement } from "@libsql/client";
 import { postgresConfigured, postgresDatabase } from "./postgres";
 
 const LOCAL_URL = "file:.data/svadba.db";
 
-function config(): { url: string; authToken?: string } | null {
-  const url = process.env.TURSO_DATABASE_URL ?? "";
-  const authToken = process.env.TURSO_AUTH_TOKEN || undefined;
-  if (url.startsWith("libsql://") || url.startsWith("https://")) return { url, authToken };
-  // A local file is for development only; production must use the remote database.
-  if (process.env.NODE_ENV !== "production") {
-    if (url.startsWith("file:")) return { url };
-    if (url === "") return { url: LOCAL_URL };
-  }
-  return null;
+function localUrl(): string | null {
+  if (process.env.NODE_ENV === "production") return null;
+  const url = process.env.LOCAL_DATABASE_URL || LOCAL_URL;
+  return url.startsWith("file:") ? url : null;
 }
 
 export function dbConfigured(): boolean {
-  return postgresConfigured() || config() !== null;
+  return postgresConfigured() || localUrl() !== null;
 }
 
 // Tables are created on first use. New columns go in MIGRATIONS (append only), never by editing SCHEMA.
@@ -83,20 +76,11 @@ const MIGRATIONS: string[] = [
 let client: Promise<Client> | null = null;
 
 async function open(): Promise<Client> {
-  const c = config();
-  if (!c) throw new Error("Database is not configured (TURSO_DATABASE_URL)");
-  // The HTTP client is plain fetch, so the prebuilt deploy carries no native module.
-  // The file client (native) is loaded only for a local file.
-  let db: Client;
-  if (c.url.startsWith("file:")) {
-    const { mkdirSync } = await import("node:fs");
-    mkdirSync(".data", { recursive: true });
-    db = (await import("@libsql/client/sqlite3")).createClient({ url: c.url });
-  } else {
-    // A database that hangs fails in 10 s, so the guest gets "try again" instead of a request cut off by the platform.
-    const timed = (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(10_000) });
-    db = (await import("@libsql/client/http")).createClient({ ...c, fetch: timed });
-  }
+  const url = localUrl();
+  if (!url) throw new Error("Database is not configured (SUPABASE_DATABASE_URL)");
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(".data", { recursive: true });
+  const db = (await import("@libsql/client/sqlite3")).createClient({ url });
   await db.batch(SCHEMA, "write");
   await migrate(db, MIGRATIONS);
   return db;
@@ -127,7 +111,7 @@ export interface Database {
   close(): void | Promise<void>;
 }
 
-/** Local and legacy databases initialize on first access. Postgres uses versioned migrations. */
+/** Local SQLite initializes on first access. Postgres uses versioned migrations. */
 export async function db(): Promise<Database> {
   if (postgresConfigured()) return postgresDatabase();
   client ??= open().catch((err) => {
