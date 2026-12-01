@@ -168,17 +168,24 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 :is(.adm, [data-slot="sheet-content"]) .kidpick__opt:has(input:checked) { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(17 17 17 / 0.08); }
 :is(.adm, [data-slot="sheet-content"]) .kidpick__opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 
+/* iOS Safari can zoom when a field's text is smaller than 16px.
+   Include the standalone login, portaled sheets and wide touch screens. */
+@media (width < 48rem), (any-pointer: coarse) {
+  :is(.adm-login, .adm, [data-slot="sheet-content"]) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) {
+    font-size: max(16px, 1rem);
+  }
+  .adm-login :is([data-slot="input"], [data-slot="button"]) { min-height: 44px; }
+}
+
 /* ---- phones ---- */
 @media (max-width: 767px) {
-  /* 44px taps and 16px field text (iOS zooms into anything smaller). Mira is sized for a mouse. */
+  /* 44px taps. Mira is sized for a mouse. */
   .adm :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"], [data-slot="input-group"]),
   [data-slot="sheet-content"] :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"]),
   .adm .adm-seg__opt, [data-slot="sheet-content"] .adm-seg__opt, .adm .kidpick__opt, [data-slot="sheet-content"] .kidpick__opt { min-height: 44px; }
   .adm [data-slot="button"][data-size^="icon"], [data-slot="sheet-content"] [data-slot="button"][data-size^="icon"] { min-width: 44px; }
   /* The taller tap area would push a card's corner link below its title line; centre it on that line instead. */
   .adm [data-slot="card-action"] { margin-block: calc((1.25rem - 44px) / 2); }
-  :is(.adm, [data-slot="sheet-content"]) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) { font-size: 16px; }
-
   /* Tables become cards: one row = one card, labels from data-label. */
   .adm-table [data-slot="table-container"] { overflow: visible; }
   .adm-table table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
