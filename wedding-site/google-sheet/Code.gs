@@ -95,6 +95,12 @@ function upsert(name, input) {
   if (!row) return { ok: false, error: 'invalid' };
   var found = findRow(table, row.id);
   if (found) {
+    // A slower request carrying an older version must not overwrite a newer one already here: the site
+    // counts that request as copied either way, so the stale copy would stay for good.
+    var at = table.columns.map(function (c) { return c.key; }).indexOf('updatedAt');
+    var cell = sheet(table).getDataRange().getValues()[found - 1][at];
+    var stored = cell instanceof Date ? cell.toISOString() : String(cell);
+    if (row.updatedAt && stored > row.updatedAt) return { ok: true };
     sheet(table).getRange(found, 1, 1, table.columns.length).setValues([toRow(table, row)]);
   } else {
     sheet(table).appendRow(toRow(table, row));

@@ -94,7 +94,9 @@ async function open(): Promise<Client> {
     mkdirSync(".data", { recursive: true });
     db = (await import("@libsql/client/sqlite3")).createClient({ url: c.url });
   } else {
-    db = (await import("@libsql/client/http")).createClient(c);
+    // A database that hangs fails in 10 s, so the guest gets "try again" instead of a request cut off by the platform.
+    const timed = (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(10_000) });
+    db = (await import("@libsql/client/http")).createClient({ ...c, fetch: timed });
   }
   await db.batch(SCHEMA, "write");
   await migrate(db, MIGRATIONS);
@@ -107,7 +109,14 @@ export async function migrate(db: Client, migrations: readonly string[]): Promis
   const { rows } = await db.execute("PRAGMA user_version");
   const version = Number(rows[0]?.user_version ?? 0);
   for (let i = version; i < migrations.length; i++) {
-    await db.batch([migrations[i], `PRAGMA user_version = ${i + 1}`], "write");
+    try {
+      await db.batch([migrations[i], `PRAGMA user_version = ${i + 1}`], "write");
+    } catch (err) {
+      // Another server instance starting at the same time ran it first (e.g. "duplicate column"): go on from there.
+      const now = Number((await db.execute("PRAGMA user_version")).rows[0]?.user_version ?? 0);
+      if (now <= i) throw err;
+      i = now - 1;
+    }
   }
 }
 

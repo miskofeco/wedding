@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useState } from "react";
 import { resetSiteContent, saveSiteContent } from "@/app/admin/actions";
 import { initialContentState, type ContentFormState } from "@/lib/admin";
+import { guard } from "./guard";
 import { art } from "@/lib/art";
 import type { Colour, ProgrammeEvent, Question, Request } from "@/content/types";
 import {
@@ -205,7 +206,7 @@ function useEditor<K extends ContentKey>(key: K, initial: EditableContent[K]) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [state, action, pending] = useActionState(async (prev: ContentFormState, form: FormData) => {
-    const r = await saveSiteContent(prev, form);
+    const r = await guard(() => saveSiteContent(prev, form));
     if (r.status === "saved") setSaved(JSON.parse(String(form.get("value"))));
     return r;
   }, initialContentState);
@@ -248,6 +249,7 @@ function SaveBar({
         <form action={action} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="key" value={k} />
           <input type="hidden" name="value" value={JSON.stringify(value)} />
+          <input type="hidden" name="updatedAt" value={updatedAt ?? ""} />
           <p className={cn("flex-[1_1_200px] text-xs", dirty ? "font-medium text-foreground" : "text-muted-foreground")} role="status">
             {pending ? (
               "Ukladám…"

@@ -89,3 +89,14 @@ test("once the Sheet answers again, the next sync copies everything", async () =
   const { rows } = await (await db()).execute("SELECT COUNT(*) AS n FROM answers WHERE sheet_pending = 1 OR deleted_at IS NOT NULL");
   assert.equal(Number(rows[0].n), 0);
 });
+
+test("a write made while a sync runs is copied by the pass its own sync call waits for", async () => {
+  mode = "ok";
+  const running = syncPending();
+  const late = await createAnswer(answer, "web");
+  assert.ok(late.ok);
+  const joined = await syncPending();
+  await running;
+  assert.equal(joined.failed, false);
+  assert.equal(Number((await row(late.data)).sheet_pending), 0);
+});

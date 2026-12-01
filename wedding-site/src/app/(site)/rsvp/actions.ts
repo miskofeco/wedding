@@ -48,7 +48,7 @@ export async function submitRsvp(_prev: RsvpState, form: FormData): Promise<Rsvp
   }
   if (!parsed.ok) return { status: "invalid", errors: fieldErrors, values };
 
-  if (sends.blocked(ip)) return { status: "failed", errors: {}, values };
+  if (sends.blocked(ip)) return { status: "invalid", errors: { code: TOO_MANY }, values };
   sends.hit(ip);
 
   const result = await createAnswer(parsed.answer, "web", submissionKey(form));

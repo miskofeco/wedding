@@ -6,7 +6,7 @@ import { submitRsvp } from "@/app/(site)/rsvp/actions";
 import { stays } from "@/content";
 import { art } from "@/lib/art";
 import { tie } from "@/lib/format";
-import { initialRsvpState, LIMITS, type Field, type RsvpState } from "@/lib/rsvp";
+import { initialRsvpState, LIMITS, parseRsvp, type Field, type RsvpState } from "@/lib/rsvp";
 import { AppleLogo, GoogleLogo } from "./CalendarLogos";
 import { InfoTip, KidPick } from "./KidPick";
 import { Tint } from "./Tint";
@@ -439,7 +439,15 @@ interface RsvpFormProps {
 }
 
 export function RsvpForm({ calendarUrl, privacy }: RsvpFormProps) {
-  const [state, action, pending] = useActionState(submitRsvp, initialRsvpState);
+  const [state, action, pending] = useActionState(async (prev: RsvpState, form: FormData): Promise<RsvpState> => {
+    try {
+      return await submitRsvp(prev, form);
+    } catch {
+      // No reply (offline, timeout, a deploy in between): keep what was typed; the same key makes a retry safe.
+      const code = form.get("code");
+      return { status: "failed", errors: {}, values: { ...parseRsvp(form).values, code: typeof code === "string" ? code : "" } };
+    }
+  }, initialRsvpState);
   const submission = useSyncExternalStore(keyStore.subscribe, keyStore.get, keyStore.server);
   const v = state.values;
   const form = useRef<HTMLFormElement>(null);

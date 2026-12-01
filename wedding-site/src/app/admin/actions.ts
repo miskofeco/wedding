@@ -11,7 +11,7 @@ import { parseRsvp } from "@/lib/rsvp";
 import { createAnswer, deleteAnswer, setAnswerInvite, updateAnswer, type StoreResult } from "@/lib/answers";
 import { createInvites, deleteInvite, listInvites, markReminded, updateInvite } from "@/lib/invites";
 import { check, resetContent, saveContent } from "@/lib/content";
-import { syncPending } from "@/lib/mirror";
+import { syncPending, type SyncResult } from "@/lib/mirror";
 import { isSide, parseBulk, parseInvite } from "@/lib/records";
 import { CONTENT_KEYS, type ContentKey } from "@/lib/site-content";
 import type { AdminFormState, ContentFormState, InviteFormState, LoginState } from "@/lib/admin";
@@ -19,6 +19,7 @@ import type { AdminFormState, ContentFormState, InviteFormState, LoginState } fr
 const storeMessage: Record<Extract<StoreResult, { ok: false }>["error"], string> = {
   not_configured: "Databáza nie je pripojená. Chýba TURSO_DATABASE_URL (pozri README).",
   not_found: "Tento záznam už neexistuje. Obnovte stránku.",
+  conflict: "Medzitým to niekto upravil na inom zariadení. Obnovte stránku a zmeny urobte znova.",
   failed: "Uloženie zlyhalo. Skúste to o chvíľu znova.",
 };
 
@@ -26,6 +27,11 @@ const stamp = () => Date.now();
 const id = (form: FormData, key = "id") => {
   const v = form.get(key);
   return typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : "";
+};
+/** The version the editor opened (`updatedAt`); "" when missing, which matches no row. */
+const version = (form: FormData) => {
+  const v = form.get("updatedAt");
+  return typeof v === "string" ? v.slice(0, 40) : "";
 };
 
 /** After every write: refresh the admin pages and copy what changed to the Sheet once the reply is sent. */
@@ -90,7 +96,7 @@ export async function saveAnswer(_prev: AdminFormState, form: FormData): Promise
 
   const answerId = id(form);
   const invite = id(form, "invite") || null;
-  const result = answerId ? await updateAnswer(answerId, parsed.answer, invite) : await createAnswer(parsed.answer, "admin", "", invite);
+  const result = answerId ? await updateAnswer(answerId, parsed.answer, invite, version(form)) : await createAnswer(parsed.answer, "admin", "", invite);
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };
@@ -130,7 +136,7 @@ export async function saveInvite(_prev: InviteFormState, form: FormData): Promis
   const parsed = parseInvite(form);
   if (!parsed.ok) return { status: "invalid", errors: parsed.errors, at: stamp() };
   const inviteId = id(form);
-  const result = inviteId ? await updateInvite(inviteId, parsed.invite) : await createInvites([parsed.invite]);
+  const result = inviteId ? await updateInvite(inviteId, parsed.invite, version(form)) : await createInvites([parsed.invite]);
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };
@@ -153,10 +159,10 @@ export async function addInvitesInBulk(_prev: InviteFormState, form: FormData): 
   const already = skipped.length ? ` Už v zozname, preskočené: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ` a ďalšie (${skipped.length - 5})` : ""}.` : "";
   if (items.length === 0)
     return { status: "invalid", errors: { household: skipped.length ? `Nič nové.${already}` : "Napíšte aspoň jednu domácnosť na riadok." }, at: stamp() };
-  const result = await createInvites(items);
+  const result = await createInvites(items, true);
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
-  return { status: "saved", errors: {}, message: `Pridané: ${items.length}.${already}`, at: stamp() };
+  return { status: "saved", errors: {}, message: `Pridané: ${result.data.length}.${already}`, at: stamp() };
 }
 
 export async function removeInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
@@ -181,7 +187,7 @@ export async function toggleReminded(_prev: InviteFormState, form: FormData): Pr
 
 // ---- Sheet ----
 
-export async function syncSheet(): Promise<{ done: number; left: number }> {
+export async function syncSheet(): Promise<SyncResult> {
   await requireAdmin();
   const result = await syncPending();
   revalidatePath("/admin", "layout");
@@ -219,9 +225,8 @@ export async function saveSiteContent(_prev: ContentFormState, form: FormData): 
   }
   const checked = check(key, value);
   if (!checked.ok) return { status: "invalid", errors: checked.errors, message: "Opravte zvýraznené polia.", at: stamp() };
-  if (!(await saveContent(key, checked.value))) {
-    return { status: "error", errors: {}, message: storeMessage.failed, at: stamp() };
-  }
+  const saved = await saveContent(key, checked.value, version(form) || null);
+  if (saved !== "saved") return { status: "error", errors: {}, message: storeMessage[saved], at: stamp() };
   refreshGuestPages();
   return { status: "saved", errors: {}, at: stamp() };
 }

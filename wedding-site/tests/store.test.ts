@@ -86,7 +86,8 @@ test("an answer is created, updated, assigned and deleted", async () => {
   );
 
   // Declining drops the party and the diet but keeps the message.
-  assert.ok((await updateAnswer(id, { ...answer, name: "Tretí Test", attending: false, message: "Prepáčte" }, null)).ok);
+  const before = await findAnswer(id);
+  assert.ok((await updateAnswer(id, { ...answer, name: "Tretí Test", attending: false, message: "Prepáčte" }, null, before!.updatedAt)).ok);
   const declined = await findAnswer(id);
   assert.deepEqual(
     [declined?.attending, declined?.guests, declined?.party, declined?.diets, declined?.dietary, declined?.stay, declined?.message],
@@ -99,7 +100,7 @@ test("an answer is created, updated, assigned and deleted", async () => {
   assert.ok((await deleteAnswer(id)).ok);
   assert.equal(await findAnswer(id), undefined);
   assert.deepEqual(await deleteAnswer(id), { ok: false, error: "not_found" });
-  assert.deepEqual(await updateAnswer(id, answer, null), { ok: false, error: "not_found" });
+  assert.deepEqual(await updateAnswer(id, answer, null, ""), { ok: false, error: "not_found" });
   assert.deepEqual(await setAnswerInvite(id, null), { ok: false, error: "not_found" });
 });
 
@@ -147,7 +148,7 @@ test("invitations are created, updated, reminded and deleted", async () => {
   );
   assert.equal((await findInvite(other))?.side, "bride");
 
-  assert.ok((await updateInvite(id, { ...invite, expected: 3, note: "s dieťaťom" })).ok);
+  assert.ok((await updateInvite(id, { ...invite, expected: 3, note: "s dieťaťom" }, (await findInvite(id))!.updatedAt)).ok);
   const updated = await findInvite(id);
   assert.deepEqual([updated?.expected, updated?.note], [3, "s dieťaťom"]);
 
@@ -160,7 +161,7 @@ test("invitations are created, updated, reminded and deleted", async () => {
   assert.equal(await findInvite(id), undefined);
   assert.ok(await findInvite(other), "the other invitation stays");
   assert.deepEqual(await deleteInvite(id), { ok: false, error: "not_found" });
-  assert.deepEqual(await updateInvite(id, invite), { ok: false, error: "not_found" });
+  assert.deepEqual(await updateInvite(id, invite, ""), { ok: false, error: "not_found" });
 });
 
 test("deleting an invitation unlinks the answers assigned to it", async () => {
@@ -171,9 +172,12 @@ test("deleting an invitation unlinks the answers assigned to it", async () => {
   assert.ok(linked.ok);
   await (await db()).execute({ sql: "UPDATE answers SET sheet_pending = 0 WHERE id = ?", args: [linked.data] });
 
+  const before = await findAnswer(linked.data);
+  await new Promise((r) => setTimeout(r, 2));
   assert.ok((await deleteInvite(inviteId)).ok);
   const after = await findAnswer(linked.data);
   assert.equal(after?.inviteId, null);
+  assert.notEqual(after?.updatedAt, before?.updatedAt, "a mirror copying the old link can't mark it copied");
   assert.equal(after?.sheetPending, true, "the Sheet gets the change too");
 });
 
@@ -198,4 +202,77 @@ test("migrations run once each, in order, and bump user_version", async () => {
   } finally {
     client.close();
   }
+});
+
+test("a retry with the same key but a changed answer replaces the stored one", async () => {
+  const first = await createAnswer({ ...answer, name: "Zmenený Test" }, "web", "submission-changed");
+  assert.ok(first.ok);
+  await (await db()).execute({ sql: "UPDATE answers SET sheet_pending = 0 WHERE id = ?", args: [first.data] });
+  const same = await createAnswer({ ...answer, name: "Zmenený Test" }, "web", "submission-changed");
+  assert.ok(same.ok && same.data === first.data);
+  assert.equal((await findAnswer(first.data))?.sheetPending, false, "an identical retry changes nothing");
+
+  const changed = await createAnswer({ ...answer, name: "Zmenený Test", attending: false, guests: 0, party: [], kids: [], diets: [] }, "web", "submission-changed");
+  assert.ok(changed.ok && changed.data === first.data);
+  const stored = await findAnswer(first.data);
+  assert.deepEqual([stored?.attending, stored?.sheetPending], [false, true]);
+});
+
+test("an edit made to an older version is refused, not saved over the newer one", async () => {
+  const created = await createAnswer({ ...answer, name: "Súperiaci Test" }, "admin");
+  assert.ok(created.ok);
+  const opened = (await findAnswer(created.data))!.updatedAt;
+  await new Promise((r) => setTimeout(r, 2));
+  assert.ok((await updateAnswer(created.data, { ...answer, name: "Prvá Úprava" }, null, opened)).ok);
+  assert.deepEqual(await updateAnswer(created.data, { ...answer, name: "Druhá Úprava" }, null, opened), { ok: false, error: "conflict" });
+  assert.equal((await findAnswer(created.data))?.name, "Prvá Úprava");
+
+  const made = await createInvites([{ ...invite, household: "Súperiaci" }]);
+  assert.ok(made.ok);
+  const [inviteId] = made.data;
+  const at = (await findInvite(inviteId))!.updatedAt;
+  await new Promise((r) => setTimeout(r, 2));
+  assert.ok((await updateInvite(inviteId, { ...invite, household: "Súperiaci", note: "prvá" }, at)).ok);
+  assert.deepEqual(await updateInvite(inviteId, { ...invite, household: "Súperiaci", note: "druhá" }, at), { ok: false, error: "conflict" });
+});
+
+test("a bulk list sent twice at once adds each household once", async () => {
+  const items = [{ ...invite, household: "Dvojití" }, { ...invite, household: "Dvojití Druhí" }];
+  const results = await Promise.all([createInvites(items, true), createInvites(items, true)]);
+  assert.ok(results.every((r) => r.ok));
+  const listed = await listInvites();
+  assert.ok(listed.ok);
+  assert.equal(listed.data.filter((i) => i.household.startsWith("Dvojití")).length, 2);
+  assert.equal(results.reduce((n, r) => n + (r.ok ? r.data.length : 0), 0), 2);
+});
+
+test("a migration another instance ran meanwhile doesn't stop the start-up", async () => {
+  const { createClient } = await import("@libsql/client/sqlite3");
+  const client = createClient({ url: `file:${join(dir, "migrate-race.db")}` });
+  try {
+    await client.execute("CREATE TABLE t (a TEXT)");
+    const migrations = ["ALTER TABLE t ADD COLUMN b TEXT", "ALTER TABLE t ADD COLUMN c TEXT"];
+    // The other instance finished the first one after this one read user_version 0.
+    const racing = { ...client, execute: client.execute.bind(client), batch: async (s: Parameters<typeof client.batch>[0], m: Parameters<typeof client.batch>[1]) => {
+      if (Number((await client.execute("PRAGMA user_version")).rows[0].user_version) === 0) await client.batch(["ALTER TABLE t ADD COLUMN b TEXT", "PRAGMA user_version = 1"], "write");
+      return client.batch(s, m);
+    } } as typeof client;
+    await migrate(racing, migrations);
+    assert.deepEqual((await client.execute("SELECT * FROM t")).columns, ["a", "b", "c"]);
+  } finally {
+    client.close();
+  }
+});
+
+test("a content part saved meanwhile on another device isn't overwritten", async () => {
+  const { readContent, saveContent } = await import("../src/lib/content.ts");
+  const { faq } = (await readContent()).content;
+  const q = (question: string) => [{ ...faq[0], question }];
+  assert.equal(await saveContent("faq", q("Prvá verzia?"), null), "saved");
+  assert.equal(await saveContent("faq", q("Tiež z výchozej?"), null), "conflict", "both opened the files' version");
+  const { rows } = await (await db()).execute("SELECT updated_at FROM content WHERE key = 'faq'");
+  const at = String(rows[0].updated_at);
+  await new Promise((r) => setTimeout(r, 2));
+  assert.equal(await saveContent("faq", q("Druhá verzia?"), at), "saved");
+  assert.equal(await saveContent("faq", q("Zastaraná?"), at), "conflict");
 });

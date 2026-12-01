@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { addInvitesInBulk, saveInvite } from "@/app/admin/actions";
 import { initialInviteState, type InviteFormState } from "@/lib/admin";
+import { guard } from "./guard";
 import { INVITE_GROUPS, INVITE_LIMITS, SIDES, type Invite, type Side } from "@/lib/records";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -14,7 +15,7 @@ import { Segmented } from "./Segmented";
 
 function useSave(action: (p: InviteFormState, f: FormData) => Promise<InviteFormState>, onDone: () => void) {
   return useActionState(async (prev: InviteFormState, form: FormData) => {
-    const r = await action(prev, form);
+    const r = await guard(() => action(prev, form));
     if (r.status === "saved") onDone();
     return r;
   }, initialInviteState);
@@ -72,6 +73,7 @@ export function InviteEditor({ invite, groups, onDone }: { invite?: Invite; grou
   return (
     <form action={action} noValidate>
       <input type="hidden" name="id" value={invite?.id ?? ""} />
+      <input type="hidden" name="updatedAt" value={invite?.updatedAt ?? ""} />
       <FieldGroup>
         {state.status === "error" && <Notice>{state.message}</Notice>}
         <Field data-invalid={state.errors.household ? true : undefined}>

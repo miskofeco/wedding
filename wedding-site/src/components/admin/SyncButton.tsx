@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { syncSheet } from "@/app/admin/actions";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -12,8 +13,13 @@ export function SyncButton({ configured, pending, url, compact }: { configured: 
   const [note, setNote] = useState<string | null>(null);
   const sync = () =>
     start(async () => {
-      const r = await syncSheet();
-      setNote(r.left ? `${r.left} sa nepodarilo, skúste neskôr` : "Hotovo");
+      try {
+        const r = await syncSheet();
+        setNote(r.failed ? "Synchronizácia zlyhala, skúste neskôr" : r.left ? `${r.left} sa nepodarilo, skúste neskôr` : "Hotovo");
+      } catch (err) {
+        unstable_rethrow(err); // an expired sign-in still goes to the login page
+        setNote("Spojenie zlyhalo, skúste to znova");
+      }
     });
   const dot = <span aria-hidden="true" className={cn("inline-block size-2 shrink-0 rounded-full", pending ? "bg-sidebar-ring" : "bg-[#8fbf6d]")} />;
   const stateText = <span className="sr-only">{pending ? `${pending} zmien čaká` : "aktuálna"}</span>;

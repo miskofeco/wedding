@@ -49,6 +49,8 @@ Redeploy (`npm run deploy`) after changing variables. Then send one test RSVP fr
 
 After editing `Code.gs`, use **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. This keeps the same URL. A brand-new deployment would get a new URL.
 
+The current `Code.gs` ignores a copy older than the row already in the Sheet (by „Upravené“), so two syncs finishing out of order can't leave a stale row. An older script still works without this; paste the new one and deploy a new version to get it.
+
 ## Privacy
 
 The Sheet and the database hold names, phone numbers or e-mails of invited guests, dietary needs (which can be health information) and messages. Keep the Sheet shared only with the two of you, and delete the data in both places by the date the RSVP page promises (`privacy` in `src/content/rsvp.ts`, three months after the wedding): delete the answers and invitations in `/admin`, then the Turso database. A deletion in `/admin` removes the row from the Sheet and then from the database; with no Sheet connected it leaves the database at once. If the Sheet can't be reached, the row waits (hidden in `/admin`) until „Synchronizovať“ gets through, so check that nothing is waiting. Put a reminder in your calendar now.

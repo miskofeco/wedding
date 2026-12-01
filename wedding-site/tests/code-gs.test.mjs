@@ -94,3 +94,10 @@ test("adds headers missing from an older sheet", () => {
   gs.post({ secret, action: "list" });
   assert.deepEqual(sheet.rows[0].slice(-4), ["Dospelý / dieťa", "Kľúč odoslania", "Pozvánka", "Záujem o penzión"]);
 });
+
+test("an upsert carrying an older version than the row in the Sheet changes nothing", () => {
+  const gs = loadCodeGs({ secret });
+  gs.post({ secret, action: "upsert", row: { ...row, updatedAt: "2027-01-02T10:00:00.000Z", message: "novšia" } });
+  assert.ok(gs.post({ secret, action: "upsert", row: { ...row, updatedAt: "2027-01-01T10:00:00.000Z", message: "staršia" } }).ok);
+  assert.equal(gs.post({ secret, action: "list" }).rows[0].message, "novšia");
+});

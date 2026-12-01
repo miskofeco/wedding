@@ -52,6 +52,8 @@ export const readContent = cache(async (): Promise<StoredContent> => {
     for (const r of rows) {
       const key = String(r.key) as ContentKey;
       if (!(key in defaults)) continue;
+      // The stored version, even when the value below is skipped: the next save must name it (saveContent).
+      updatedAt[key] = String(r.updated_at);
       let parsed: unknown;
       try {
         parsed = JSON.parse(String(r.value));
@@ -64,7 +66,6 @@ export const readContent = cache(async (): Promise<StoredContent> => {
         continue;
       }
       (content as unknown as Record<ContentKey, unknown>)[key] = checked.value;
-      updatedAt[key] = String(r.updated_at);
     }
   } catch (err) {
     console.error(`Content read failed, showing the defaults: ${err instanceof Error ? err.message : "unknown error"}`);
@@ -100,17 +101,23 @@ export const getSiteContent = cache(async (): Promise<SiteContent> => {
   };
 });
 
-export async function saveContent<K extends ContentKey>(key: K, value: EditableContent[K]): Promise<boolean> {
-  if (!dbConfigured()) return false;
+/**
+ * Saves one part if nobody saved it since `expected` (the `updatedAt` the editor opened with; `null` while it came
+ * from the files). "conflict" when someone did: the other device's edit is kept, not overwritten.
+ */
+export async function saveContent<K extends ContentKey>(key: K, value: EditableContent[K], expected: string | null): Promise<"saved" | "conflict" | "failed"> {
+  if (!dbConfigured()) return "failed";
   try {
-    await (await db()).execute({
-      sql: "INSERT INTO content (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-      args: [key, JSON.stringify(value), nowIso()],
-    });
-    return true;
+    const now = nowIso();
+    const res = await (await db()).execute(
+      expected === null
+        ? { sql: "INSERT INTO content (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING", args: [key, JSON.stringify(value), now] }
+        : { sql: "UPDATE content SET value = ?, updated_at = ? WHERE key = ? AND updated_at = ?", args: [JSON.stringify(value), now, key, expected] },
+    );
+    return res.rowsAffected ? "saved" : "conflict";
   } catch (err) {
     console.error(`Content save failed: ${err instanceof Error ? err.message : "unknown error"}`);
-    return false;
+    return "failed";
   }
 }
 

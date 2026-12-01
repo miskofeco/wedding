@@ -9,7 +9,13 @@ import type { RsvpAnswer } from "./rsvp";
 import type { StoredAnswer } from "./records";
 import { sheetConfigured, sheetDelete, sheetUpsert } from "./sheet";
 
-export type StoreResult<T = true> = { ok: true; data: T } | { ok: false; error: "not_configured" | "not_found" | "failed" };
+export type StoreResult<T = true> = { ok: true; data: T } | { ok: false; error: "not_configured" | "not_found" | "conflict" | "failed" };
+
+/** Why an edit naming a version changed nothing: the row is gone, or someone changed it since. */
+export async function missed(table: "answers" | "invites", id: string): Promise<{ ok: false; error: "conflict" | "not_found" }> {
+  const { rows } = await (await db()).execute({ sql: `SELECT 1 FROM ${table} WHERE id = ? AND deleted_at IS NULL`, args: [id] });
+  return { ok: false, error: rows.length ? "conflict" : "not_found" };
+}
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const list = <T>(v: unknown, pick: (x: unknown) => T): T[] => {
@@ -88,10 +94,20 @@ const fields = (a: RsvpAnswer) => [
 export function createAnswer(answer: RsvpAnswer, source: "web" | "admin", submission = "", inviteId: string | null = null) {
   return guarded<string>("create", async () => {
     const client = await db();
+    // A retry may carry a changed answer (the guest edited it after a lost reply): the latest one counts.
     const seen = async () => {
       if (!submission) return null;
       const { rows } = await client.execute({ sql: "SELECT id FROM answers WHERE submission = ? AND deleted_at IS NULL", args: [submission] });
-      return rows[0] ? str(rows[0].id) : null;
+      if (!rows[0]) return null;
+      const known = str(rows[0].id);
+      await client.execute({
+        sql: `UPDATE answers SET name = ?, attending = ?, guests = ?, party = ?, kids = ?, dietary = ?, message = ?, diets = ?, stay = ?,
+              updated_at = ?, sheet_pending = 1
+              WHERE id = ? AND NOT (name IS ? AND attending IS ? AND guests IS ? AND party IS ? AND kids IS ? AND dietary IS ?
+              AND message IS ? AND diets IS ? AND stay IS ?)`,
+        args: [...fields(answer), nowIso(), known, ...fields(answer)],
+      });
+      return known;
     };
     const known = await seen();
     if (known) return { ok: true, data: known };
@@ -113,14 +129,15 @@ export function createAnswer(answer: RsvpAnswer, source: "web" | "admin", submis
   });
 }
 
-export function updateAnswer(id: string, answer: RsvpAnswer, inviteId: string | null) {
+/** Saves an edit made to the version `expected` (its `updatedAt`); "conflict" if it changed since. */
+export function updateAnswer(id: string, answer: RsvpAnswer, inviteId: string | null, expected: string) {
   return guarded("update", async () => {
     const res = await (await db()).execute({
       sql: `UPDATE answers SET name = ?, attending = ?, guests = ?, party = ?, kids = ?, dietary = ?, message = ?,
-            diets = ?, stay = ?, invite_id = ?, updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL`,
-      args: [...fields(answer), inviteId, nowIso(), id],
+            diets = ?, stay = ?, invite_id = ?, updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
+      args: [...fields(answer), inviteId, nowIso(), id, expected],
     });
-    return res.rowsAffected ? { ok: true, data: true } : { ok: false, error: "not_found" };
+    return res.rowsAffected ? { ok: true, data: true } : missed("answers", id);
   });
 }
 

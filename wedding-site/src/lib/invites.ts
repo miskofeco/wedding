@@ -7,7 +7,7 @@ import type { Row } from "@libsql/client";
 import { db, dbConfigured, nowIso } from "./db";
 import { isSide, type Invite, type InviteInput } from "./records";
 import { sheetConfigured, sheetDelete, sheetUpsert } from "./sheet";
-import type { StoreResult } from "./answers";
+import { missed, type StoreResult } from "./answers";
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -54,30 +54,36 @@ export function listInvites() {
 
 const args = (i: InviteInput) => [i.household, JSON.stringify(i.members), i.expected, i.side, i.group, i.contact, i.note];
 
-export function createInvites(items: InviteInput[]) {
+/**
+ * Adds invitations; the ids of those added. `skipExisting` leaves out a household already listed under the
+ * same name, checked in the same transaction, so a bulk list sent twice at once is added once.
+ */
+export function createInvites(items: InviteInput[], skipExisting = false) {
   return guarded<string[]>("create", async () => {
     const now = nowIso();
     const ids = items.map(() => randomUUID());
-    await (await db()).batch(
+    const res = await (await db()).batch(
       items.map((i, n) => ({
         sql: `INSERT INTO invites (id, created_at, updated_at, household, members, expected, side, grp, contact, note)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [ids[n], now, now, ...args(i)],
+              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+              WHERE NOT ? OR NOT EXISTS (SELECT 1 FROM invites WHERE household = ? AND deleted_at IS NULL)`,
+        args: [ids[n], now, now, ...args(i), skipExisting ? 1 : 0, i.household],
       })),
       "write",
     );
-    return { ok: true, data: ids };
+    return { ok: true, data: ids.filter((_, n) => res[n].rowsAffected > 0) };
   });
 }
 
-export function updateInvite(id: string, i: InviteInput) {
+/** Saves an edit made to the version `expected` (its `updatedAt`); "conflict" if it changed since. */
+export function updateInvite(id: string, i: InviteInput, expected: string) {
   return guarded("update", async () => {
     const res = await (await db()).execute({
       sql: `UPDATE invites SET household = ?, members = ?, expected = ?, side = ?, grp = ?, contact = ?, note = ?,
-            updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL`,
-      args: [...args(i), nowIso(), id],
+            updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
+      args: [...args(i), nowIso(), id, expected],
     });
-    return res.rowsAffected ? { ok: true, data: true } : { ok: false, error: "not_found" };
+    return res.rowsAffected ? { ok: true, data: true } : missed("invites", id);
   });
 }
 
@@ -101,7 +107,8 @@ export function deleteInvite(id: string) {
       [
         { sql: "UPDATE invites SET deleted_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL", args: [nowIso(), id] },
         // Answers assigned to it by hand go back to matching by name.
-        { sql: "UPDATE answers SET invite_id = NULL, sheet_pending = 1 WHERE invite_id = ?", args: [id] },
+        // updated_at too: a mirror copying one of them right now must not mark the old link as copied.
+        { sql: "UPDATE answers SET invite_id = NULL, updated_at = ?, sheet_pending = 1 WHERE invite_id = ?", args: [nowIso(), id] },
       ],
       "write",
     );

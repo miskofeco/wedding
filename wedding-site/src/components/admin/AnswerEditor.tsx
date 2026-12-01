@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { saveAnswer } from "@/app/admin/actions";
 import { initialAdminState, type AdminFormState } from "@/lib/admin";
+import { guard } from "./guard";
 import { LIMITS } from "@/lib/rsvp";
 import type { Invite, StoredAnswer } from "@/lib/records";
 import { KidPick } from "../KidPick";
@@ -26,7 +27,7 @@ interface Props {
 /** Edit an answer, or add one received by phone or in person. */
 export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   const [state, action, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
-    const result = await saveAnswer(prev, form);
+    const result = await guard(() => saveAnswer(prev, form));
     if (result.status === "saved") onDone();
     return result;
   }, initialAdminState);
@@ -48,6 +49,7 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   return (
     <form action={action} noValidate>
       <input type="hidden" name="id" value={answer?.id ?? ""} />
+      <input type="hidden" name="updatedAt" value={answer?.updatedAt ?? ""} />
       <FieldGroup>
         {state.status === "error" && <Notice>{state.message}</Notice>}
         <Field data-invalid={bad("name")}>
