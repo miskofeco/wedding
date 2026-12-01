@@ -22,6 +22,7 @@ const env = {
   NEXT_TELEMETRY_DISABLED: "1",
   ADMIN_PASSWORD: "authz-test-password",
   ADMIN_SESSION_SECRET: "authz-test-secret-authz-test-secret-0",
+  SUPABASE_DATABASE_URL: "",
   TURSO_DATABASE_URL: "",
   TURSO_AUTH_TOKEN: "",
   RSVP_SHEET_URL: "",

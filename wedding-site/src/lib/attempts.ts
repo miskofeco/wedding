@@ -24,7 +24,7 @@ export function createAttemptLimiter(max: number, windowMs: number, now: () => n
           { sql: "DELETE FROM login_attempts WHERE since < ?", args: [t - windowMs] },
           {
             sql: `INSERT INTO login_attempts (key, count, since) VALUES (?, 1, ?)
-                  ON CONFLICT(key) DO UPDATE SET count = count + 1 RETURNING count`,
+                  ON CONFLICT(key) DO UPDATE SET count = login_attempts.count + 1 RETURNING count`,
             args: [keyOf(ip), t],
           },
         ],

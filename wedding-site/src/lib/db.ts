@@ -1,9 +1,8 @@
-// The site's database (libSQL). Production: a Turso database from the Vercel
-// Marketplace, reached over HTTPS (TURSO_DATABASE_URL, TURSO_AUTH_TOKEN).
-// Development: the same SQL in a local file, `.data/svadba.db` (git-ignored),
-// unless TURSO_DATABASE_URL says otherwise. Server-only.
+// Supabase Postgres for the deployed sites. The libSQL adapter keeps local
+// development and deployments awaiting cutover on their existing database.
 import "server-only";
 import type { Client, InStatement } from "@libsql/client";
+import { postgresConfigured, postgresDatabase } from "./postgres";
 
 const LOCAL_URL = "file:.data/svadba.db";
 
@@ -20,7 +19,7 @@ function config(): { url: string; authToken?: string } | null {
 }
 
 export function dbConfigured(): boolean {
-  return config() !== null;
+  return postgresConfigured() || config() !== null;
 }
 
 // Tables are created on first use. New columns go in MIGRATIONS (append only), never by editing SCHEMA.
@@ -120,8 +119,17 @@ export async function migrate(db: Client, migrations: readonly string[]): Promis
   }
 }
 
-/** The shared client; the first call creates the tables. */
-export function db(): Promise<Client> {
+export type DatabaseRow = Record<string, unknown>;
+export type DatabaseResult = { rows: DatabaseRow[]; rowsAffected: number };
+export interface Database {
+  execute(statement: InStatement): Promise<DatabaseResult>;
+  batch(statements: InStatement[], mode: "write"): Promise<DatabaseResult[]>;
+  close(): void | Promise<void>;
+}
+
+/** Local and legacy databases initialize on first access. Postgres uses versioned migrations. */
+export async function db(): Promise<Database> {
+  if (postgresConfigured()) return postgresDatabase();
   client ??= open().catch((err) => {
     client = null; // try again on the next request
     throw err;

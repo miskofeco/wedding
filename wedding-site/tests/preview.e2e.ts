@@ -13,7 +13,7 @@ const password = "preview-e2e-passphrase";
 const authorization = `Basic ${Buffer.from(`test:${password}`).toString("base64")}`;
 const env = {
   ...process.env, NEXT_TELEMETRY_DISABLED: "1", VERCEL_ENV: "production",
-  TURSO_DATABASE_URL: "", TURSO_AUTH_TOKEN: "", RSVP_SHEET_URL: "", RSVP_SHEET_SECRET: "", RSVP_SHEET_VIEW_URL: "",
+  SUPABASE_DATABASE_URL: "", TURSO_DATABASE_URL: "", TURSO_AUTH_TOKEN: "", RSVP_SHEET_URL: "", RSVP_SHEET_SECRET: "", RSVP_SHEET_VIEW_URL: "",
   ADMIN_PASSWORD: "preview-admin-password", ADMIN_SESSION_SECRET: "preview-admin-secret-at-least-32-characters",
   TEST_SITE_PASSWORD: password, NEXT_PUBLIC_SITE_URL: "https://test.baskamisko.sk",
 };

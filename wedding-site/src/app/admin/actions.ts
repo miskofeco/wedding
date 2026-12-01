@@ -12,12 +12,13 @@ import { createAnswer, deleteAnswer, setAnswerInvite, updateAnswer, type StoreRe
 import { createInvites, deleteInvite, listInvites, markReminded, updateInvite } from "@/lib/invites";
 import { check, resetContent, saveContent } from "@/lib/content";
 import { syncPending, type SyncResult } from "@/lib/mirror";
+import { postgresConfigured } from "@/lib/postgres";
 import { isSide, parseBulk, parseInvite } from "@/lib/records";
 import { CONTENT_KEYS, type ContentKey } from "@/lib/site-content";
 import type { AdminFormState, ContentFormState, InviteFormState, LoginState } from "@/lib/admin";
 
 const storeMessage: Record<Extract<StoreResult, { ok: false }>["error"], string> = {
-  not_configured: "Databáza nie je pripojená. Chýba TURSO_DATABASE_URL (pozri README).",
+  not_configured: "Databáza nie je pripojená. Skontrolujte SUPABASE_DATABASE_URL (pozri README).",
   not_found: "Tento záznam už neexistuje. Obnovte stránku.",
   conflict: "Medzitým to niekto upravil na inom zariadení. Obnovte stránku a zmeny urobte znova.",
   failed: "Uloženie zlyhalo. Skúste to o chvíľu znova.",
@@ -37,7 +38,7 @@ const version = (form: FormData) => {
 /** After every write: refresh the admin pages and copy what changed to the Sheet once the reply is sent. */
 function changed(paths: string[] = ["/admin"]) {
   for (const p of paths) revalidatePath(p, "layout");
-  after(() => syncPending());
+  if (!postgresConfigured()) after(() => syncPending());
 }
 
 export async function login(_prev: LoginState, form: FormData): Promise<LoginState> {

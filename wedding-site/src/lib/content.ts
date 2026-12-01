@@ -6,6 +6,7 @@ import { cache } from "react";
 import { events, faq, places, requests, requestsIntro, rsvp, site } from "@/content";
 import type { Place, Rsvp } from "@/content/types";
 import { db, dbConfigured, nowIso } from "./db";
+import { updatedAtSql, validPostgresVersion } from "./postgres";
 import {
   checkDetails,
   checkFaq,
@@ -107,12 +108,13 @@ export const getSiteContent = cache(async (): Promise<SiteContent> => {
  */
 export async function saveContent<K extends ContentKey>(key: K, value: EditableContent[K], expected: string | null): Promise<"saved" | "conflict" | "failed"> {
   if (!dbConfigured()) return "failed";
+  if (expected !== null && !validPostgresVersion(expected)) return "conflict";
   try {
     const now = nowIso();
     const res = await (await db()).execute(
       expected === null
         ? { sql: "INSERT INTO content (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING", args: [key, JSON.stringify(value), now] }
-        : { sql: "UPDATE content SET value = ?, updated_at = ? WHERE key = ? AND updated_at = ?", args: [JSON.stringify(value), now, key, expected] },
+        : { sql: `UPDATE content SET value = ?, updated_at = ${updatedAtSql()} WHERE key = ? AND updated_at = ?`, args: [JSON.stringify(value), now, key, expected] },
     );
     return res.rowsAffected ? "saved" : "conflict";
   } catch (err) {

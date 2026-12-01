@@ -10,3 +10,5 @@ next-env.d.ts
 
 # Local database (development)
 .data/
+supabase/.temp/
+supabase/.branches/

@@ -155,7 +155,7 @@ export default async function OverviewPage() {
         <Notice>
           <strong>{board.db === "not_configured" ? "Databáza nie je pripojená." : "Databáza neodpovedá."}</strong>{" "}
           {board.db === "not_configured"
-            ? "Nastavte TURSO_DATABASE_URL a TURSO_AUTH_TOKEN podľa README. Odpovede sa zatiaľ neukladajú."
+            ? "Nastavte SUPABASE_DATABASE_URL podľa README. Odpovede sa zatiaľ neukladajú."
             : "Údaje sa nepodarilo načítať. Skúste obnoviť stránku."}
         </Notice>
       )}

@@ -27,6 +27,7 @@ export const loadBoard = cache(async (): Promise<Board> => {
   const invites = i.ok ? i.data : [];
   const guests = resolveGuests(answers, invites);
   const viewUrl = process.env.RSVP_SHEET_VIEW_URL ?? "";
+  const mirrorConfigured = sheetConfigured();
   return {
     answers,
     invites,
@@ -35,9 +36,9 @@ export const loadBoard = cache(async (): Promise<Board> => {
     summary: summarize(answers, invites, guests),
     db: !dbConfigured() ? "not_configured" : a.ok && i.ok ? "ok" : "failed",
     sheet: {
-      configured: sheetConfigured(),
+      configured: mirrorConfigured,
       pending: answers.filter((x) => x.sheetPending).length + invites.filter((x) => x.sheetPending).length,
-      url: viewUrl.startsWith("https://") ? viewUrl : null,
+      url: mirrorConfigured && viewUrl.startsWith("https://") ? viewUrl : null,
     },
   };
 });

@@ -109,16 +109,22 @@ try {
     const localBuildPath = path.join(root, `.vercel/build-${name}.env`);
     const buildSecrets = existsSync(localBuildPath) ? parseEnv(readFileSync(localBuildPath, "utf8")) : {};
     let unavailableDatabaseSecret = false;
-    for (const key of ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN"]) {
+    const usesSupabase = Boolean(env.SUPABASE_DATABASE_URL);
+    const databaseKeys = usesSupabase ? ["SUPABASE_DATABASE_URL"] : ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN"];
+    for (const key of databaseKeys) {
       if (env[key] === sensitivePlaceholder) {
         if (buildSecrets[key] && buildSecrets[key] !== sensitivePlaceholder) env[key] = buildSecrets[key];
         else unavailableDatabaseSecret = true;
       }
     }
     if (unavailableDatabaseSecret) {
+      for (const key of databaseKeys) env[key] = "";
+      console.log(`Database Secrets stay on Vercel. ${target.project} will build with source content defaults; to include admin edits in the initial build, add database build values in .vercel/build-${name}.env (see DEPLOYMENT.md).`);
+    }
+    // A runtime-only Supabase secret must not make the prebuild read legacy data.
+    if (usesSupabase) {
       env.TURSO_DATABASE_URL = "";
       env.TURSO_AUTH_TOKEN = "";
-      console.log(`Database Secrets stay on Vercel. ${target.project} will build with source content defaults; to include admin edits in the initial build, add database build values in .vercel/build-${name}.env (see DEPLOYMENT.md).`);
     }
     prepared.push({ name, target, state, env });
   }
@@ -136,7 +142,7 @@ try {
       // or Sheet settings into a target that deliberately leaves them unset.
       const buildEnv = {
         ...process.env,
-        TURSO_DATABASE_URL: "", TURSO_AUTH_TOKEN: "",
+        SUPABASE_DATABASE_URL: "", TURSO_DATABASE_URL: "", TURSO_AUTH_TOKEN: "",
         RSVP_SHEET_URL: "", RSVP_SHEET_SECRET: "", RSVP_SHEET_VIEW_URL: "",
         ADMIN_PASSWORD: "", ADMIN_SESSION_SECRET: "", TEST_SITE_PASSWORD: "",
         ...localEnv,

@@ -8,6 +8,7 @@ import { clientIp, createLimiter } from "@/lib/limit";
 import { isPastDeadline, parseRsvp, submissionKey, type RsvpState } from "@/lib/rsvp";
 import { checkCode, type CodeCheck } from "@/lib/rsvp-code";
 import { syncPending } from "@/lib/mirror";
+import { postgresConfigured } from "@/lib/postgres";
 
 // A household sends one answer, maybe a retry or two; ten in ten minutes from one address is a script.
 const sends = createLimiter(10, 10 * 60 * 1000);
@@ -15,7 +16,7 @@ const WRONG_CODE = "Tento kód nepoznáme. Skontrolujte ho, prosím, na pozvánk
 const TOO_MANY = "Priveľa pokusov. Skúste to, prosím, znova o 15 minút.";
 
 /**
- * Validates an RSVP and stores it in the database; a copy goes to the Google Sheet after the reply.
+ * Validates an RSVP and stores it in the database.
  * Accepts only answers carrying the invitation code (RSVP_CODE). Reports "sent" only when the
  * database confirms the row was written. Never logs the answer or the code.
  */
@@ -55,6 +56,6 @@ export async function submitRsvp(_prev: RsvpState, form: FormData): Promise<Rsvp
   if (!result.ok) {
     return { status: result.error === "not_configured" ? "unavailable" : "failed", errors: {}, values };
   }
-  after(() => syncPending());
+  if (!postgresConfigured()) after(() => syncPending());
   return { status: "sent", errors: {}, values: { attending: values.attending } };
 }

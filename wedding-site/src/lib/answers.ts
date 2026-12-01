@@ -3,8 +3,8 @@
 // `sheet_pending` and is retried by the next sync. Server-only.
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { Row } from "@libsql/client";
-import { db, dbConfigured, nowIso } from "./db";
+import { db, dbConfigured, nowIso, type DatabaseRow } from "./db";
+import { postgresConfigured, updatedAtSql, validPostgresVersion } from "./postgres";
 import type { RsvpAnswer } from "./rsvp";
 import type { StoredAnswer } from "./records";
 import { sheetConfigured, sheetDelete, sheetUpsert } from "./sheet";
@@ -19,6 +19,7 @@ export async function missed(table: "answers" | "invites", id: string): Promise<
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const list = <T>(v: unknown, pick: (x: unknown) => T): T[] => {
+  if (Array.isArray(v)) return v.map(pick);
   try {
     const parsed = JSON.parse(str(v));
     return Array.isArray(parsed) ? parsed.map(pick) : [];
@@ -27,7 +28,7 @@ const list = <T>(v: unknown, pick: (x: unknown) => T): T[] => {
   }
 };
 
-export function toAnswer(r: Row): StoredAnswer {
+export function toAnswer(r: DatabaseRow): StoredAnswer {
   const attending = Number(r.attending) === 1;
   // A row edited by hand (or a broken cell) can't make the counts disagree with the names:
   // someone coming has at least the respondent, and as many guests as names.
@@ -94,6 +95,26 @@ const fields = (a: RsvpAnswer) => [
 export function createAnswer(answer: RsvpAnswer, source: "web" | "admin", submission = "", inviteId: string | null = null) {
   return guarded<string>("create", async () => {
     const client = await db();
+    const id = randomUUID();
+    const now = nowIso();
+    const insert = `INSERT INTO answers (id, submitted_at, updated_at, source, submission, name, attending, guests, party, kids, dietary, message, diets, stay, invite_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    const args = [id, now, now, source, submission || null, ...fields(answer), inviteId];
+    if (postgresConfigured()) {
+      const { rows } = await client.execute({
+        sql: `${insert} ON CONFLICT (submission) WHERE submission IS NOT NULL DO UPDATE SET
+              updated_at = CASE WHEN (answers.name, answers.attending, answers.guests, answers.party, answers.kids, answers.dietary,
+                                      answers.message, answers.diets, answers.stay) IS DISTINCT FROM
+                                     (excluded.name, excluded.attending, excluded.guests, excluded.party, excluded.kids, excluded.dietary,
+                                      excluded.message, excluded.diets, excluded.stay)
+                           THEN GREATEST(excluded.updated_at, answers.updated_at + interval '1 millisecond') ELSE answers.updated_at END,
+              name = excluded.name, attending = excluded.attending, guests = excluded.guests, party = excluded.party,
+              kids = excluded.kids, dietary = excluded.dietary, message = excluded.message, diets = excluded.diets, stay = excluded.stay
+              RETURNING id`,
+        args,
+      });
+      return { ok: true, data: str(rows[0]?.id) };
+    }
     // A retry may carry a changed answer (the guest edited it after a lost reply): the latest one counts.
     const seen = async () => {
       if (!submission) return null;
@@ -111,14 +132,8 @@ export function createAnswer(answer: RsvpAnswer, source: "web" | "admin", submis
     };
     const known = await seen();
     if (known) return { ok: true, data: known };
-    const id = randomUUID();
-    const now = nowIso();
     try {
-      await client.execute({
-        sql: `INSERT INTO answers (id, submitted_at, updated_at, source, submission, name, attending, guests, party, kids, dietary, message, diets, stay, invite_id)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [id, now, now, source, submission || null, ...fields(answer), inviteId],
-      });
+      await client.execute({ sql: insert, args });
     } catch (err) {
       // An identical retry inserted it first (the key is unique): that one is this answer.
       const first = await seen();
@@ -132,9 +147,11 @@ export function createAnswer(answer: RsvpAnswer, source: "web" | "admin", submis
 /** Saves an edit made to the version `expected` (its `updatedAt`); "conflict" if it changed since. */
 export function updateAnswer(id: string, answer: RsvpAnswer, inviteId: string | null, expected: string) {
   return guarded("update", async () => {
+    if (!validPostgresVersion(expected)) return missed("answers", id);
     const res = await (await db()).execute({
       sql: `UPDATE answers SET name = ?, attending = ?, guests = ?, party = ?, kids = ?, dietary = ?, message = ?,
-            diets = ?, stay = ?, invite_id = ?, updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
+            diets = ?, stay = ?, invite_id = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+            WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
       args: [...fields(answer), inviteId, nowIso(), id, expected],
     });
     return res.rowsAffected ? { ok: true, data: true } : missed("answers", id);
@@ -145,7 +162,7 @@ export function updateAnswer(id: string, answer: RsvpAnswer, inviteId: string | 
 export function setAnswerInvite(id: string, inviteId: string | null) {
   return guarded("assign", async () => {
     const res = await (await db()).execute({
-      sql: "UPDATE answers SET invite_id = ?, updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL",
+      sql: `UPDATE answers SET invite_id = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1} WHERE id = ? AND deleted_at IS NULL`,
       args: [inviteId, nowIso(), id],
     });
     return res.rowsAffected ? { ok: true, data: true } : { ok: false, error: "not_found" };
@@ -159,10 +176,9 @@ export function setAnswerInvite(id: string, inviteId: string | null) {
  */
 export function deleteAnswer(id: string) {
   return guarded("delete", async () => {
-    const res = await (await db()).execute({
-      sql: "UPDATE answers SET deleted_at = ?, submission = NULL, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL",
-      args: [nowIso(), id],
-    });
+    const res = await (await db()).execute(postgresConfigured()
+      ? { sql: "DELETE FROM answers WHERE id = ?", args: [id] }
+      : { sql: "UPDATE answers SET deleted_at = ?, submission = NULL, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL", args: [nowIso(), id] });
     return res.rowsAffected ? { ok: true, data: true } : { ok: false, error: "not_found" };
   });
 }

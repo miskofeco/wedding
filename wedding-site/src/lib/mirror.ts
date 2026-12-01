@@ -5,6 +5,7 @@ import "server-only";
 import { mirrorAnswer, pendingAnswerIds, purgeDeletedAnswers } from "./answers";
 import { mirrorInvite, pendingInviteIds, purgeDeletedInvites } from "./invites";
 import { sheetConfigured } from "./sheet";
+import { postgresConfigured } from "./postgres";
 
 export interface SyncResult {
   done: number;
@@ -17,6 +18,7 @@ let running: Promise<SyncResult> | null = null;
 let next: Promise<SyncResult> | null = null;
 
 export function syncPending(): Promise<SyncResult> {
+  if (postgresConfigured()) return Promise.resolve({ done: 0, left: 0, failed: false });
   // One pass at a time per server instance. A caller arriving mid-pass may have written a row that pass
   // already listed, so it waits for the next pass instead, shared by everyone who arrived meanwhile.
   if (running) {

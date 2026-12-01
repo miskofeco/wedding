@@ -1,6 +1,7 @@
 // Server-only client for the Google Sheet mirror (google-sheet/Code.gs). Never
 // import this from a client component: it reads the shared secret.
 import "server-only";
+import { postgresConfigured } from "./postgres";
 
 export type SheetResult<T> = { ok: true; data: T } | { ok: false; error: SheetError };
 export type SheetError = "not_configured" | "unreachable" | "rejected" | "not_found" | "invalid";
@@ -19,7 +20,7 @@ function endpoint(): string | null {
 }
 
 export function sheetConfigured(): boolean {
-  return endpoint() !== null && Boolean(process.env.RSVP_SHEET_SECRET);
+  return !postgresConfigured() && endpoint() !== null && Boolean(process.env.RSVP_SHEET_SECRET);
 }
 
 async function call<T>(action: string, body: Record<string, unknown>, pick: (r: Record<string, unknown>) => T): Promise<SheetResult<T>> {

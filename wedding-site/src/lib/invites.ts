@@ -3,18 +3,18 @@
 // Server-only.
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { Row } from "@libsql/client";
-import { db, dbConfigured, nowIso } from "./db";
+import { db, dbConfigured, nowIso, type DatabaseRow } from "./db";
+import { postgresConfigured, updatedAtSql, validPostgresVersion } from "./postgres";
 import { isSide, type Invite, type InviteInput } from "./records";
 import { sheetConfigured, sheetDelete, sheetUpsert } from "./sheet";
 import { missed, type StoreResult } from "./answers";
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-function toInvite(r: Row): Invite {
+function toInvite(r: DatabaseRow): Invite {
   let members: string[] = [];
   try {
-    const parsed = JSON.parse(str(r.members));
+    const parsed = Array.isArray(r.members) ? r.members : JSON.parse(str(r.members));
     if (Array.isArray(parsed)) members = parsed.map(String);
   } catch {
     // a broken cell reads as no names
@@ -47,7 +47,8 @@ async function guarded<T>(what: string, fn: () => Promise<StoreResult<T>>): Prom
 
 export function listInvites() {
   return guarded<Invite[]>("list", async () => {
-    const { rows } = await (await db()).execute("SELECT * FROM invites WHERE deleted_at IS NULL ORDER BY household COLLATE NOCASE");
+    const order = postgresConfigured() ? "lower(household), id" : "household COLLATE NOCASE";
+    const { rows } = await (await db()).execute(`SELECT * FROM invites WHERE deleted_at IS NULL ORDER BY ${order}`);
     return { ok: true, data: rows.map(toInvite) };
   });
 }
@@ -60,27 +61,33 @@ const args = (i: InviteInput) => [i.household, JSON.stringify(i.members), i.expe
  */
 export function createInvites(items: InviteInput[], skipExisting = false) {
   return guarded<string[]>("create", async () => {
+    if (!items.length) return { ok: true, data: [] };
     const now = nowIso();
     const ids = items.map(() => randomUUID());
+    const postgres = postgresConfigured();
+    // Serialize bulk duplicate checks with other invitation writes.
+    const lock = postgres && skipExisting ? ["LOCK TABLE invites IN SHARE ROW EXCLUSIVE MODE"] : [];
     const res = await (await db()).batch(
-      items.map((i, n) => ({
+      [...lock, ...items.map((i, n) => ({
         sql: `INSERT INTO invites (id, created_at, updated_at, household, members, expected, side, grp, contact, note)
               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-              WHERE NOT ? OR NOT EXISTS (SELECT 1 FROM invites WHERE household = ? AND deleted_at IS NULL)`,
+              WHERE ? = 0 OR NOT EXISTS (SELECT 1 FROM invites WHERE household = ? AND deleted_at IS NULL)`,
         args: [ids[n], now, now, ...args(i), skipExisting ? 1 : 0, i.household],
-      })),
+      }))],
       "write",
     );
-    return { ok: true, data: ids.filter((_, n) => res[n].rowsAffected > 0) };
+    return { ok: true, data: ids.filter((_, n) => res[n + lock.length].rowsAffected > 0) };
   });
 }
 
 /** Saves an edit made to the version `expected` (its `updatedAt`); "conflict" if it changed since. */
 export function updateInvite(id: string, i: InviteInput, expected: string) {
   return guarded("update", async () => {
+    if (!validPostgresVersion(expected)) return missed("invites", id);
     const res = await (await db()).execute({
       sql: `UPDATE invites SET household = ?, members = ?, expected = ?, side = ?, grp = ?, contact = ?, note = ?,
-            updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
+            updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+            WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
       args: [...args(i), nowIso(), id, expected],
     });
     return res.rowsAffected ? { ok: true, data: true } : missed("invites", id);
@@ -92,7 +99,8 @@ export function markReminded(id: string, reminded: boolean) {
   return guarded("remind", async () => {
     const now = nowIso();
     const res = await (await db()).execute({
-      sql: "UPDATE invites SET reminded_at = ?, updated_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL",
+      sql: `UPDATE invites SET reminded_at = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+            WHERE id = ? AND deleted_at IS NULL`,
       args: [reminded ? now : null, now, id],
     });
     return res.rowsAffected ? { ok: true, data: true } : { ok: false, error: "not_found" };
@@ -103,6 +111,14 @@ export function markReminded(id: string, reminded: boolean) {
 export function deleteInvite(id: string) {
   return guarded("delete", async () => {
     const client = await db();
+    if (postgresConfigured()) {
+      const [, , deleted] = await client.batch([
+        { sql: "SELECT id FROM invites WHERE id = ? FOR UPDATE", args: [id] },
+        { sql: `UPDATE answers SET invite_id = NULL, updated_at = ${updatedAtSql()} WHERE invite_id = ?`, args: [nowIso(), id] },
+        { sql: "DELETE FROM invites WHERE id = ?", args: [id] },
+      ], "write");
+      return deleted.rowsAffected ? { ok: true, data: true } : { ok: false, error: "not_found" };
+    }
     const res = await client.batch(
       [
         { sql: "UPDATE invites SET deleted_at = ?, sheet_pending = 1 WHERE id = ? AND deleted_at IS NULL", args: [nowIso(), id] },

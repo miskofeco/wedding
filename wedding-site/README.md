@@ -1,6 +1,6 @@
 # Svadba Barbory a Michala — wedding site
 
-Next.js 16 (App Router, TypeScript) build of the locked design in `../DESIGN.md` (prototype v7). One page in Slovak at `/`, an RSVP form at `/rsvp`, and a private `/admin` for the couple. Answers, the guest list and the edited content live in a libSQL database (Turso in production, a git-ignored file locally); answers and the guest list are mirrored to a Google Sheet.
+Next.js 16 (App Router, TypeScript) build of the locked design in `../DESIGN.md` (prototype v7). One page in Slovak at `/`, an RSVP form at `/rsvp`, and a private `/admin` for the couple. The two deployed sites use separate Supabase Postgres schemas once configured. Development can use a git-ignored libSQL file.
 
 ## Run it
 
@@ -46,11 +46,11 @@ Only add a `mapUrl` you have opened and checked. The ceremony is in Skrabské's 
 - **Map:** `src/components/sections/Journey.tsx`. It's drawn and not to scale, but oriented from the real village coordinates. Its links use `mapUrl` from `src/content/places.ts`. Accommodation is linked to its section until places to stay are confirmed.
 - **Golden hour:** `src/components/sections/GoldenHour.tsx` with the client part `SunLive.tsx`. Its numbers come from `src/content/sun.ts`, which `npm run sun` (`scripts/sun-data.mjs`) generates offline. The script uses the sun algorithm in `src/lib/sun.ts`, the elevation and weather samples saved in `scripts/sun/` (each file names its source and fetch date), the barn's OpenStreetMap footprint and the U.S. Naval Observatory moonrise. Nothing is fetched while the site runs. The time the sun goes behind the hill is a terrain estimate (±10 min); if you check it on site, adjust `scripts/sun/terrain.json` or the copy.
 
-## RSVP, database, Google Sheet and admin
+## RSVP, database and admin
 
-The **database** is the record: RSVP answers, the guest list („Pozvaní“) and the content edited in `/admin` (`src/lib/db.ts` creates the tables on first use). In production it is a Turso database added from the Vercel Marketplace (Storage → Turso), which sets `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; traffic is TLS and Turso encrypts it at rest. Locally, with no `TURSO_DATABASE_URL`, the same SQL runs on `.data/svadba.db`, which is git-ignored; delete the folder to start over.
+Supabase Postgres stores RSVP answers, the guest list („Pozvaní“), content edited in `/admin`, and rate-limit counters. Set `SUPABASE_DATABASE_URL` to the server-side connection URI for the site's own role. See [DEPLOYMENT.md](DEPLOYMENT.md#migrate-both-sites-to-supabase) for setup and import. Locally, with neither database URL set, the app uses the git-ignored `.data/svadba.db` file. Set `SITE_VARIANT=test` to exercise a separate Postgres test schema locally.
 
-The **Google Sheet** keeps a readable copy of the answers (tab „Odpovede“) and the guest list (tab „Pozvaní“) through a small Apps Script (`google-sheet/Code.gs`). Follow `google-sheet/SETUP.md` once to create it and connect it. Every write goes to the database first; the copy to the Sheet runs right after the reply, and a row the Sheet didn't take stays marked until the next sync („Synchronizovať“ in the admin sidebar). Edits made by hand in the Sheet are not read back. In `/admin`, an edit saved meanwhile on another device is never overwritten: the later save is refused with a note to reload. A guest whose reply got lost keeps what they typed, and their retry replaces the first copy instead of adding a second answer.
+In `/admin`, edits carry a record version so a stale edit prompts the user to reload. A guest's retry uses the same submission key to update the original reply. The previous Turso and Google Sheet integration stays available for pre-cutover deployments until their Supabase URL is set. Supabase deployments use the admin CSV downloads for data exports.
 
 - **Guests** answer at `/rsvp`. The server validates the answer and stores it in the database. The guest sees „Ďakujeme“ only when the database confirms the row was written. If the database isn't connected, the form says plainly that the answer was not received. On an error it keeps what they typed.
 - **You** sign in at `/admin` with `ADMIN_PASSWORD`:
@@ -61,7 +61,7 @@ The **Google Sheet** keeps a readable copy of the answers (tab „Odpovede“) a
 - **Matching and counting** (`src/lib/match.ts`, `resolveGuests` in `src/lib/records.ts`): an answer links to an invitation on its own only when one of its names is exactly a name or the household on one invitation, in any word order, without diacritics and titles („Vzor Cyril“ = „Ing. Cyril Vzor“). Weaker matches never link on their own, because a wrong link would hide a household from „Čakáme“: a nickname or typo with the same surname („Hanka Ukážková“ ≈ „Hana Ukážková“, „Hudcová“ ≈ „Hudec“) or the surname alone (including „Novákovci“) are offered as suggestions to confirm with „Priradiť“. People are counted once per invitation: when two answers name the same person, the newer answer counts. Every number, list, chart and CSV reads the same result, so the dashboard and the caterer's export agree.
   - **Obsah webu:** editors for the programme (title, time or „Po obrade“, place, text, drawing and its two tint colours, playlist), „Pár prosieb“, the FAQ, and the deadline and place times. „Uložiť a zverejniť“ rebuilds the guest pages on their next visit.
 - **No duplicates:** the browser gives each answer a random key, and the database stores an answer with a key it has already seen only once. A retry after a timeout returns the stored row instead of adding a second one.
-- **E-mail:** set the script property `NOTIFY_EMAIL` and every new answer from the website sends a short e-mail (name, yes/no, number of guests). The details stay in the Sheet.
+- **Legacy e-mail:** the Apps Script `NOTIFY_EMAIL` setting applies only when the legacy Sheet mirror is active.
 - **Security:** the database token, the Sheet secret and the admin password live only in server environment variables. All SQL uses parameters. `ADMIN_PASSWORD` must be at least 12 characters; use a random passphrase. The login cookie is HttpOnly, signed, limited to `/admin` and valid for a week. If a device is lost, „Odhlásiť všetky zariadenia“ at the bottom of „Prehľad“ signs out every other device at once (sessions issued before it stop counting; the cut-off is a row in the `content` table). Changing `ADMIN_PASSWORD` or `ADMIN_SESSION_SECRET` also signs everyone out. Every admin action and the CSV downloads check the session again. Guest text is stored so the Sheet never runs it as a formula, and CSV cells that start like a formula are prefixed. Answers are never written to logs.
 - **Limits:** every failed login waits 600 ms, and each address gets 8 tries in 15 minutes, counted in the database (`login_attempts`, keyed by a hash of the address, never the address itself) so all server instances share the count; signing in resets it. RSVPs are limited to ten per address in ten minutes, and an in-memory login brake per address answers before the database; those two counters live in each server instance. There is deliberately no limit across all addresses, which anyone could use to lock you out; a long random password is the defence against guessing from many addresses. Also add the Firewall rule under Deploy. The honeypot field quietly drops bot answers.
 - **Invitation code:** the RSVP form accepts an answer only with the shared code printed on the invitation, the server-only `RSVP_CODE` (at least 6 letters or digits; case, spaces, dashes and diacritics don't matter). Wrong codes are counted per address in the database, like admin logins: 10 tries in 15 minutes, reset by the right code. Without a valid `RSVP_CODE` the form refuses every answer, and `npm run deploy` stops. Changing the code needs a new deploy, and anyone who has the invitation (or a photo of it) can answer, so the guest list in `/admin` remains the check on who replied.
@@ -89,7 +89,7 @@ RSVP_SHEET_SECRET=dev-secret npm run sheet:mock
 npm run dev
 ```
 
-Plain HTTP to localhost and a local database file are accepted only outside production. Production requires HTTPS and `TURSO_DATABASE_URL`. The mock forgets everything when stopped; the database file doesn't, so after restarting the mock press „Synchronizovať“ or expect only new changes in it.
+Plain HTTP to localhost and a local database file are accepted only outside production. The legacy mock forgets everything when stopped; the database file does not. After restarting the mock, press „Synchronizovať“ to copy pending changes.
 
 ## Drawings and photos
 
@@ -117,7 +117,7 @@ npm run deploy:test   # update only the protected full site
 
 Site changes must be committed and pushed before deploying. Assets can be regenerated with `npm run photos`, `npm run fills`, or `npm run og` when needed. The script checks both projects before either deploy, selects project/team explicitly, and restores the original local Vercel settings afterwards. The two releases are sequential; a later failure doesn't roll back an earlier successful release.
 
-Use a separate test database and Sheet for working RSVP/admin testing. Without them, the invitation can be previewed, but submissions and admin login are unavailable. Reusing production credentials makes test changes affect real data.
+Set the test project's `SUPABASE_DATABASE_URL` with the `wedding_test_app` role for RSVP and admin testing. The test schema starts with its own data and content defaults.
 
 Public launch: set `comingSoon` to `false`, commit, push, deploy. The test site stays protected. Content saved through each project's admin refreshes that project's pages without a deploy. Rollback is per project in Vercel → Deployments → Promote to Production.
 
@@ -127,7 +127,7 @@ Public launch: set `comingSoon` to `false`, commit, push, deploy. The test site 
 src/app/            root layout (fonts, metadata), error pages; (site)/ public page and rsvp/; admin/ (app)/ pages, login, actions, export/ CSV
 src/proxy.ts        the strict Content Security Policy for /admin (the only path it runs on)
 src/components/     Nav, RouteTimeline (the road), RevealObserver, Tint, Drawing, RsvpForm, admin/, ui/ (shadcn/ui, admin only)
-src/lib/            db (libSQL), answers + invites (records, Sheet mirror), mirror (sync), records (matching, totals, CSV), content + site-content (editable content), sheet (Google Sheet client), rsvp (validation), auth + session (admin login), limit, csp, ics, art, format, sun
+src/lib/            db and postgres (database), answers + invites (guest data), records (matching, totals, CSV), content + site-content (editable content), sheet and mirror (legacy sync), rsvp (validation), auth + session (admin login), limit, csp, ics, art, format, sun
 google-sheet/       Code.gs (Apps Script) and SETUP.md
 scripts/            sync-art, sync-fills, prepare-photos, check-assets, sheet-mock + sheet-fake, sun-data (+ sun/ samples)
 tests/              node --test suites

@@ -36,12 +36,35 @@ Do not attach `test.baskamisko.sk` to the existing `wedding-site` project: that 
 | `RSVP_CODE` | The code printed on the invitation, at least 6 letters or digits | Any test code, at least 6 letters or digits |
 | `ADMIN_PASSWORD` | Keep the existing value | A separate admin password, at least 12 characters |
 | `ADMIN_SESSION_SECRET` | Keep the existing value | A separate random secret, at least 32 characters |
-| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Keep the existing database | Optional for a visual preview; see below |
-| `RSVP_SHEET_URL`, `RSVP_SHEET_SECRET`, `RSVP_SHEET_VIEW_URL` | Keep the existing values | Leave unset for a visual preview |
+| `SUPABASE_DATABASE_URL` | Secret for `wedding_public_app` | Secret for `wedding_test_app` |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `RSVP_SHEET_*` | Legacy settings during migration | Legacy settings during migration, if previously configured |
 
 Enter secrets directly in Vercel. Never commit them or use a `NEXT_PUBLIC_` prefix for a password. You can generate a password or session secret with `openssl rand -base64 48`; store it in your password manager.
 
-For **visual preview**, the full invitation and RSVP page render without a test database. Submissions report that answers cannot be received, and the admin cannot sign in without a database. For **working RSVP and admin testing**, connect a separate Turso test database through Vercel Storage and configure the test project's Production variables. Optionally connect a separate test Sheet using `google-sheet/SETUP.md`. A separate database starts with the content defaults in the source files; production admin edits do not automatically copy across. Reusing production database/Sheet credentials would make test submissions and admin edits change real wedding data.
+`wedding-site-test` uses its own role and schema in Supabase for working RSVP and admin testing. It starts with the source content defaults until test content is saved or imported. A visual preview can still render without a database, but RSVP submissions need a database to be accepted.
+
+## Migrate both sites to Supabase
+
+1. Use the `baskamisko` Supabase project (`dmsalpxewsfmuhtixiey`). The [SQL migration](supabase/migrations/20261201202829_wedding_postgres.sql) creates `wedding_public` and `wedding_test`, four RLS-enabled tables for each, and a role per site. The schema was applied through the dashboard SQL Editor. If managing it later with the CLI, link to `baskamisko`, then record the already-applied migration with `npx supabase@3.5.0 migration repair 20261201202829 --status applied --remote` before using `db push`.
+2. In [Supabase Connect](https://supabase.com/dashboard/project/dmsalpxewsfmuhtixiey), copy the **Session pooler** settings for an operator connection. Download the [Supabase root certificate](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) and use `psql` with the existing project database password.
+
+   ```bash
+   psql 'host=aws-0-eu-west-2.pooler.supabase.com port=5432 dbname=postgres user=postgres.dmsalpxewsfmuhtixiey sslmode=verify-full sslrootcert=/path/to/prod-ca-2021.crt gssencmode=disable' -W
+   ```
+
+   Run `\password wedding_public_app` and `\password wedding_test_app` to set different random passwords. Enable connections with `ALTER ROLE wedding_public_app LOGIN;` and `ALTER ROLE wedding_test_app LOGIN;`.
+3. Use **Transaction pooler** for the application URLs at `aws-0-eu-west-2.pooler.supabase.com:6543`, database `postgres`. Set the username to `wedding_public_app.dmsalpxewsfmuhtixiey` or `wedding_test_app.dmsalpxewsfmuhtixiey` and use the matching URL-encoded password. Keep one URL per site. The app uses verified TLS and applies each site's search path inside the transaction.
+4. For each site with existing data, create a private ignored file such as `.env.import-public` with `SUPABASE_DATABASE_URL`, the correct source `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`, and optionally `RSVP_SHEET_URL` and `RSVP_SHEET_SECRET` to compare with the Sheet. Use a Turso read-only token. Include each site's own sources if it has separate data. The local `.data/svadba.db` and its Sheet are a separate source whose ownership should be verified before inclusion.
+
+   ```bash
+   npm run db:import -- --site=public --env=.env.import-public
+   npm run db:import -- --site=public --env=.env.import-public --apply
+   ```
+
+   Repeat with `--site=test` and its own file if the test site has data to keep. Dry runs print counts and flag Sheet-only rows. After reviewing those rows, use `--include-sheet-only` on the dry run and apply if they should be imported. The Apps Script export reads ID-bearing rows. Rows missing an ID must be reconciled in the Sheet before importing. When a record exists in both sources, the legacy database version wins. It preserves per-person diet notes and site content. The importer refuses a nonempty destination, preserves IDs and submission keys, and checks row counts before committing. Keep writes paused on the old site from the final import until the new release is verified.
+5. Add `SUPABASE_DATABASE_URL` as a **Production** Secret in [wedding-site-test](https://vercel.com/miskofecos-projects/wedding-site-test/settings/environment-variables) using the test URL. Deploy test first and check `/rsvp`, an admin edit, and the resulting rows in `wedding_test`. Then configure [wedding-site](https://vercel.com/miskofecos-projects/wedding-site/settings/environment-variables) with the public URL and run `npm run deploy:public`. Verify the coming-soon page and `/admin`, including counts and any edited content. Keep the existing sources during verification and retain a backup. A rollback to a legacy deployment after accepting Supabase writes requires reconciling those new writes first.
+
+The Google Sheet stops receiving writes when Supabase is configured, including Apps Script email notifications if `NOTIFY_EMAIL` was in use. The admin CSV exports read from the active database.
 
 The browser login is **username `test`**, password **the value of `TEST_SITE_PASSWORD`**. It protects the whole test deployment, including assets, form actions, admin and generated `vercel.app` URLs. Admin still requires its own login after this prompt. At runtime a missing/short password returns 503 rather than opening the site. To sign out of HTTP Basic authentication, close the private browsing session. Changing the password requires a new deploy.
 
@@ -51,7 +74,7 @@ The application supplies this password gate on Hobby. Vercel's separate [built-i
 
 Set `SITE_VARIANT` and `NEXT_PUBLIC_SITE_URL` as **Config**. Keep passwords, session secrets and Sheet secrets as **Secret**. Vercel doesn't return a Secret's value when pulling Production settings; the CLI writes `[SENSITIVE]`. The deploy script recognizes that marker, so the test password can remain a Secret. It is needed only at runtime, where Vercel supplies the actual value. For a write-only password, the setup check confirms presence; the deployed gate enforces its minimum length.
 
-Database credentials can also stay as Secrets. Without locally readable database credentials, the local build uses source content defaults; Vercel still supplies real database credentials at runtime for RSVP and admin. Saving content through admin refreshes the deployed pages. To include existing admin edits in the initial static build, put database build values in the matching ignored file, `.vercel/build-public.env` or `.vercel/build-test.env`. Only `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are read from these files, and only when the corresponding Vercel variable is `[SENSITIVE]`. Create them privately in an editor with the credentials from your password manager; keep them out of git and restrict their permissions to your user. No local copy of `TEST_SITE_PASSWORD` is needed. The coming-soon page uses source content and needs neither file.
+Database credentials can also stay as Secrets. Put the matching `SUPABASE_DATABASE_URL` in the ignored `.vercel/build-public.env` or `.vercel/build-test.env` to include existing admin content edits in the initial static build. Without the local file the build uses source defaults. Vercel supplies the runtime credential for RSVP and admin, and a save in admin refreshes the guest pages. The deploy script reads only the database credentials from these files and only when Vercel returns `[SENSITIVE]`. Keep the files out of git and restrict their permissions to your user. Legacy deployments can use the two `TURSO_*` values for the same purpose.
 
 The script clears the downloaded environment file before each pull because the CLI otherwise preserves keys from the previous project. Each build uses only its own downloaded values and its explicitly selected database build values; original local settings are restored afterwards.
 
