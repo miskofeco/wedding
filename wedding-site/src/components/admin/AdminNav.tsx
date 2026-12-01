@@ -40,7 +40,7 @@ export function AdminNav({ badges }: { badges: Record<string, number> }) {
                   </Link>
                 </SidebarMenuButton>
                 {badges[it.href] ? (
-                  <SidebarMenuBadge className="top-2 rounded-full bg-sidebar-accent px-1.5 text-sidebar-accent-foreground peer-data-active/menu-button:bg-primary peer-data-active/menu-button:text-primary-foreground">
+                  <SidebarMenuBadge className="rounded-full peer-data-[size=default]/menu-button:top-2 bg-sidebar-accent px-1.5 text-sidebar-accent-foreground peer-data-active/menu-button:bg-primary peer-data-active/menu-button:text-primary-foreground">
                     {badges[it.href]}
                   </SidebarMenuBadge>
                 ) : null}

@@ -122,7 +122,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
             count: count(st),
           }))}
         />
-        <NativeSelect aria-label="Strana" value={side} onChange={(e) => setSide(e.target.value as Side | "all")} className="bg-card max-md:w-full">
+        <NativeSelect aria-label="Strana" value={side} onChange={(e) => setSide(e.target.value as Side | "all")} className="max-md:w-full">
           <NativeSelectOption value="all">Obe strany</NativeSelectOption>
           {(Object.keys(SIDES) as Side[]).map((sd) => (
             <NativeSelectOption key={sd} value={sd}>

@@ -54,12 +54,17 @@ export function FilterChips<F extends string>({
         <ToggleGroupItem
           key={o.id}
           value={o.id}
-          className="shrink-0 text-muted-foreground hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+          // Same size and inset as Segmented: 24px items in a 2px-padded track, so it lines up with 28px fields.
+          className="h-6! shrink-0 gap-1.5 rounded-sm! px-2.5! text-muted-foreground hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
         >
           {o.label}
-          <Badge variant={o.alert ? "review" : "ghost"} className={cn("px-1 tabular-nums", !o.alert && "text-muted-foreground")}>
-            {o.count}
-          </Badge>
+          {o.alert ? (
+            <Badge variant="review" className="tabular-nums">
+              {o.count}
+            </Badge>
+          ) : (
+            <span className="text-muted-foreground tabular-nums">{o.count}</span>
+          )}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -70,7 +75,7 @@ export function FilterChips<F extends string>({
 export function TableCard({ children, className, flush }: { children: React.ReactNode; className?: string; flush?: boolean }) {
   return (
     <Card className={cn("adm-table gap-0 py-0 max-md:bg-transparent max-md:ring-0", flush && "rounded-none bg-transparent ring-0", className)}>
-      <Table className="[&_tbody_td]:align-top [&_tbody_th]:align-top [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_thead_th]:bg-muted/40">
+      <Table className="[&_tbody_td]:align-middle [&_tbody_th]:align-middle [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_thead_th]:bg-muted/40">
         {children}
       </Table>
     </Card>
