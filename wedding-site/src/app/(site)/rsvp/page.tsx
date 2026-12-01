@@ -40,7 +40,7 @@ export default async function RsvpPage() {
             <p className="lead">
               <Write
                 mode="prose"
-                text={tie("Pozvánku už máte. Teraz je rad na vás: jedna odpoveď za celú domácnosť a my budeme vedieť, koľko stoličiek pristaviť k stolu. Zaberie to minútu.")}
+                text={tie("Pozvánku už máte a teraz je rad na vás. Jedna odpoveď za celú domácnosť alebo pár a my budeme vedieť, koľko stoličiek pristaviť k stolu. Zaberie to minútu.")}
               />
             </p>
             {until && <p className="reply__until">Odpoveď prosíme do {until}</p>}

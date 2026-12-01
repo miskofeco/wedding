@@ -66,7 +66,7 @@ export async function Journey() {
             <Write
               mode="prose"
               text={tie(
-                "Po obrade sa presunieme z kostola v Skrabskom do Stodoly Zlatník, 8 km autom. Mapa je v mierke: kostol, stodola aj miesta na prespanie ležia tam, kde naozaj sú. Na cestu si aj tak zapnite navigáciu.",
+                "Po obrade sa presunieme z kostola v Skrabskom do Stodoly Zlatník, 8 km autom. Na cestu vám pomôže navigácia.",
               )}
             />
           </p>

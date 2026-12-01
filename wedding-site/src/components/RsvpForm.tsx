@@ -227,7 +227,7 @@ function StayStep({ state }: { state: RsvpState }) {
     <li className="step step--coming">
       <fieldset className="step__set" aria-describedby="stay-hint">
         <legend className="step__title">
-          <h2 className="step__heading">Prespíte v&nbsp;penzióne?</h2>
+          <h2 className="step__heading">Plánujete&nbsp;prespať?</h2>
         </legend>
         <p className="field__hint" id="stay-hint">
           {tie(

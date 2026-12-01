@@ -55,7 +55,7 @@ export const TINT_NAMES: Record<Colour, string> = {
   sage: "Šalviová",
   peony: "Pivonková",
   apricot: "Marhuľová",
-  butter: "Masložltá",
+  butter: "Maslovožltá",
   linen: "Ľan",
   blue: "Holubia modrá",
 };
