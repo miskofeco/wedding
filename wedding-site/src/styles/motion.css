@@ -261,19 +261,9 @@ html.mo .scrub[data-idle].in input::-moz-range-thumb { animation: beckon 2.8s va
 html.mo .gold__src[open] .gold__tip { animation: tip-in 220ms var(--ease-out); }
 @keyframes tip-in { from { opacity: 0; translate: 0 6px; } }
 
-/* ===== photos: the cards land like prints dropped on a table, the middle one last ===== */
-html.js .photos figure.rv {
-  transition: transform var(--t-nudge) var(--ease-out), opacity 400ms var(--ease-out) var(--delay, 0ms), translate 700ms var(--ease-stamp) var(--delay, 0ms),
-    scale 700ms var(--ease-stamp) var(--delay, 0ms), rotate 700ms var(--ease-stamp) var(--delay, 0ms);
-}
-html.js .photos figure.rv[data-rv-done] { transition: rotate var(--t-nudge) var(--ease-out), transform var(--t-nudge) var(--ease-out); }
-html.mo:not(.land) .photos figure.rv:not(.in) { translate: 0 -6px; scale: 1.04; }
-html.mo:not(.land) .photos figure.rv:nth-child(1):not(.in) { rotate: -5deg; }
-html.mo:not(.land) .photos figure.rv:nth-child(2):not(.in) { rotate: 4.5deg; }
-html.mo:not(.land) .photos figure.rv:nth-child(3):not(.in) { rotate: -4deg; }
-/* once on the table, each print develops like an instant photo: pale and flat, then its colour comes up */
-html.mo .photos figure.rv.in:not([data-rv-instant]) img { animation: develop 2600ms var(--ease-settle) calc(var(--delay, 0ms) + 250ms) backwards; }
-@keyframes develop { from { filter: sepia(0.35) saturate(0.15) brightness(1.75) contrast(0.45); } 45% { filter: sepia(0.2) saturate(0.55) brightness(1.2) contrast(0.8); } }
+/* ===== photos: the featured print develops as the album comes into view ===== */
+html.mo .photo-gallery.in:not([data-rv-instant]) li:first-child img { animation: develop 1100ms var(--ease-settle) backwards; }
+@keyframes develop { from { filter: saturate(.55) sepia(.22) brightness(1.2) contrast(.82); } }
 
 /* ===== RSVP band: the envelope slides in from its cropped corner, the rose follows ===== */
 html.js .rsvp__envelope.rv { transition: opacity 500ms var(--ease-out) var(--delay, 0ms), translate 900ms var(--ease-out) var(--delay, 0ms), rotate 900ms var(--ease-out) var(--delay, 0ms); }

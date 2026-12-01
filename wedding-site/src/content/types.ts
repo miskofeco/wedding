@@ -84,6 +84,7 @@ export interface Photo {
   src: StaticImageData;
   alt: string;
   caption: Pending<string>;
+  position?: string;
 }
 
 export interface Stay {

@@ -1,9 +1,9 @@
-import Image from "next/image";
 import type { CSSProperties } from "react";
-import { photos } from "@/content";
+import { photos } from "@/content/photos";
 import { art } from "@/lib/art";
 import { tie } from "@/lib/format";
 import { Drawing } from "../Drawing";
+import { PhotoGallery } from "../PhotoGallery";
 import { Write } from "../Write";
 
 export function Photos() {
@@ -20,23 +20,7 @@ export function Photos() {
           </p>
           <Drawing className="photos__cam rv rv--ink" src={art("camera", "black")} style={{ "--d": "120ms" } as CSSProperties} />
         </div>
-        <div className="photos__row">
-          {photos.map((p, i) => (
-            // The cards land one after another, the dropped middle one last.
-            <figure className="rv" key={p.alt} style={{ "--d": `${[0, 280, 140][i] ?? i * 140}ms` } as CSSProperties}>
-              <div className="photos__frame">
-                <Image
-                  src={p.src}
-                  alt={p.alt}
-                  placeholder="blur"
-                  sizes={i === 2 ? "(max-width: 760px) 100vw, 33vw" : "(max-width: 760px) 50vw, 33vw"}
-                  quality={80}
-                />
-              </div>
-              <figcaption>{p.caption && <Write text={p.caption} start={700} />}</figcaption>
-            </figure>
-          ))}
-        </div>
+        <PhotoGallery photos={photos} />
       </div>
     </section>
   );
