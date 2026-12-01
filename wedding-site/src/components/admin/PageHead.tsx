@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 /** Page title row: title, one line of context, and the page's actions on the right. */
 export function PageHead({ title, sub, children }: { title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
@@ -46,6 +46,7 @@ export function Page({ narrow, className, children }: { narrow?: boolean; classN
 export function Panel({
   id,
   anchor,
+  icon,
   title,
   description,
   action,
@@ -55,6 +56,8 @@ export function Panel({
   id: string;
   /** An in-page link target, e.g. „kuchyna“ for /admin/zoznam#kuchyna. */
   anchor?: string;
+  /** A small glyph before the title, to tell the cards apart at a glance. */
+  icon?: IconName;
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
@@ -65,7 +68,8 @@ export function Panel({
     <Card id={anchor} role="region" aria-labelledby={id} className={className}>
       <CardHeader>
         <CardTitle>
-          <h2 id={id} className="flex items-center gap-2">
+          <h2 id={id} className="flex items-center gap-2.5">
+            {icon && <IconTile name={icon} />}
             {title}
           </h2>
         </CardTitle>
@@ -74,6 +78,15 @@ export function Panel({
       </CardHeader>
       {children}
     </Card>
+  );
+}
+
+/** A glyph on a soft tile: card titles and headline numbers. */
+export function IconTile({ name, className }: { name: IconName; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground", className)}>
+      <Icon name={name} size={16} />
+    </span>
   );
 }
 

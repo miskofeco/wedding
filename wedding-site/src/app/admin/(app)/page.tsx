@@ -3,9 +3,9 @@ import { site } from "@/content";
 import { readContent } from "@/lib/content";
 import { daysUntil, looksLikeAllergy, repliesByDay } from "@/lib/records";
 import { formatDay, plural, ago } from "@/components/admin/format";
-import { Icon } from "@/components/admin/Icon";
+import { Icon, type IconName } from "@/components/admin/Icon";
 import { Initials } from "@/components/admin/Initials";
-import { EmptyLine, Notice, Page, PageHead, Panel, PanelLink } from "@/components/admin/PageHead";
+import { EmptyLine, IconTile, Notice, Page, PageHead, Panel, PanelLink } from "@/components/admin/PageHead";
 import { RepliesChart } from "@/components/admin/RepliesChart";
 import { SignOutEverywhere } from "@/components/admin/SignOutEverywhere";
 import { SidesChart } from "@/components/admin/SidesChart";
@@ -13,7 +13,7 @@ import { HouseholdsChart } from "@/components/admin/HouseholdsChart";
 import { describeReview, FLAG } from "@/components/admin/review";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -22,12 +22,14 @@ import { loadBoard } from "../data";
 /** One headline number with its label and a line of context. */
 function Stat({
   label,
+  icon,
   value,
   meta,
   lead,
   children,
 }: {
   label: string;
+  icon: IconName;
   value: React.ReactNode;
   meta?: React.ReactNode;
   lead?: boolean;
@@ -38,6 +40,9 @@ function Stat({
       <CardHeader>
         <CardDescription className={cn("text-[0.8125rem] font-medium", lead && "text-sidebar-foreground")}>{label}</CardDescription>
         <CardTitle className="font-heading text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums lining-nums md:text-5xl">{value}</CardTitle>
+        <CardAction>
+          <IconTile name={icon} className={cn("size-8 rounded-[10px]", lead && "bg-sidebar-accent text-sidebar-ring")} />
+        </CardAction>
       </CardHeader>
       {(meta || children) && (
         <CardContent
@@ -92,12 +97,15 @@ function More({ n }: { n: number }) {
  * spans the row). Tiles share their label/number/note rows with the
  * neighbour (subgrid), so the numbers line up even when a label wraps.
  */
-function Facts({ items }: { items: { label: string; value: React.ReactNode; note?: React.ReactNode }[] }) {
+function Facts({ items }: { items: { label: string; icon: IconName; value: React.ReactNode; note?: React.ReactNode }[] }) {
   return (
     <dl className="grid grid-cols-2 gap-2 [&>:last-child:nth-child(odd)]:col-span-2">
       {items.map((f) => (
         <div key={f.label} className="row-span-3 grid grid-rows-subgrid gap-y-0.5 rounded-lg bg-muted/70 px-3.5 py-3">
-          <dt className="text-xs text-muted-foreground">{f.label}</dt>
+          <dt className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <Icon name={f.icon} size={16} className="shrink-0 text-foreground/55" />
+            {f.label}
+          </dt>
           <dd className="font-heading text-3xl leading-tight font-semibold tabular-nums lining-nums">{f.value}</dd>
           {f.note && <dd className="text-xs font-medium text-muted-foreground">{f.note}</dd>}
         </div>
@@ -156,6 +164,7 @@ export default async function OverviewPage() {
         <Stat
           lead
           label="Prídu"
+          icon="people"
           value={
             <>
               {s.guests}
@@ -183,6 +192,7 @@ export default async function OverviewPage() {
         </Stat>
         <Stat
           label="Odpovedalo"
+          icon="checkCircle"
           value={
             s.invitedHouseholds ? (
               <>
@@ -211,6 +221,7 @@ export default async function OverviewPage() {
         </Stat>
         <Stat
           label="Čakáme na"
+          icon="clock"
           value={s.waitingHouseholds}
           meta={
             s.waitingHouseholds ? (
@@ -225,12 +236,14 @@ export default async function OverviewPage() {
         {deadline && left !== null ? (
           <Stat
             label="Termín odpovedí"
+            icon="calendar"
             value={left >= 0 ? left : "Po"}
             meta={left >= 0 ? `${plural(left, ["deň", "dni", "dní"])} do ${formatDay(deadline)}` : `termíne ${formatDay(deadline)}`}
           />
         ) : (
           <Stat
             label="Termín odpovedí"
+            icon="calendar"
             value={<span className="text-muted-foreground">—</span>}
             meta={<Link href="/admin/obsah/udaje">Nastaviť termín</Link>}
           />
@@ -240,6 +253,7 @@ export default async function OverviewPage() {
       {reviews.length > 0 && (
         <Panel
           id="review-h"
+          icon="warning"
           className="bg-review-soft/45"
           title={
             <>
@@ -273,7 +287,7 @@ export default async function OverviewPage() {
       )}
 
       <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
-        <Panel id="chart-h" className="md:col-span-2" title="Priebeh odpovedí" description="Podľa dňa odoslania; hostia sú ľudia z odpovedí „áno“">
+        <Panel id="chart-h" icon="trend" className="md:col-span-2" title="Priebeh odpovedí" description="Podľa dňa odoslania; hostia sú ľudia z odpovedí „áno“">
           <CardContent>
             <RepliesChart days={repliesByDay(board.answers, new Date(), g.counted, 14)} invited={s.invitedPeople} deadline={deadline} />
           </CardContent>
@@ -281,6 +295,7 @@ export default async function OverviewPage() {
 
         <Panel
           id="households-h"
+          icon="pie"
           title="Pozvánky"
           description="Domácnosti podľa odpovede"
           action={s.waitingHouseholds > 0 ? <PanelLink href="/admin/pozvani?stav=caka">Čakajúce</PanelLink> : undefined}
@@ -304,13 +319,13 @@ export default async function OverviewPage() {
           </CardContent>
         </Panel>
 
-        <Panel id="sides-h" title="Rozdelenie hostí" description="Ľudia, nie domácnosti">
+        <Panel id="sides-h" icon="bars" title="Rozdelenie hostí" description="Ľudia, nie domácnosti">
           <CardContent>
             {s.invitedPeople + s.guests === 0 ? <EmptyLine>Zatiaľ nie sú pozvaní ani odpovede.</EmptyLine> : <SidesChart sides={s.sides} groups={s.groups} />}
           </CardContent>
         </Panel>
 
-        <Panel id="recent-h" title="Posledné odpovede" action={<PanelLink href="/admin/odpovede">Všetky</PanelLink>}>
+        <Panel id="recent-h" icon="answers" title="Posledné odpovede" action={<PanelLink href="/admin/odpovede">Všetky</PanelLink>}>
           <CardContent>
             {board.answers.length === 0 ? (
               <EmptyLine>Keď hostia odpovedia cez formulár, objavia sa tu.</EmptyLine>
@@ -333,6 +348,7 @@ export default async function OverviewPage() {
 
         <Panel
           id="waiting-h"
+          icon="clock"
           title="Ešte neodpovedali"
           action={waiting.length > 0 ? <PanelLink href="/admin/pozvani?stav=caka">Pripomenúť</PanelLink> : undefined}
         >
@@ -369,7 +385,7 @@ export default async function OverviewPage() {
           </CardContent>
         </Panel>
 
-        <Panel id="gaps-h" title="Na doplnenie na webe" action={<PanelLink href="/admin/obsah">Obsah webu</PanelLink>}>
+        <Panel id="gaps-h" icon="checklist" title="Na doplnenie na webe" action={<PanelLink href="/admin/obsah">Obsah webu</PanelLink>}>
           <CardContent>
             {gaps.length === 0 ? (
               <EmptyLine>Všetko podstatné je vyplnené.</EmptyLine>
@@ -391,14 +407,15 @@ export default async function OverviewPage() {
           </CardContent>
         </Panel>
 
-        <Panel id="kitchen-h" title="Pre kuchyňu" action={<PanelLink href="/admin/zoznam#kuchyna">Zoznam</PanelLink>}>
+        <Panel id="kitchen-h" icon="cutlery" title="Pre kuchyňu" action={<PanelLink href="/admin/zoznam#kuchyna">Zoznam</PanelLink>}>
           <CardContent>
             <Facts
               items={[
-                { label: "Porcie pre dospelých", value: s.adults },
-                { label: "Detské porcie", value: s.kids },
+                { label: "Porcie pre dospelých", icon: "adult", value: s.adults },
+                { label: "Detské porcie", icon: "child", value: s.kids },
                 {
                   label: "So stravou alebo alergiou",
+                  icon: "leaf",
                   value: s.diets,
                   note: allergies > 0 ? `z toho ${allergies} s možným alergénom` : undefined,
                 },
@@ -407,12 +424,12 @@ export default async function OverviewPage() {
           </CardContent>
         </Panel>
 
-        <Panel id="stay-h" title="Záujem o penzión" action={<PanelLink href="/admin/zoznam#penzion">Zoznam</PanelLink>}>
+        <Panel id="stay-h" icon="bed" title="Záujem o penzión" action={<PanelLink href="/admin/zoznam#penzion">Zoznam</PanelLink>}>
           <CardContent className="flex flex-col gap-3">
             <Facts
               items={[
-                { label: "Domácnosti so záujmom", value: s.stayHouseholds },
-                { label: "Ľudí v nich spolu", value: s.stayPeople },
+                { label: "Domácnosti so záujmom", icon: "home", value: s.stayHouseholds },
+                { label: "Ľudí v nich spolu", icon: "people", value: s.stayPeople },
               ]}
             />
             {staying.length > 0 && (

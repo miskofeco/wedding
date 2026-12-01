@@ -136,6 +136,6 @@ src/content/        all words and facts, typed
 src/styles/         tokens → base → components → sections → motion on every page; rsvp.css on /rsvp, admin.css on /admin
 ```
 
-The admin is built with Tailwind CSS 4 and shadcn/ui (Radix, style `radix-mira`, see `components.json`). Tailwind runs only inside `src/styles/admin.css`, which only `/admin` loads, so the guest pages never get its reset or utilities. That file maps the shadcn theme variables onto the site palette and reverts the guest site's global element rules on `/admin`. Add components with `npx shadcn@latest add <name>` and swap their icons for `components/admin/Icon.tsx`; the agent skill for it is in `.claude/skills/shadcn`.
+The admin is built with Tailwind CSS 4 and shadcn/ui (Radix, style `radix-mira`, see `components.json`). Tailwind runs only inside `src/styles/admin.css`, which only `/admin` loads, so the guest pages never get its reset or utilities. That file maps the shadcn theme variables onto the site palette and reverts the guest site's global element rules on `/admin`. Add components with `npx shadcn@latest add <name>` and swap their icons for `components/admin/Icon.tsx` (Hugeicons, named by meaning; add a glyph to its `icons` map); the agent skill for it is in `.claude/skills/shadcn`.
 
 Without JavaScript every section is visible. The road between programme landmarks needs JavaScript, and the RSVP form still submits. With reduced motion everything appears in place.

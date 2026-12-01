@@ -6,7 +6,8 @@ import { formatDay, plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { Dash, TableCard } from "@/components/admin/DataTable";
 import { Named } from "@/components/admin/Initials";
-import { EmptyLine, Notice, Page, PageHead, Panel } from "@/components/admin/PageHead";
+import type { IconName } from "@/components/admin/Icon";
+import { EmptyLine, IconTile, Notice, Page, PageHead, Panel } from "@/components/admin/PageHead";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,15 +69,18 @@ export default async function PeoplePage() {
         <CardContent>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
             {[
-              { n: s.guests, label: plural(s.guests, ["hosť", "hostia", "hostí"]) },
-              { n: s.adults, label: plural(s.adults, ["dospelý", "dospelí", "dospelých"]) },
-              { n: s.kids, label: plural(s.kids, ["dieťa", "deti", "detí"]) },
-              { n: s.diets, label: "so stravou alebo alergiou" },
-              { n: s.stayPeople, label: "so záujmom o penzión" },
+              { n: s.guests, icon: "people", label: plural(s.guests, ["hosť", "hostia", "hostí"]) },
+              { n: s.adults, icon: "adult", label: plural(s.adults, ["dospelý", "dospelí", "dospelých"]) },
+              { n: s.kids, icon: "child", label: plural(s.kids, ["dieťa", "deti", "detí"]) },
+              { n: s.diets, icon: "leaf", label: "so stravou alebo alergiou" },
+              { n: s.stayPeople, icon: "bed", label: "so záujmom o penzión" },
             ].map((f) => (
-              <div key={f.label} className="flex flex-col">
-                <dt className="order-2 text-xs text-muted-foreground">{f.label}</dt>
-                <dd className="font-heading text-2xl leading-tight font-semibold tabular-nums lining-nums">{f.n}</dd>
+              <div key={f.label} className="flex items-center gap-3">
+                <IconTile name={f.icon as IconName} className="size-9 rounded-[10px]" />
+                <div className="flex min-w-0 flex-col">
+                  <dt className="order-2 text-xs text-muted-foreground">{f.label}</dt>
+                  <dd className="font-heading text-2xl leading-tight font-semibold tabular-nums lining-nums">{f.n}</dd>
+                </div>
               </div>
             ))}
           </dl>
@@ -85,6 +89,7 @@ export default async function PeoplePage() {
 
       <Panel
         id="people-h"
+        icon="people"
         title="Všetci hostia"
         description="Zoradení podľa domácnosti, deti na konci každej"
         action={<Csv href="/admin/export/hostia" />}
@@ -153,6 +158,7 @@ export default async function PeoplePage() {
         id="kitchen-h"
         anchor="kuchyna"
         className="adm-break scroll-mt-4"
+        icon="cutlery"
         title="Pre kuchyňu"
         description={
           <>
@@ -210,6 +216,7 @@ export default async function PeoplePage() {
         id="stay-h"
         anchor="penzion"
         className="scroll-mt-4"
+        icon="bed"
         title="Záujem o penzión"
         description={
           <>
