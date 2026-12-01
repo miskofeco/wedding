@@ -325,7 +325,14 @@ export interface Summary {
   reviews: number;
   /** People per side; answers without an invitation are counted under `none`. */
   sides: Record<Side | "none", SideSummary>;
+  /** People per invite group, counted like `sides`: the form's groups first, then others, then without a group / invitation. */
+  groups: (SideSummary & { label: string })[];
+  /** Invitations by their status; the three add up to `invitedHouseholds`. */
+  inviteStatus: Record<InviteStatus, number>;
 }
+
+export const NO_GROUP = "Bez skupiny";
+export const NO_INVITE = "Bez pozvánky";
 
 /** A household for the guesthouse list: an invitation, or an answer without one. */
 export interface StayUnit {
@@ -369,29 +376,39 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
   let waitingHouseholds = 0;
   let waitingPeople = 0;
   let declinedHouseholds = 0;
+  const groups = new Map<string, SideSummary>();
+  const groupOf = (label: string) => groups.get(label) ?? groups.set(label, empty()).get(label)!;
+  const inviteStatus: Record<InviteStatus, number> = { coming: 0, declined: 0, waiting: 0 };
   for (const inv of invites) {
-    const s = sides[inv.side];
-    s.invited += inv.expected;
     const st = g.invites[inv.id];
+    inviteStatus[st.status]++;
     if (st.status === "waiting") {
       waitingHouseholds++;
       waitingPeople += inv.expected;
-      s.waiting += inv.expected;
-    } else {
-      if (st.status === "declined") declinedHouseholds++;
-      s.coming += st.coming;
-      // People invited but not coming: the declined household, or the part of one that won't come.
-      s.declined += Math.max(0, inv.expected - st.coming);
+    } else if (st.status === "declined") declinedHouseholds++;
+    for (const s of [sides[inv.side], groupOf(inv.group.trim() || NO_GROUP)]) {
+      s.invited += inv.expected;
+      if (st.status === "waiting") s.waiting += inv.expected;
+      else {
+        s.coming += st.coming;
+        // People invited but not coming: the declined household, or the part of one that won't come.
+        s.declined += Math.max(0, inv.expected - st.coming);
+      }
     }
   }
   const loose = answers.filter((a) => !g.inviteOf[a.id]);
   for (const a of loose) {
-    if (a.attending) sides.none.coming += g.counted[a.id] ?? 0;
+    const buckets = [sides.none, groupOf(NO_INVITE)];
+    if (a.attending) for (const s of buckets) s.coming += g.counted[a.id] ?? 0;
     else {
-      sides.none.declined += 1;
+      for (const s of buckets) s.declined += 1;
       declinedHouseholds++;
     }
   }
+  const rank = (label: string) => {
+    const known = (INVITE_GROUPS as readonly string[]).indexOf(label);
+    return known >= 0 ? known : label === NO_GROUP ? 98 : label === NO_INVITE ? 99 : 50;
+  };
   const units = stayUnits(answers, invites, g);
   const staying = units.filter((u) => u.stay === "yes");
   return {
@@ -411,6 +428,11 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
     unlinked: invites.length ? loose.length : 0,
     reviews: g.reviews.length,
     sides,
+    groups: [...groups]
+      .filter(([label, v]) => label !== NO_INVITE || v.coming + v.declined > 0)
+      .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, "sk"))
+      .map(([label, v]) => ({ label, ...v })),
+    inviteStatus,
   };
 }
 
@@ -431,10 +453,11 @@ export interface DayCount {
 }
 
 /**
- * Replies per day (Slovak time), from the first reply to `until`, with no gaps.
+ * Replies per day (Slovak time), from the first reply to `until`, with no gaps;
+ * `minDays` pads the start with empty days.
  * People come from `counted` (see `resolveGuests`), so the last day's total is the head count.
  */
-export function repliesByDay(answers: StoredAnswer[], until = new Date(), counted?: Record<string, number>): DayCount[] {
+export function repliesByDay(answers: StoredAnswer[], until = new Date(), counted?: Record<string, number>, minDays = 0): DayCount[] {
   if (answers.length === 0) return [];
   const per = new Map<string, { yes: number; no: number; people: number }>();
   for (const a of answers) {
@@ -458,6 +481,11 @@ export function repliesByDay(answers: StoredAnswer[], until = new Date(), counte
     total += e.people;
     out.push({ day: key, yes: e.yes, no: e.no, people: total });
     if (key >= last || out.length > 1000) break;
+  }
+  // Real zero days before the first reply, so a young chart still reads as a timeline.
+  for (let d = new Date(`${days[0]}T12:00:00Z`); out.length < minDays; ) {
+    d.setUTCDate(d.getUTCDate() - 1);
+    out.unshift({ day: d.toISOString().slice(0, 10), yes: 0, no: 0, people: 0 });
   }
   return out;
 }

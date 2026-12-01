@@ -236,3 +236,43 @@ test("someone named only in the older answer still counts", () => {
   assert.deepEqual(g.counted, { a1: 1, a2: 2 });
   assert.equal(g.invites.i1.coming, 3);
 });
+
+test("groups are counted like sides, with invites and answers left without a group apart", () => {
+  const invites = [
+    invite({}),
+    invite({ id: "i2", household: "Kováčovci", members: [], expected: 2, side: "groom", group: "Rodina" }),
+    invite({ id: "i3", household: "Hruškovci", members: [], expected: 1, side: "both", group: "Kamaráti" }),
+  ];
+  const answers = [answer({}), answer({ id: "a2", name: "Cudzí Hosť", attending: false, guests: 0, party: [], kids: [] })];
+  const s = summarize(answers, invites);
+  assert.deepEqual(
+    s.groups.map((r) => [r.label, r.invited, r.coming, r.declined, r.waiting]),
+    [
+      ["Rodina", 2, 0, 0, 2],
+      ["Kamaráti", 1, 0, 0, 1],
+      ["Bez skupiny", 3, 2, 1, 0],
+      ["Bez pozvánky", 0, 0, 1, 0],
+    ],
+  );
+  assert.deepEqual(s.inviteStatus, { coming: 1, declined: 0, waiting: 2 });
+  assert.equal(s.inviteStatus.coming + s.inviteStatus.declined + s.inviteStatus.waiting, s.invitedHouseholds);
+  // Every person lands in exactly one group, as in exactly one side.
+  const sum = (k: "coming" | "declined" | "waiting") => s.groups.reduce((n, r) => n + r[k], 0);
+  const sideSum = (k: "coming" | "declined" | "waiting") => Object.values(s.sides).reduce((n, r) => n + r[k], 0);
+  for (const k of ["coming", "declined", "waiting"] as const) assert.equal(sum(k), sideSum(k));
+});
+
+test("replies by day can be padded with empty days before the first reply", () => {
+  const days = repliesByDay([answer({})], new Date("2026-10-04T08:00:00Z"), undefined, 5);
+  assert.deepEqual(
+    days.map((d) => [d.day, d.people]),
+    [
+      ["2026-09-30", 0],
+      ["2026-10-01", 0],
+      ["2026-10-02", 0],
+      ["2026-10-03", 2],
+      ["2026-10-04", 2],
+    ],
+  );
+  assert.equal(repliesByDay([answer({})], new Date("2026-10-20T08:00:00Z"), undefined, 5).length, 18);
+});
