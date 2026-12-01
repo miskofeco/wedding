@@ -10,8 +10,8 @@ export function PageHead({ title, sub, children }: { title: string; sub?: React.
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
-        {sub && <p className="text-xs/relaxed text-muted-foreground">{sub}</p>}
+        <h1 className="font-heading text-[1.75rem] leading-tight font-semibold tracking-tight text-balance md:text-4xl">{title}</h1>
+        {sub && <p className="text-[0.8125rem]/relaxed text-muted-foreground">{sub}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </header>
@@ -32,7 +32,7 @@ export function Page({ narrow, className, children }: { narrow?: boolean; classN
   return (
     <main
       className={cn(
-        "adm-page mx-auto flex w-full flex-col gap-4 px-4 pt-5 pb-28 md:px-8 md:pt-8 lg:pb-16",
+        "adm-page mx-auto flex w-full flex-col gap-4 px-4 pt-6 pb-32 md:gap-5 md:px-8 md:pt-10 lg:pb-16",
         narrow ? "max-w-5xl" : "max-w-7xl",
         className,
       )}

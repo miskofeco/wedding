@@ -10,6 +10,7 @@ export function Segmented<V extends string>({
   value,
   defaultValue,
   onChange,
+  label,
   className,
 }: {
   name: string;
@@ -17,10 +18,12 @@ export function Segmented<V extends string>({
   value?: V;
   defaultValue?: V;
   onChange?: (v: V) => void;
+  /** Names the choice for screen readers when no visible label does. */
+  label?: string;
   className?: string;
 }) {
   return (
-    <div className={cn("inline-flex w-fit flex-wrap gap-0.5 rounded-md bg-muted p-0.5", className)}>
+    <div role={label ? "radiogroup" : undefined} aria-label={label} className={cn("inline-flex w-fit flex-wrap gap-0.5 rounded-md bg-muted p-0.5", className)}>
       {options.map((o) => (
         <label
           key={o.value}

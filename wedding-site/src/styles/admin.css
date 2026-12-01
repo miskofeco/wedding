@@ -63,7 +63,7 @@
 }
 
 :root {
-  --background: #f4f1ea;
+  --background: #f5f3ee;
   --foreground: #111111;
   --card: #ffffff;
   --card-foreground: #111111;
@@ -71,27 +71,27 @@
   --popover-foreground: #111111;
   --primary: #111111;
   --primary-foreground: #ffffff;
-  --secondary: #ebe6dc;
+  --secondary: #eeeae2;
   --secondary-foreground: #111111;
-  --muted: #ebe6dc;
+  --muted: #eeeae2;
   --muted-foreground: #57524b;
-  --accent: #f3efe6;
+  --accent: #f4f1ea;
   --accent-foreground: #111111;
   --destructive: #a23a48;
-  --border: #e7e1d6;
-  --input: #d3cab8;
+  --border: #e9e4da;
+  --input: #d6cdbd;
   --ring: #111111;
   --chart-1: #527c33; /* coming */
   --chart-2: #c46f7d; /* declined */
   --chart-3: #d1a127; /* waiting */
   --chart-4: #7c9cbc;
   --chart-5: #c7b69a;
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --sidebar: #151412;
   --sidebar-foreground: #b9b2a5;
   --sidebar-primary: #f6f2ea;
   --sidebar-primary-foreground: #111111;
-  --sidebar-accent: #24221f;
+  --sidebar-accent: #23211e;
   --sidebar-accent-foreground: #f6f2ea;
   --sidebar-border: #2c2a26;
   --sidebar-ring: #e4c765;
@@ -121,6 +121,8 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background font-sans text-foreground antialiased; font-variant-numeric: tabular-nums; }
+  .adm ::selection, [data-slot="sheet-content"] ::selection { background: var(--waiting-soft); color: var(--foreground); }
+  .adm { scrollbar-color: var(--input) transparent; accent-color: var(--coming); }
   /* Links, summaries and plain buttons without a ring of their own. */
   a:focus-visible, button:not([data-slot]):focus-visible { @apply rounded-sm outline-2 outline-offset-2 outline-ring; }
 }
@@ -136,12 +138,25 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
   .adm-chart__grid { stroke: var(--border); stroke-width: 1; }
   .adm-chart__tick { fill: var(--muted-foreground); font-size: 11px; font-family: var(--font-text); }
-  .adm-chart__ref { stroke: var(--input); stroke-width: 1.5; stroke-dasharray: 4 4; }
-  .adm-chart__ref-label { fill: var(--muted-foreground); font-size: 11px; font-weight: 600; font-family: var(--font-text); }
-  .adm-chart__area { fill: var(--coming); opacity: 0.12; }
-  .adm-chart__line { fill: none; stroke: var(--coming); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-  .adm-chart__end { fill: var(--coming); stroke: var(--card); stroke-width: 2; }
-  .adm-chart__cross { stroke: var(--foreground); stroke-width: 1; opacity: 0.35; }
+  .adm-chart :is(.adm-chart__ref, .adm-chart__ref line) { stroke: var(--input); stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .adm-chart .adm-chart__ref-label, .adm-chart .adm-chart__ref text { fill: var(--muted-foreground); font-size: 11px; font-weight: 600; font-family: var(--font-text); }
+  .adm-chart .adm-chart__big { fill: var(--foreground); font-family: var(--font-display); font-size: 1.625rem; font-weight: 600; letter-spacing: -0.02em; }
+  .adm-chart .recharts-cartesian-grid line { stroke: var(--border); }
+  .adm-chart .recharts-cartesian-axis-tick text { font-size: 11px; }
+  /* The tooltip floats: the one resting shadow on a chart. */
+  .adm-chart .recharts-tooltip-wrapper > div { box-shadow: 0 8px 24px -8px rgb(17 17 17 / 0.18); }
+
+  /* Bars grow from the left once, one after the other, when a breakdown first shows. */
+  .adm-bar > span { transform-origin: left center; animation: adm-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 50ms); }
+  @keyframes adm-grow { from { transform: scaleX(0); } }
+
+  /* Arriving on a page: a short settle, so a tab change reads as a change of place. */
+  .adm-page { animation: adm-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  @keyframes adm-enter { from { opacity: 0.4; transform: translateY(6px); } }
+
+  /* Press feedback on every button and tappable row. */
+  .adm :is([data-slot="button"], .adm-press), [data-slot="sheet-content"] [data-slot="button"] { transition-property: color, background-color, box-shadow, transform; transition-duration: 160ms; }
+  .adm :is([data-slot="button"], .adm-press):active:not(:disabled), [data-slot="sheet-content"] [data-slot="button"]:active:not(:disabled) { transform: scale(0.97); }
 
 }
 
@@ -181,7 +196,8 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .adm-spin { animation: none; }
+  .adm-spin, .adm-bar > span, .adm-page { animation: none; }
+  .adm :is([data-slot="button"], .adm-press):active, [data-slot="sheet-content"] [data-slot="button"]:active { transform: none; }
   [data-slot="sheet-content"], [data-slot="sheet-overlay"] { animation-duration: 1ms !important; }
 }
 

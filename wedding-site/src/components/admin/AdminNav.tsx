@@ -32,7 +32,7 @@ export function AdminNav({ badges }: { badges: Record<string, number> }) {
                 <SidebarMenuButton
                   asChild
                   isActive={current(it.href)}
-                  className="h-9 text-[0.8125rem] data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground"
+                  className="h-10 gap-2.5 px-3 text-[0.8125rem] transition-colors duration-150 data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-accent-foreground data-active:[&>svg]:text-sidebar-ring"
                 >
                   <Link href={it.href} aria-current={current(it.href) ? "page" : undefined}>
                     <Icon name={it.icon} />
@@ -40,7 +40,7 @@ export function AdminNav({ badges }: { badges: Record<string, number> }) {
                   </Link>
                 </SidebarMenuButton>
                 {badges[it.href] ? (
-                  <SidebarMenuBadge className="rounded-full peer-data-[size=default]/menu-button:top-2 bg-sidebar-accent px-1.5 text-sidebar-accent-foreground peer-data-active/menu-button:bg-primary peer-data-active/menu-button:text-primary-foreground">
+                  <SidebarMenuBadge className="rounded-full peer-data-[size=default]/menu-button:top-2.5 bg-sidebar-accent px-1.5 text-sidebar-accent-foreground tabular-nums peer-data-active/menu-button:bg-sidebar-ring peer-data-active/menu-button:text-primary">
                     {badges[it.href]}
                   </SidebarMenuBadge>
                 ) : null}
@@ -70,14 +70,21 @@ export function AdminTabBar({ badges }: { badges: Record<string, number> }) {
                 href={it.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "relative flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-[0.6875rem] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-sidebar-ring",
-                  on && "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
+                  "group/tab relative flex min-h-13 flex-col items-center justify-center gap-1 rounded-md px-0.5 text-[0.6875rem] font-medium text-sidebar-foreground transition-colors duration-150 hover:text-sidebar-accent-foreground focus-visible:outline-sidebar-ring",
+                  on && "font-semibold text-sidebar-accent-foreground",
                 )}
               >
-                <Icon name={it.icon} />
+                <span
+                  className={cn(
+                    "adm-press grid h-7 w-12 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover/tab:bg-sidebar-accent",
+                    on && "bg-sidebar-ring text-primary group-hover/tab:bg-sidebar-ring",
+                  )}
+                >
+                  <Icon name={it.icon} />
+                </span>
                 {it.short}
                 {badges[it.href] ? (
-                  <span className="absolute top-1 left-[calc(50%+0.375rem)] min-w-4.5 rounded-full bg-sidebar-ring px-1 text-center text-[0.625rem] leading-4 font-semibold text-primary">
+                  <span className="absolute top-0.5 left-[calc(50%+0.625rem)] min-w-4.5 rounded-full bg-sidebar-primary px-1 text-center text-[0.625rem] leading-4 font-semibold text-primary ring-2 ring-sidebar">
                     {badges[it.href]}
                     <span className="sr-only"> nových</span>
                   </span>

@@ -8,6 +8,7 @@ import { EmptyLine, Notice, Page, PageHead, Panel, PanelLink } from "@/component
 import { RepliesChart } from "@/components/admin/RepliesChart";
 import { SignOutEverywhere } from "@/components/admin/SignOutEverywhere";
 import { SidesChart } from "@/components/admin/SidesChart";
+import { HouseholdsChart } from "@/components/admin/HouseholdsChart";
 import { describeReview, FLAG } from "@/components/admin/review";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,16 +33,16 @@ function Stat({
   children?: React.ReactNode;
 }) {
   return (
-    <Card className={cn("gap-2", lead && "bg-coming-soft ring-0")}>
+    <Card className={cn("gap-3", lead && "bg-sidebar text-sidebar-accent-foreground ring-0")}>
       <CardHeader>
-        <CardDescription className={cn("font-medium", lead && "text-foreground")}>{label}</CardDescription>
-        <CardTitle className="font-heading text-4xl leading-none font-semibold tracking-tight tabular-nums lining-nums">{value}</CardTitle>
+        <CardDescription className={cn("text-[0.8125rem] font-medium", lead && "text-sidebar-foreground")}>{label}</CardDescription>
+        <CardTitle className="font-heading text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums lining-nums md:text-5xl">{value}</CardTitle>
       </CardHeader>
       {(meta || children) && (
         <CardContent
           className={cn(
-            "text-xs/relaxed text-muted-foreground [&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-3",
-            lead && "text-foreground",
+            "mt-auto text-xs/relaxed text-muted-foreground [&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:decoration-foreground/30 [&_a]:underline-offset-3 [&_a]:transition-colors [&_a:hover]:decoration-foreground",
+            lead && "text-sidebar-foreground",
           )}
         >
           {children}
@@ -54,19 +55,51 @@ function Stat({
 
 /** A short list inside a card: rows split by hairlines. */
 function Rows({ children }: { children: React.ReactNode }) {
-  return <ul className="flex flex-col divide-y divide-border">{children}</ul>;
+  return <ul className="-mx-2 flex flex-col">{children}</ul>;
 }
-function Row({ lead, title, meta }: { lead: React.ReactNode; title: React.ReactNode; meta?: React.ReactNode }) {
-  return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 py-2 first:pt-0 last:pb-0">
+/** One list line: a round lead, a title with a line of detail, and something small on the right. The whole line is the link. */
+function Row({ lead, title, meta, end, href }: { lead: React.ReactNode; title: React.ReactNode; meta?: React.ReactNode; end?: React.ReactNode; href?: string }) {
+  const body = (
+    <>
       {lead}
-      <span className="truncate text-xs font-semibold [&_a]:hover:underline">{title}</span>
-      {meta && <span className="col-start-2 truncate text-xs text-muted-foreground">{meta}</span>}
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-[0.8125rem] font-semibold">{title}</span>
+        {meta && <span className="truncate text-xs text-muted-foreground">{meta}</span>}
+      </span>
+      {end}
+    </>
+  );
+  const cls = "grid min-h-12 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-2 py-1.5";
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className={cn(cls, "adm-press transition-colors duration-150 hover:bg-accent")}>
+          {body}
+        </Link>
+      ) : (
+        <div className={cls}>{body}</div>
+      )}
     </li>
   );
 }
+/** Initials in a soft disc, tinted by the answer's state. */
+function Initials({ name, tone = "neutral" }: { name: string; tone?: "coming" | "declined" | "waiting" | "neutral" }) {
+  const letters = name
+    .replace(/[&,]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+  const bg = { coming: "bg-coming-soft", declined: "bg-declined-soft", waiting: "bg-waiting-soft", neutral: "bg-muted" }[tone];
+  return (
+    <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold", bg)}>
+      {letters}
+    </span>
+  );
+}
 function More({ n }: { n: number }) {
-  return n > 0 ? <p className="pt-2 text-xs text-muted-foreground">a ďalších {n}</p> : null;
+  return n > 0 ? <p className="pt-2 pl-0.5 text-xs text-muted-foreground">a ďalších {n}</p> : null;
 }
 /**
  * Big numbers in tinted tiles, two per row at every width (an odd last tile
@@ -77,9 +110,9 @@ function Facts({ items }: { items: { label: string; value: React.ReactNode; note
   return (
     <dl className="grid grid-cols-2 gap-2 [&>:last-child:nth-child(odd)]:col-span-2">
       {items.map((f) => (
-        <div key={f.label} className="row-span-3 grid grid-rows-subgrid gap-y-0.5 rounded-md bg-waiting-soft/70 px-3 py-2.5">
+        <div key={f.label} className="row-span-3 grid grid-rows-subgrid gap-y-0.5 rounded-lg bg-muted/70 px-3.5 py-3">
           <dt className="text-xs text-muted-foreground">{f.label}</dt>
-          <dd className="font-heading text-2xl leading-tight font-semibold tabular-nums lining-nums">{f.value}</dd>
+          <dd className="font-heading text-3xl leading-tight font-semibold tabular-nums lining-nums">{f.value}</dd>
           {f.note && <dd className="text-xs font-medium text-muted-foreground">{f.note}</dd>}
         </div>
       ))}
@@ -133,13 +166,35 @@ export default async function OverviewPage() {
         </Notice>
       )}
 
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Súhrn">
+      <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4" aria-label="Súhrn">
         <Stat
           lead
           label="Prídu"
-          value={s.guests}
-          meta={`${s.adults} ${plural(s.adults, ["dospelý", "dospelí", "dospelých"])} · ${s.kids} ${plural(s.kids, ["dieťa", "deti", "detí"])}`}
-        />
+          value={
+            <>
+              {s.guests}
+              {s.invitedPeople > 0 && <span className="text-xl font-normal tracking-normal text-sidebar-foreground"> z {s.invitedPeople}</span>}
+            </>
+          }
+        >
+          {s.guests > 0 && (
+            <span aria-hidden="true" className="mb-2 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-sidebar-accent">
+              <span className="rounded-full bg-sidebar-primary" style={{ flexGrow: s.adults }} />
+              {s.kids > 0 && <span className="rounded-full bg-sidebar-ring" style={{ flexGrow: s.kids }} />}
+              {s.invitedPeople > s.guests && <span style={{ flexGrow: s.invitedPeople - s.guests }} />}
+            </span>
+          )}
+          <p className="flex flex-wrap gap-x-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full bg-sidebar-primary" />
+              {s.adults} {plural(s.adults, ["dospelý", "dospelí", "dospelých"])}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full bg-sidebar-ring" />
+              {s.kids} {plural(s.kids, ["dieťa", "deti", "detí"])}
+            </span>
+          </p>
+        </Stat>
         <Stat
           label="Odpovedalo"
           value={
@@ -154,11 +209,14 @@ export default async function OverviewPage() {
           }
         >
           {replyRate !== null ? (
-            <Progress
-              value={replyRate}
-              aria-label={`${replyRate} % pozvaných odpovedalo`}
-              className="mt-1 h-1.5 [&>[data-slot=progress-indicator]]:bg-coming"
-            />
+            <>
+              <Progress
+                value={replyRate}
+                aria-label={`${replyRate} % pozvaných odpovedalo`}
+                className="mb-2 h-1.5 [&>[data-slot=progress-indicator]]:bg-coming [&>[data-slot=progress-indicator]]:transition-transform [&>[data-slot=progress-indicator]]:duration-700"
+              />
+              <p>{replyRate} % domácností</p>
+            </>
           ) : (
             <p>
               <Link href="/admin/pozvani">Pridajte zoznam pozvaných</Link> a uvidíte, kto chýba
@@ -228,16 +286,41 @@ export default async function OverviewPage() {
         </Panel>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <Panel id="chart-h" className="md:col-span-2" title="Potvrdení hostia v čase" description="Súčet ľudí z odpovedí „áno“ podľa dňa odoslania">
+      <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+        <Panel id="chart-h" className="md:col-span-2" title="Priebeh odpovedí" description="Podľa dňa odoslania; hostia sú ľudia z odpovedí „áno“">
           <CardContent>
-            <RepliesChart days={repliesByDay(board.answers, new Date(), g.counted)} invited={s.invitedPeople} deadline={deadline} />
+            <RepliesChart days={repliesByDay(board.answers, new Date(), g.counted, 14)} invited={s.invitedPeople} deadline={deadline} />
           </CardContent>
         </Panel>
 
-        <Panel id="sides-h" title="Podľa strany" description="Ľudia, nie domácnosti">
+        <Panel
+          id="households-h"
+          title="Pozvánky"
+          description="Domácnosti podľa odpovede"
+          action={s.waitingHouseholds > 0 ? <PanelLink href="/admin/pozvani?stav=caka">Čakajúce</PanelLink> : undefined}
+        >
+          <CardContent className="flex flex-1 flex-col justify-center">
+            {s.invitedHouseholds === 0 ? (
+              <EmptyLine>
+                <Link href="/admin/pozvani" className="font-medium text-foreground underline underline-offset-3">
+                  Pridajte pozvaných
+                </Link>
+                {" "}a uvidíte, koľko domácností už odpovedalo.
+              </EmptyLine>
+            ) : (
+              <HouseholdsChart status={s.inviteStatus} />
+            )}
+            {s.unlinked > 0 && (
+              <p className="mt-4 text-xs text-muted-foreground">
+                {s.unlinked} {plural(s.unlinked, ["odpoveď nie je", "odpovede nie sú", "odpovedí nie je"])} priradených k pozvánke.
+              </p>
+            )}
+          </CardContent>
+        </Panel>
+
+        <Panel id="sides-h" title="Rozdelenie hostí" description="Ľudia, nie domácnosti">
           <CardContent>
-            {s.invitedPeople + s.guests === 0 ? <EmptyLine>Zatiaľ nie sú pozvaní ani odpovede.</EmptyLine> : <SidesChart sides={s.sides} />}
+            {s.invitedPeople + s.guests === 0 ? <EmptyLine>Zatiaľ nie sú pozvaní ani odpovede.</EmptyLine> : <SidesChart sides={s.sides} groups={s.groups} />}
           </CardContent>
         </Panel>
 
@@ -250,9 +333,11 @@ export default async function OverviewPage() {
                 {board.answers.slice(0, 6).map((a) => (
                   <Row
                     key={a.id}
-                    lead={<Badge variant={a.attending ? "coming" : "declined"}>{a.attending ? "Áno" : "Nie"}</Badge>}
-                    title={<Link href={`/admin/odpovede?id=${a.id}`}>{a.name}</Link>}
+                    href={`/admin/odpovede?id=${a.id}`}
+                    lead={<Initials name={a.name} tone={a.attending ? "coming" : "declined"} />}
+                    title={a.name}
                     meta={`${a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} · ${ago(a.submittedAt)}`}
+                    end={<Badge variant={a.attending ? "coming" : "declined"}>{a.attending ? "Áno" : "Nie"}</Badge>}
                   />
                 ))}
               </Rows>
@@ -281,9 +366,14 @@ export default async function OverviewPage() {
                   {waiting.slice(0, 6).map((i) => (
                     <Row
                       key={i.id}
-                      lead={<Badge variant="waiting">Čaká</Badge>}
+                      lead={<Initials name={i.household} />}
                       title={i.household}
-                      meta={`${i.expected} ${plural(i.expected, ["osoba", "osoby", "osôb"])}${i.remindedAt ? ` · pripomenuté ${ago(i.remindedAt)}` : ""}`}
+                      meta={i.remindedAt ? `pripomenuté ${ago(i.remindedAt)}` : i.members.length ? i.members.join(", ") : "ešte nepripomenuté"}
+                      end={
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                          {i.expected} {plural(i.expected, ["osoba", "osoby", "osôb"])}
+                        </span>
+                      }
                     />
                   ))}
                 </Rows>
@@ -302,8 +392,8 @@ export default async function OverviewPage() {
                 <ul className="flex flex-col">
                   {gaps.slice(0, 8).map((g) => (
                     <li key={g.text}>
-                      <Link href={g.href} className="flex min-h-8 items-center gap-2.5 py-1 text-xs hover:underline">
-                        <span aria-hidden="true" className="size-3.5 shrink-0 rounded-sm border-[1.5px] border-input" />
+                      <Link href={g.href} className="adm-press -mx-2 flex min-h-10 items-center gap-3 rounded-lg px-2 py-1.5 text-[0.8125rem] transition-colors duration-150 hover:bg-accent">
+                        <span aria-hidden="true" className="size-4 shrink-0 rounded-[5px] border-[1.5px] border-input" />
                         {g.text}
                       </Link>
                     </li>
@@ -345,13 +435,11 @@ export default async function OverviewPage() {
                   {staying.slice(0, 4).map((u) => (
                     <Row
                       key={u.key}
-                      lead={
-                        <span className="grid size-7 place-items-center rounded-full bg-coming-soft text-xs font-semibold tabular-nums">
-                          {u.people}
-                        </span>
-                      }
-                      title={<Link href={`/admin/odpovede?id=${u.answerId}`}>{u.label}</Link>}
+                      href={`/admin/odpovede?id=${u.answerId}`}
+                      lead={<Initials name={u.label} tone="coming" />}
+                      title={u.label}
                       meta={u.names.join(", ")}
+                      end={<span className="text-xs font-medium text-muted-foreground tabular-nums">{u.people}</span>}
                     />
                   ))}
                 </Rows>
