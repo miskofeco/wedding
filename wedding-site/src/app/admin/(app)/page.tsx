@@ -4,6 +4,7 @@ import { readContent } from "@/lib/content";
 import { daysUntil, looksLikeAllergy, repliesByDay } from "@/lib/records";
 import { formatDay, plural, ago } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
+import { Initials } from "@/components/admin/Initials";
 import { EmptyLine, Notice, Page, PageHead, Panel, PanelLink } from "@/components/admin/PageHead";
 import { RepliesChart } from "@/components/admin/RepliesChart";
 import { SignOutEverywhere } from "@/components/admin/SignOutEverywhere";
@@ -82,22 +83,7 @@ function Row({ lead, title, meta, end, href }: { lead: React.ReactNode; title: R
     </li>
   );
 }
-/** Initials in a soft disc, tinted by the answer's state. */
-function Initials({ name, tone = "neutral" }: { name: string; tone?: "coming" | "declined" | "waiting" | "neutral" }) {
-  const letters = name
-    .replace(/[&,]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-  const bg = { coming: "bg-coming-soft", declined: "bg-declined-soft", waiting: "bg-waiting-soft", neutral: "bg-muted" }[tone];
-  return (
-    <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold", bg)}>
-      {letters}
-    </span>
-  );
-}
+
 function More({ n }: { n: number }) {
   return n > 0 ? <p className="pt-2 pl-0.5 text-xs text-muted-foreground">a ďalších {n}</p> : null;
 }

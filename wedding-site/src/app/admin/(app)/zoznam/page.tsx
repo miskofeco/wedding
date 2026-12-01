@@ -5,6 +5,7 @@ import { looksLikeAllergy, SIDES } from "@/lib/records";
 import { formatDay, plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { Dash, TableCard } from "@/components/admin/DataTable";
+import { Named } from "@/components/admin/Initials";
 import { EmptyLine, Notice, Page, PageHead, Panel } from "@/components/admin/PageHead";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { Badge } from "@/components/ui/badge";
@@ -111,10 +112,12 @@ export default async function PeoplePage() {
                 <TableRow key={`${p.answerId}-${p.name}-${i}`}>
                   <TableCell className="text-right text-muted-foreground tabular-nums">{i + 1}</TableCell>
                   <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      {p.name}
-                      {p.kid && <Kid />}
-                    </span>
+                    <Named name={p.name}>
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        {p.name}
+                        {p.kid && <Kid />}
+                      </span>
+                    </Named>
                   </TableHead>
                   <TableCell data-label="Domácnosť" className="whitespace-normal">
                     {p.household}
@@ -177,10 +180,12 @@ export default async function PeoplePage() {
               {kitchen.map((p, i) => (
                 <TableRow key={`${p.answerId}-${i}`} className={p.allergy ? "bg-declined-soft/35 hover:bg-declined-soft/50" : undefined}>
                   <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      {p.name}
-                      {p.kid && <Kid />}
-                    </span>
+                    <Named name={p.name} tone={p.allergy ? "declined" : "neutral"}>
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        {p.name}
+                        {p.kid && <Kid />}
+                      </span>
+                    </Named>
                   </TableHead>
                   <TableCell data-label="Strava" data-wide="" className="whitespace-pre-line">
                     <span className="inline-flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
@@ -235,9 +240,11 @@ export default async function PeoplePage() {
               {stay.map((u) => (
                 <TableRow key={u.key}>
                   <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
-                    <Link href={`/admin/odpovede?id=${u.answerId}`} className="hover:underline">
-                      {u.label}
-                    </Link>
+                    <Named name={u.label} tone={u.stay === "yes" ? "coming" : "waiting"}>
+                      <Link href={`/admin/odpovede?id=${u.answerId}`} className="hover:underline">
+                        {u.label}
+                      </Link>
+                    </Named>
                   </TableHead>
                   <TableCell data-label="Záujem">
                     {u.stay === "yes" ? <Badge variant="coming">Áno</Badge> : <Badge variant="waiting">Neodpovedali</Badge>}

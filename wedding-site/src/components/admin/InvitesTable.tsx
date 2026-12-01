@@ -17,6 +17,7 @@ import { Dash, Detail, DetailList, EmptyState, FilterChips, SearchBox, Sub, Tabl
 import { Drawer } from "./Drawer";
 import { ago, formatDay, formatShort, plural } from "./format";
 import { Icon } from "./Icon";
+import { Named } from "./Initials";
 import { Notice } from "./PageHead";
 import { describeReview, FLAG, MATCH_LABEL } from "./review";
 import { BulkInvites, InviteEditor } from "./InviteForms";
@@ -174,10 +175,12 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               className="cursor-pointer"
             >
               <TableHead scope="row" className="h-auto min-w-40 py-2.5 font-semibold whitespace-normal">
-                <button type="button" className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), setOpen(i.id), setMode("view"))}>
-                  {i.household}
-                </button>
-                {i.members.length > 0 && <Sub>{i.members.join(", ")}</Sub>}
+                <Named name={i.household} tone={st} wide>
+                  <button type="button" className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), setOpen(i.id), setMode("view"))}>
+                    {i.household}
+                  </button>
+                  {i.members.length > 0 && <Sub>{i.members.join(", ")}</Sub>}
+                </Named>
               </TableHead>
               <TableCell data-label="Strana">
                 <Badge variant={i.side === "bride" ? "bride" : i.side === "groom" ? "groom" : "both"}>{SIDES[i.side]}</Badge>

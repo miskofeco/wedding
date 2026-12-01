@@ -15,6 +15,7 @@ import { Dash, Detail, DetailList, EmptyState, FilterChips, SearchBox, Sub, Tabl
 import { Drawer } from "./Drawer";
 import { formatShort, formatStamp, plural } from "./format";
 import { Icon } from "./Icon";
+import { Named } from "./Initials";
 import { Notice } from "./PageHead";
 import { describeReview, FLAG, MATCH_LABEL } from "./review";
 import { SortHeader, type Sort } from "./SortHeader";
@@ -142,20 +143,22 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                 aria-selected={open === a.id || undefined}
                 className="cursor-pointer"
               >
-                <TableHead scope="row" className="h-auto min-w-40 py-2.5 font-semibold whitespace-normal">
-                  <button type="button" className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), setOpen(a.id))}>
-                    {a.name}
-                  </button>
-                  {a.attending && a.party.length > 1 && <Sub>s {a.party.slice(1).join(", ")}</Sub>}
-                  {flags.length > 0 && (
-                    <span className="mt-1.5 flex flex-wrap gap-1">
-                      {[...new Set(flags.map((r) => r.kind))].map((k) => (
-                        <Badge key={k} variant="review">
-                          {FLAG[k]}
-                        </Badge>
-                      ))}
-                    </span>
-                  )}
+                <TableHead scope="row" className="h-auto min-w-44 py-2.5 font-semibold whitespace-normal">
+                  <Named name={a.name} tone={a.attending ? "coming" : "declined"}>
+                    <button type="button" className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), setOpen(a.id))}>
+                      {a.name}
+                    </button>
+                    {a.attending && a.party.length > 1 && <Sub>s {a.party.slice(1).join(", ")}</Sub>}
+                    {flags.length > 0 && (
+                      <span className="mt-1.5 flex flex-wrap gap-1">
+                        {[...new Set(flags.map((r) => r.kind))].map((k) => (
+                          <Badge key={k} variant="review">
+                            {FLAG[k]}
+                          </Badge>
+                        ))}
+                      </span>
+                    )}
+                  </Named>
                 </TableHead>
                 <TableCell data-label="Účasť">
                   <Badge variant={a.attending ? "coming" : "declined"}>{a.attending ? "Príde" : "Nepríde"}</Badge>
