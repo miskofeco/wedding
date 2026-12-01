@@ -7,6 +7,8 @@
 
 Websupport manages DNS. Vercel hosts both sites and provides HTTPS. The two projects build the same source separately with their own Production settings. `npm run deploy` publishes both. Git pushes do not deploy; the photos and masks exist only on this computer.
 
+`wedding-site` is connected to the GitHub repository and its Root Directory is the repository root. That is why the repository root has its own `vercel.json` that turns off Git deployments, alongside the one in `wedding-site/`. Without it, every push to `main` starts a Git build that fails. Don't run `vercel link --repo`: a `.vercel/repo.json` in the repository root makes the CLI pull the public project's settings into the wrong folder, and `npm run deploy` stops with "Missing pulled settings for wedding-site".
+
 ## 1. Create the test project in Vercel, once
 
 In Terminal:
