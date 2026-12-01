@@ -160,6 +160,8 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   [data-slot="sheet-content"] :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"]),
   .adm .adm-seg__opt, [data-slot="sheet-content"] .adm-seg__opt, .adm .kidpick__opt, [data-slot="sheet-content"] .kidpick__opt { min-height: 44px; }
   .adm [data-slot="button"][data-size^="icon"], [data-slot="sheet-content"] [data-slot="button"][data-size^="icon"] { min-width: 44px; }
+  /* The taller tap area would push a card's corner link below its title line; centre it on that line instead. */
+  .adm [data-slot="card-action"] { margin-block: calc((1.25rem - 44px) / 2); }
   :is(.adm, [data-slot="sheet-content"]) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) { font-size: 16px; }
 
   /* Tables become cards: one row = one card, labels from data-label. */

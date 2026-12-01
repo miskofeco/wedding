@@ -68,12 +68,16 @@ function Row({ lead, title, meta }: { lead: React.ReactNode; title: React.ReactN
 function More({ n }: { n: number }) {
   return n > 0 ? <p className="pt-2 text-xs text-muted-foreground">a ďalších {n}</p> : null;
 }
-/** Big numbers in tinted tiles. */
-function Facts({ items, className }: { items: { label: string; value: React.ReactNode; note?: React.ReactNode }[]; className?: string }) {
+/**
+ * Big numbers in tinted tiles, two per row at every width (an odd last tile
+ * spans the row). Tiles share their label/number/note rows with the
+ * neighbour (subgrid), so the numbers line up even when a label wraps.
+ */
+function Facts({ items }: { items: { label: string; value: React.ReactNode; note?: React.ReactNode }[] }) {
   return (
-    <dl className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3", className)}>
+    <dl className="grid grid-cols-2 gap-2 [&>:last-child:nth-child(odd)]:col-span-2">
       {items.map((f) => (
-        <div key={f.label} className="flex flex-col gap-0.5 rounded-md bg-waiting-soft/70 px-3 py-2.5">
+        <div key={f.label} className="row-span-3 grid grid-rows-subgrid gap-y-0.5 rounded-md bg-waiting-soft/70 px-3 py-2.5">
           <dt className="text-xs text-muted-foreground">{f.label}</dt>
           <dd className="font-heading text-2xl leading-tight font-semibold tabular-nums lining-nums">{f.value}</dd>
           {f.note && <dd className="text-xs font-medium text-muted-foreground">{f.note}</dd>}
@@ -330,7 +334,6 @@ export default async function OverviewPage() {
         <Panel id="stay-h" title="Záujem o penzión" action={<PanelLink href="/admin/zoznam#penzion">Zoznam</PanelLink>}>
           <CardContent className="flex flex-col gap-3">
             <Facts
-              className="sm:grid-cols-2"
               items={[
                 { label: "Domácnosti so záujmom", value: s.stayHouseholds },
                 { label: "Ľudí v nich spolu", value: s.stayPeople },
