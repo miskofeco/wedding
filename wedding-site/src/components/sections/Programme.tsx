@@ -21,9 +21,6 @@ export async function Programme() {
           <Write text="Chvíle nášho dňa" />
         </h2>
         <Drawing className="sprig rv rv--ink" src={art("rose-border", "black")} style={{ "--d": "450ms" } as CSSProperties} />
-        <p className="lead rv rv--write" style={{ "--d": "420ms" } as CSSProperties}>
-          <Write mode="prose" text={tie("Jedna cesta, jeden deň: z kostola v Skrabskom do záhrady v Zlatníku. Časy doplníme, len čo budú isté.")} />
-        </p>
       </header>
       <RouteTimeline>
         <ol className="tl">
@@ -34,7 +31,7 @@ export async function Programme() {
                 <h3>
                   <Write text={tie(e.title)} />
                 </h3>
-                {/* Without a time the lead's „Časy doplníme“ speaks for every row; only a relative time is shown. */}
+                {/* Without a time, only a relative time is shown. */}
                 {e.time ? (
                   <p className="ev__time">
                     <time dateTime={`${site.date}T${e.time}`}>
