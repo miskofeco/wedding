@@ -177,7 +177,12 @@ export function checkFaq(v: unknown): Checked<Question[]> {
   const items = list(c, v, L.faq).map((raw, i): Question => {
     const e = isObj(raw) ? raw : {};
     const answer = c.text(`${i}.answer`, e.answer, L.answer, { multiline: true });
-    return { question: c.text(`${i}.question`, e.question, L.question, { required: "Napíšte otázku." }), answer: answer || null };
+    // The id is optional (questions added in /admin have none) and only kept when present.
+    return {
+      ...(e.id === undefined ? {} : { id: id(c, `${i}.id`, e.id) }),
+      question: c.text(`${i}.question`, e.question, L.question, { required: "Napíšte otázku." }),
+      answer: answer || null,
+    };
   });
   return c.done(items);
 }
