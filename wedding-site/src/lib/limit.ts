@@ -1,6 +1,7 @@
 // Fixed-window counters kept in memory. Best effort only: every server
-// instance counts on its own and forgets on restart, so the Vercel Firewall
-// rules in the README are the real limit. Server-only.
+// instance counts on its own and forgets on restart. The shared limits on
+// login and invitation-code tries are the database counters in attempts.ts.
+import "server-only";
 
 interface Slot {
   count: number;

@@ -62,7 +62,7 @@ export async function endSession(): Promise<void> {
 // takes effect at once on every server instance, with no deploy.
 const CUTOFF_KEY = "admin_sessions_after";
 
-/** The cut-off, read once per request. 0 if never set; also if the database can't answer, as nothing else works then either. */
+/** The cut-off, read once per request. 0 if never set. */
 const sessionsAfter = cache(async (): Promise<number> => {
   if (!dbConfigured()) return 0;
   try {
@@ -70,6 +70,9 @@ const sessionsAfter = cache(async (): Promise<number> => {
     return Number(rows[0]?.value ?? 0) || 0;
   } catch (err) {
     console.error(`Session cut-off unavailable: ${err instanceof Error ? err.message : "unknown error"}`);
+    // Fails open on purpose: every admin page and action needs this same database, so
+    // a revoked session gains nothing while it is down, and failing closed would only
+    // send the couple to a login that needs the database too.
     return 0;
   }
 });
