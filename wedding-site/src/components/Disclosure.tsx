@@ -4,9 +4,9 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 /**
  * A native <details> that also closes on Escape (focus back to its summary) and on a press outside it,
- * and brings its last item into view when the guest opens it near the fold: a short smooth scroll under `html.mo`,
- * an instant one without motion (reduced motion, ?static), like every other motion gate. Without JavaScript it
- * stays a plain <details>.
+ * and brings its last item into view when the guest opens it near the fold: once the open animation has run (so
+ * the content has its height), a short smooth scroll under `html.mo`, an instant one without motion (reduced
+ * motion, ?static), like every other motion gate. Without JavaScript it stays a plain <details>.
  */
 export function Disclosure({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -27,7 +27,11 @@ export function Disclosure({ className, style, children }: { className?: string;
     const onToggle = () => {
       if (!el.open) return;
       const motion = document.documentElement.classList.contains("mo");
-      el.lastElementChild?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: motion ? "smooth" : "instant" });
+      const reveal = () => {
+        if (el.open) el.lastElementChild?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: motion ? "smooth" : "instant" });
+      };
+      // the height opens with a transition on ::details-content; measure only once it is done
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(reveal, reveal);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);

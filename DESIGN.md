@@ -23,7 +23,7 @@ Tone: minimal, professional, cheerful. Warm Slovak, *vy* form, short sentences.
 
 ## Tokens
 
-Three layers. Components reference semantic or component tokens, never primitives directly. One exception: a section's own palette colour (its band, a `Tint`'s `--c` / `--c2`, a dab, a FAQ row's open colour, a phase field) names the palette primitive itself, because there the colour is the palette, not a role. Source: `wedding-site/src/styles/tokens.css`.
+Three layers. Components reference semantic or component tokens, never primitives directly. One exception: where a colour is chosen for itself rather than for a reusable role, it names the palette primitive (section bands, a `Tint`'s `--c` / `--c2`, dabs, FAQ rows' open colours, the golden hour's phase fields, white cards, pills, pins and roads on coloured bands, the apricot error marks, the butter notice). Ink, secondary ink, ground, quiet surfaces, accents and selection always go through the semantic layer. Source: `wedding-site/src/styles/tokens.css`.
 
 ### Primitive colour
 
@@ -53,7 +53,7 @@ Three layers. Components reference semantic or component tokens, never primitive
 | `--accent-current` | ink | Nav current-section underline (a state, so 3:1 or more) |
 | `--selection` | butter | Text selection |
 
-Contrast: black on every palette colour passes AA for body text (lowest is black on sage, 6.9:1). White text is never set on the light palette colours (sage, peony, apricot, butter, linen, dove blue): on those bands text is ink, and only drawings, cards and the dashed road stay white. White text sits on ink and on olive only (the golden hour's Súmrak field). `--ink-soft` is used only on white and ivory (on sage or apricot it falls to 3.2:1).
+Contrast: black on every palette colour passes AA for body text (lowest is black on sage, 6.9:1). White text is never set on the light palette colours (sage, peony, apricot, butter, linen, dove blue): on those bands text is ink, and only drawings, cards and the dashed road stay white. White text sits only on ink, on olive (the golden hour's Súmrak field) and on the map's blue parking sign. `--ink-soft` is used only on white and ivory (on sage or apricot it falls to 3.2:1).
 
 ### Component
 
