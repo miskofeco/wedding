@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canSettle,
   fold,
+  hasDietNote,
   looksLikeAllergy,
   looseAnswers,
   openPotential,
@@ -695,3 +696,11 @@ test("settled reviews without an invitation are kept per answer, to be undone on
   assert.deepEqual([loose.has("a4"), loose.has("a5")], [false, false]);
 });
 
+test("the diet filter counts only notes that say something", () => {
+  const nothing = answer({ diets: ["nič", "-"], dietary: "Jana Nováková: nič\nPeter Novák: -" });
+  const some = answer({ diets: ["žiadne alergie", "bezlepková"], dietary: "Jana Nováková: žiadne alergie\nPeter Novák: bezlepková" });
+  const older = answer({ diets: ["", ""], dietary: "žiadne" });
+  const olderNoted = answer({ diets: ["", ""], dietary: "vegetariánka" });
+  const no = answer({ attending: false, guests: 0, party: [], kids: [], diets: [], dietary: "bezlepková" });
+  assert.deepEqual([nothing, some, older, olderNoted, no].map(hasDietNote), [false, true, false, true, false]);
+});

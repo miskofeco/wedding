@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { removeAnswer } from "@/app/admin/actions";
 import { initialAdminState } from "@/lib/admin";
-import { canSettle, fold, looksLikeAllergy, looseAnswers, reviewAnswers, reviewKey, settledWithoutInvite, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
+import { canSettle, fold, hasDietNote, looksLikeAllergy, looseAnswers, reviewAnswers, reviewKey, settledWithoutInvite, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
 import { AnswerEditor } from "./AnswerEditor";
 import { AssignInvite } from "./AssignInvite";
 import { InviteEditor } from "./InviteForms";
@@ -72,7 +72,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
     ...(guests.reviews.length ? [{ id: "review" as const, label: "Na kontrolu", test: (a: StoredAnswer) => reviewsOf.has(a.id) }] : []),
     { id: "yes", label: "Prídu", test: (a) => a.attending },
     { id: "no", label: "Neprídu", test: (a) => !a.attending },
-    { id: "diet", label: "Strava", test: (a) => a.attending && a.dietary !== "" },
+    { id: "diet", label: "Strava", test: hasDietNote },
     { id: "kids", label: "S deťmi", test: (a) => a.attending && kidsOf(a) > 0 },
     { id: "stay", label: "Penzión", test: (a) => a.attending && a.stay === "yes" },
     { id: "note", label: "S odkazom", test: (a) => a.message !== "" },

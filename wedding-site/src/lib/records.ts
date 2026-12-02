@@ -612,6 +612,11 @@ export function settledWithoutInvite(g: Pick<Guests, "settled">): Map<string, Re
   return m;
 }
 
+/** Whether someone coming left a diet note that says something (`readDiet`: „nič“ or „-“ is no note). */
+export function hasDietNote(a: Pick<StoredAnswer, "attending" | "diets" | "dietary">): boolean {
+  if (!a.attending) return false;
+  return a.diets.some(Boolean) ? a.diets.some((d) => readDiet(d).noted) : readDiet(a.dietary).noted;
+}
 
 const isKid = (p: Person) => p.kid;
 
