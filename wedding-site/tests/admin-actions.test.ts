@@ -9,12 +9,12 @@ process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 process.env.RSVP_SHEET_URL = "";
 process.env.ADMIN_PASSWORD = "a-test-password-long-enough";
 process.env.ADMIN_SESSION_SECRET = "a-test-secret-of-at-least-32-characters";
-const { countPerson, keepAnswer, settleReview } = await import("../src/app/admin/actions.ts");
+const { countPerson, keepAnswer, saveAnswer, settleReview } = await import("../src/app/admin/actions.ts");
 const { createAnswer, listAnswers } = await import("../src/lib/answers.ts");
 const { createInvites, listInvites } = await import("../src/lib/invites.ts");
 const { listSettled } = await import("../src/lib/settled.ts");
 const { initialAdminState } = await import("../src/lib/admin.ts");
-const { resolveGuests, reviewKey } = await import("../src/lib/records.ts");
+const { resolveGuests, reviewKey, settledWithoutInvite } = await import("../src/lib/records.ts");
 const { startSession } = await import("../src/lib/auth.ts");
 const { db } = await import("../src/lib/db.ts");
 
@@ -86,4 +86,34 @@ test("the couple keeps one of two answers, settles a review and refuses a +1", a
   assert.equal((await countPerson(initialAdminState, form({ id: plusOne.data, name: "Tom Navyše", count: "1" }))).status, "saved");
   ({ g } = await guests());
   assert.ok(g.reviews.some((r) => r.kind === "extra"));
+});
+
+test("„Zapísať odpoveď“ keeps a child who answers for a household as a child", async () => {
+  await startSession();
+  const made = await createInvites([
+    { household: "Detskí", members: ["Oto Detský", "Ela Detská", "Bibi Detská"], expected: 3, side: "bride", group: "", contact: "", note: "", potential: false, potentialMembers: [], potentialSlots: 0 },
+  ]);
+  assert.ok(made.ok);
+  const [inviteId] = made.data;
+  // The parents say no, the two children come: what InviteAnswer sends.
+  const f = form({ invite: inviteId, name: "Ela Detská", attending: "yes", guests: "2", "kid-1": "kid", party: "Bibi Detská", "kid-2": "kid", message: "" });
+  assert.equal((await saveAnswer(initialAdminState, f)).status, "saved");
+  const { g } = await guests();
+  const mine = g.people.filter((p) => p.inviteId === inviteId);
+  assert.deepEqual(mine.map((p) => [p.name, p.kid]), [["Ela Detská", true], ["Bibi Detská", true]]);
+});
+
+test("a „nie“ noted „len na vedomie“ can be put back on the list", async () => {
+  await startSession();
+  const no = await createAnswer(solo("Cudzí Odmietajúci", false), "web");
+  assert.ok(no.ok);
+  let { g } = await guests();
+  const r = g.reviews.find((x) => x.kind === "unlinked" && x.answerId === no.data);
+  assert.ok(r);
+  assert.equal((await settleReview(initialAdminState, form({ key: reviewKey(r) }))).status, "saved");
+  ({ g } = await guests());
+  assert.deepEqual(settledWithoutInvite(g).get(no.data)?.map((x) => x.kind), ["unlinked"]);
+  assert.equal((await settleReview(initialAdminState, form({ key: reviewKey(r), undo: "1" }))).status, "saved");
+  ({ g } = await guests());
+  assert.ok(g.reviews.some((x) => x.kind === "unlinked" && x.answerId === no.data) && !settledWithoutInvite(g).has(no.data));
 });

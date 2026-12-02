@@ -6,7 +6,8 @@ import { isFullName } from "./match";
 export const LIMITS = { name: 100, diet: 200, message: 1000, guestsMax: 10 } as const;
 
 /**
- * `party-2` … `party-10`: the name of the second, third … guest. `kid-2` … `kid-10`: "kid" or "adult" for the same guest.
+ * `party-2` … `party-10`: the name of the second, third … guest. `kid-2` … `kid-10`: "kid" or "adult" for the same guest;
+ * `kid-1`, the respondent, only from /admin (a household where only the children come).
  * `diet-1` … `diet-10`: what that guest doesn't eat, the respondent being `diet-1`.
  */
 export type Field =
@@ -41,7 +42,7 @@ export interface RsvpAnswer {
   guests: number;
   /** Everyone coming, the respondent first; as many names as guests. Empty when not coming. */
   party: string[];
-  /** One flag per name in `party` (same order): true for a child. The respondent is never one. */
+  /** One flag per name in `party` (same order): true for a child. The respondent is one only when /admin says so. */
   kids: boolean[];
   /** One diet or allergy note per name in `party` (same order), "" for none. */
   diets: string[];
@@ -85,6 +86,9 @@ export function parseRsvp(form: FormData, { fullNames = false } = {}):
   // `kid-N` radios pair with `party-N`; anything but "kid" counts as an adult.
   const kidFlags = others.map((_, i) => clean(form.get(`kid-${i + 2}`), 5) === "kid");
   kidFlags.forEach((k, i) => (values[`kid-${i + 2}`] = k ? "kid" : "adult"));
+  // The guest form always answers for an adult; /admin may log a child answering for a household.
+  const respondentKid = !fullNames && clean(form.get("kid-1"), 5) === "kid";
+  if (respondentKid) values["kid-1"] = "kid";
   // `diet-N` pairs with the N-th person, the respondent being 1.
   const allDiets = Array.from({ length: LIMITS.guestsMax }, (_, i) => clean(form.get(`diet-${i + 1}`), LIMITS.diet));
   allDiets.forEach((d, i) => d && (values[`diet-${i + 1}`] = d));
@@ -119,7 +123,7 @@ export function parseRsvp(form: FormData, { fullNames = false } = {}):
 
   if (Object.keys(errors).length > 0) return { ok: false, errors, values };
   const party = attending ? [name, ...others.slice(0, guests - 1)] : [];
-  const kids = attending ? [false, ...kidFlags.slice(0, guests - 1)] : [];
+  const kids = attending ? [respondentKid, ...kidFlags.slice(0, guests - 1)] : [];
   const diets = allDiets.slice(0, party.length);
   // Optional: anything but a clear yes or no counts as not answered.
   const stay: StayInterest = attending && (stayRaw === "yes" || stayRaw === "no") ? stayRaw : "";

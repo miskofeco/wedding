@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { removeAnswer } from "@/app/admin/actions";
 import { initialAdminState } from "@/lib/admin";
-import { canSettle, fold, looksLikeAllergy, looseAnswers, reviewAnswers, reviewKey, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
+import { canSettle, fold, hasDietNote, looksLikeAllergy, looseAnswers, reviewAnswers, reviewKey, settledWithoutInvite, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
 import { AnswerEditor } from "./AnswerEditor";
 import { AssignInvite } from "./AssignInvite";
 import { InviteEditor } from "./InviteForms";
@@ -64,13 +64,15 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
     for (const r of guests.reviews) for (const id of reviewAnswers(r)) m.set(id, [...(m.get(id) ?? []), r]);
     return m;
   }, [guests.reviews]);
+  // Settled reviews no invitation lists, so „Vrátiť na kontrolu“ lives in the answer's details.
+  const settledOf = useMemo(() => settledWithoutInvite(guests), [guests]);
 
   const filters: { id: Filter; label: string; test: (a: StoredAnswer) => boolean }[] = [
     { id: "all", label: "Všetky", test: () => true },
     ...(guests.reviews.length ? [{ id: "review" as const, label: "Na kontrolu", test: (a: StoredAnswer) => reviewsOf.has(a.id) }] : []),
     { id: "yes", label: "Prídu", test: (a) => a.attending },
     { id: "no", label: "Neprídu", test: (a) => !a.attending },
-    { id: "diet", label: "Strava", test: (a) => a.attending && a.dietary !== "" },
+    { id: "diet", label: "Strava", test: hasDietNote },
     { id: "kids", label: "S deťmi", test: (a) => a.attending && kidsOf(a) > 0 },
     { id: "stay", label: "Penzión", test: (a) => a.attending && a.stay === "yes" },
     { id: "note", label: "S odkazom", test: (a) => a.message !== "" },
@@ -475,6 +477,13 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                 </Notice>
               );
             })}
+            {(settledOf.get(current.id) ?? []).map((r) => (
+              <div key={reviewKey(r)} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <Icon name="checkCircle" className="size-4 text-coming" />
+                {r.kind === "unlinked" ? "Len na vedomie: nie je na zozname" : `Vyriešené: ${FLAG[r.kind]}`}
+                <SettleReview reviewKey={reviewKey(r)} undo hint={`${FLAG[r.kind]}, ${current.name}`} />
+              </div>
+            ))}
             <DetailList>
               <Detail label="Účasť">
                 <Badge variant={current.attending ? "coming" : "declined"}>{current.attending ? "Príde" : "Nepríde"}</Badge>

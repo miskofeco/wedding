@@ -2,7 +2,7 @@
 // The list starts from the RSVP („Záujem o penzión: áno“, per household) and the
 // couple's own changes on top: people added or removed, a place and a payer each.
 // Pure and safe for the client (no secrets, no database).
-import { fold, type Invite, type Person, type StoredAnswer } from "./records";
+import { fold, stayAsked, type Invite, type Person, type StoredAnswer } from "./records";
 
 export const PLACES = ["hlinne", "zlatnik", "other"] as const;
 export type Place = (typeof PLACES)[number];
@@ -111,13 +111,14 @@ export function resolveLodging(
   invites: Pick<Invite, "id" | "household">[] = [],
 ): Lodging {
   const named = new Map(invites.map((i) => [i.id, i.household]));
-  const asked = new Set(answers.filter((a) => a.stay === "yes").map((a) => a.id));
+  // One „áno“ asks for the whole household, as in the overview's count (records.ts `stayUnits`).
+  const asked = stayAsked(people, answers);
   const matched = matchRows(people, rows);
   const staying: Lodger[] = [];
   const candidates: Person[] = [];
   for (const p of people) {
     const row = matched.get(personKey(p));
-    const fromRsvp = asked.has(p.answerId);
+    const fromRsvp = asked.has(p.inviteId ?? p.answerId);
     if (!(row ? row.listed : fromRsvp)) {
       candidates.push(p);
       continue;

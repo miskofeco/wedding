@@ -162,3 +162,28 @@ test("the store inserts, updates only the fields sent, and deletes in one batch"
     [["Testová Anna", "hlinne", "us"]],
   );
 });
+
+test("one „áno“ on an invitation brings everyone counted on it, like the overview", () => {
+  const invite = {
+    id: INV,
+    household: "Testovci",
+    members: ["Testová Anna", "Testový Boris", "Skúšobný Cyril"],
+    expected: 3,
+    side: "both",
+    group: "",
+    contact: "",
+    note: "",
+    potential: false,
+    potentialMembers: [],
+    potentialSlots: 0,
+  } as unknown as Invite;
+  // Anna asks for a room for herself; Boris answers on his own, blank, later.
+  const anna = answer(A1, ["Testová Anna"], "yes", "2026-11-01T10:00:00.000Z");
+  const boris = answer(A2, ["Testový Boris"], "", "2026-11-05T10:00:00.000Z");
+  const cyril = answer(A3, ["Skúšobný Cyril"], "no", "2026-11-03T10:00:00.000Z");
+  const l = lodging([anna, boris, cyril], [], [invite]);
+  assert.deepEqual(l.staying.map((s) => s.name).sort(), ["Skúšobný Cyril", "Testová Anna", "Testový Boris"]);
+  // Without an invitation each answer stays its own household.
+  const apart = lodging([anna, boris], []);
+  assert.deepEqual([apart.staying.map((s) => s.name), apart.candidates.map((p) => p.name)], [["Testová Anna"], ["Testový Boris"]]);
+});

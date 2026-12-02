@@ -48,6 +48,8 @@ export function InviteAnswer({ invite, onDone }: { invite: Invite; onDone: () =>
       <input type="hidden" name="name" value={respondent?.name.trim() ?? ""} />
       <input type="hidden" name="attending" value={coming.length ? "yes" : "no"} />
       <input type="hidden" name="guests" value={coming.length || ""} />
+      {/* The first person coming answers; a child does when only the children come. */}
+      {coming[0]?.kid && <input type="hidden" name="kid-1" value="kid" />}
       {others.map((r, i) => (
         <span key={r.key} hidden>
           <input type="hidden" name="party" value={r.name.trim()} />

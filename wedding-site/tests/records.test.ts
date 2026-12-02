@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canSettle,
   fold,
+  hasDietNote,
   looksLikeAllergy,
   looseAnswers,
   openPotential,
@@ -12,6 +13,7 @@ import {
   repliesByDay,
   resolveGuests,
   reviewKey,
+  settledWithoutInvite,
   stayUnits,
   summarize,
   toCsv,
@@ -672,4 +674,74 @@ test("the review's seed: every count reads one result", () => {
   assert.equal(repliesByDay(answers, new Date(at(6)), g.counted).at(-1)?.people, s.guests);
   assert.equal(stayUnits(answers, invites, g).reduce((n, u) => n + u.people, 0), s.guests);
   assert.deepEqual(g.reviews, []);
+});
+
+test("settled reviews without an invitation are kept per answer, to be undone on the answers screen", () => {
+  const invites = [invite({})];
+  const stranger = reply({ id: "a1", name: "Neznámy Odmietajúci", attending: false });
+  // Two answers without an invitation naming the same guest: a duplicate with no invitation.
+  const first = reply({ id: "a2", name: "Karol Cudzí", party: ["Karol Cudzí", "Mária Cudzia"], submittedAt: at(2) });
+  const second = reply({ id: "a3", name: "Mária Cudzia", party: ["Mária Cudzia"], submittedAt: at(3) });
+  const linked = reply({ id: "a4", name: "Jana Nováková", party: ["Jana Nováková", "Peter Novák"], submittedAt: at(4) });
+  const twice = reply({ id: "a5", name: "Peter Novák", party: ["Peter Novák"], submittedAt: at(5), inviteId: "i1" });
+  const all = [stranger, first, second, linked, twice];
+  const g = resolveGuests(all, invites);
+  const settled = Object.fromEntries(g.reviews.filter((r) => canSettle(r, new Map(all.map((a) => [a.id, a])))).map((r) => [reviewKey(r), g.stamps[reviewKey(r)]]));
+  const done = resolveGuests(all, invites, settled);
+  const kinds = (rs: { kind: string }[] = []) => rs.map((r) => r.kind);
+  const loose = settledWithoutInvite(done);
+  assert.deepEqual([kinds(loose.get("a1")), kinds(loose.get("a2")), kinds(loose.get("a3"))], [["unlinked"], ["duplicate"], ["duplicate"]]);
+  // One on an invitation is undone in the invitation's details, not here.
+  assert.ok(done.settled.some((r) => r.kind === "duplicate" && r.inviteId === "i1"));
+  assert.deepEqual([loose.has("a4"), loose.has("a5")], [false, false]);
+});
+
+test("the diet filter counts only notes that say something", () => {
+  const nothing = answer({ diets: ["nič", "-"], dietary: "Jana Nováková: nič\nPeter Novák: -" });
+  const some = answer({ diets: ["žiadne alergie", "bezlepková"], dietary: "Jana Nováková: žiadne alergie\nPeter Novák: bezlepková" });
+  const older = answer({ diets: ["", ""], dietary: "žiadne" });
+  const olderNoted = answer({ diets: ["", ""], dietary: "vegetariánka" });
+  const no = answer({ attending: false, guests: 0, party: [], kids: [], diets: [], dietary: "bezlepková" });
+  assert.deepEqual([nothing, some, older, olderNoted, no].map(hasDietNote), [false, true, false, true, false]);
+});
+
+test("review keys stay as stored in the settled table", () => {
+  const keys = [
+    { kind: "unlinked", answerId: "a1" },
+    { kind: "ambiguous", answerId: "a1" },
+    { kind: "spans", answerId: "a1" },
+    { kind: "duplicate", inviteId: null, answerIds: ["b2", "a1"], people: [] },
+    { kind: "conflict", inviteId: "i1", answerIds: ["a1"] },
+    { kind: "over", inviteId: "i1", coming: 3, expected: 2 },
+    { kind: "extra", inviteId: "i1", coming: 3, expected: 2, people: [] },
+    { kind: "potentialInvite", inviteId: "i1", answerIds: ["a1"], people: [] },
+    { kind: "potentialPlace", inviteId: "i1", people: [] },
+  ].map((r) => reviewKey(r as Parameters<typeof reviewKey>[0]));
+  assert.deepEqual(keys, ["u-a1", "a-a1", "s-a1", "d-a1-b2", "c-i1", "o-i1", "x-i1", "pi-i1", "pp-i1"]);
+});
+
+test("review stamps stay as stored in the settled table", () => {
+  const invites = [invite({ expected: 1, members: ["Jana Nováková", "Peter Novák"] })];
+  const yes = reply({ id: "a1", name: "Jana Nováková", party: ["Jana Nováková", "Peter Novák"], updatedAt: at(1) });
+  const no = reply({ id: "a2", name: "Peter Novák", attending: false, updatedAt: at(2) });
+  const stranger = reply({ id: "a3", name: "Neznámy Odmietajúci", attending: false, updatedAt: at(3) });
+  const g = resolveGuests([yes, no, stranger], invites);
+  assert.deepEqual(g.stamps, {
+    "c-i1": `a1@${at(1)},a2@${at(2)}`,
+    "o-i1": `a1@${at(1)},a2@${at(2)}|2/1`,
+    "u-a3": `a3@${at(3)}`,
+  });
+});
+
+test("guesthouse interest: one „áno“ on an invitation counts everyone on it, a newer blank answer included", () => {
+  const invites = [invite({ members: ["Jana Nováková", "Peter Novák"], expected: 2 })];
+  const jana = reply({ id: "a1", name: "Jana Nováková", stay: "yes", submittedAt: at(1) });
+  const peter = reply({ id: "a2", name: "Peter Novák", stay: "", submittedAt: at(2) });
+  const units = stayUnits([jana, peter], invites);
+  assert.deepEqual(units.map((u) => [u.stay, u.people]), [["yes", 2]]);
+  const s = summarize([jana, peter], invites);
+  assert.deepEqual([s.stayHouseholds, s.stayPeople], [1, 2]);
+  // A replaced „áno“ no longer asks.
+  const changed = reply({ id: "a3", name: "Jana Nováková", stay: "no", submittedAt: at(3) });
+  assert.deepEqual(stayUnits([jana, peter, changed], invites).map((u) => u.stay), ["no"]);
 });

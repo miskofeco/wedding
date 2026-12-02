@@ -304,28 +304,23 @@ const newestFirst = (a: StoredAnswer, b: StoredAnswer) => b.submittedAt.localeCo
 /** Review kinds the couple can mark as settled: the counts are already right, only a person can tell. */
 export const SETTLES = new Set<Review["kind"]>(["duplicate", "conflict", "over", "unlinked"]);
 
-/** One key per review, stable while the same thing is wrong. */
+/** Each kind's key prefix. Keys are stored in the settled table: never change one. */
+const KEY_PREFIX: Record<Review["kind"], string> = {
+  unlinked: "u",
+  ambiguous: "a",
+  spans: "s",
+  duplicate: "d",
+  conflict: "c",
+  over: "o",
+  extra: "x",
+  potentialInvite: "pi",
+  potentialPlace: "pp",
+};
+
+/** One key per review, stable while the same thing is wrong: its answer, its answers (a duplicate), else its invitation. */
 export function reviewKey(r: Review): string {
-  switch (r.kind) {
-    case "unlinked":
-      return `u-${r.answerId}`;
-    case "ambiguous":
-      return `a-${r.answerId}`;
-    case "spans":
-      return `s-${r.answerId}`;
-    case "duplicate":
-      return `d-${[...r.answerIds].sort().join("-")}`;
-    case "conflict":
-      return `c-${r.inviteId}`;
-    case "over":
-      return `o-${r.inviteId}`;
-    case "extra":
-      return `x-${r.inviteId}`;
-    case "potentialInvite":
-      return `pi-${r.inviteId}`;
-    case "potentialPlace":
-      return `pp-${r.inviteId}`;
-  }
+  const subject = "answerId" in r ? r.answerId : r.kind === "duplicate" ? [...r.answerIds].sort().join("-") : r.inviteId;
+  return `${KEY_PREFIX[r.kind]}-${subject}`;
 }
 
 /** Whether a review can be settled by hand: an unlinked answer only when it says no („len na vedomie“). */
@@ -338,7 +333,7 @@ export const canSettle = (r: Review, answers: Map<string, StoredAnswer>) =>
  * answers, or a new answer joining them, changes it.
  */
 function reviewStamp(r: Review, answers: Map<string, StoredAnswer>, onInvite: (id: string) => string[]): string {
-  const ids = r.kind === "unlinked" ? [r.answerId] : r.kind === "over" ? onInvite(r.inviteId) : "answerIds" in r ? r.answerIds : [];
+  const ids = r.kind === "over" ? onInvite(r.inviteId) : reviewAnswers(r);
   const versions = [...ids].sort().map((id) => `${id}@${answers.get(id)?.updatedAt ?? ""}`);
   return r.kind === "over" ? `${versions.join(",")}|${r.coming}/${r.expected}` : versions.join(",");
 }
@@ -601,6 +596,32 @@ export function looseAnswers(answers: StoredAnswer[], g: Guests): StoredAnswer[]
   return answers.filter((a) => !g.inviteOf[a.id] && !(a.id in g.superseded) && !noted.has(a.id));
 }
 
+/**
+ * Answer id → its settled reviews that have no invitation to list them under (a „nie“
+ * noted „len na vedomie“, the same guests in answers without an invitation), so the
+ * answer's details can offer „Vrátiť na kontrolu“.
+ */
+export function settledWithoutInvite(g: Pick<Guests, "settled">): Map<string, Review[]> {
+  const m = new Map<string, Review[]>();
+  for (const r of g.settled) if (!("inviteId" in r && r.inviteId)) for (const id of reviewAnswers(r)) m.set(id, [...(m.get(id) ?? []), r]);
+  return m;
+}
+
+/** Whether someone coming left a diet note that says something (`readDiet`: „nič“ or „-“ is no note). */
+export function hasDietNote(a: Pick<StoredAnswer, "attending" | "diets" | "dietary">): boolean {
+  if (!a.attending) return false;
+  return a.diets.some(Boolean) ? a.diets.some((d) => readDiet(d).noted) : readDiet(a.dietary).noted;
+}
+
+/**
+ * The households (invitation id, or answer id without one) that asked for the guesthouse:
+ * someone counted from an answer that says „áno“. Everyone counted there is on the lodging list.
+ */
+export function stayAsked(people: Pick<Person, "answerId" | "inviteId">[], answers: Pick<StoredAnswer, "id" | "stay">[]): Set<string> {
+  const yes = new Set(answers.filter((a) => a.stay === "yes").map((a) => a.id));
+  return new Set(people.filter((p) => yes.has(p.answerId)).map((p) => p.inviteId ?? p.answerId));
+}
+
 const isKid = (p: Person) => p.kid;
 
 export interface SideSummary {
@@ -669,8 +690,10 @@ export interface StayUnit {
 }
 
 /**
- * Households coming, with the guesthouse answer of their newest answer.
+ * Households coming (an invitation, or an answer without one) and their guesthouse
+ * answer: „áno“ when any answer counted on it says so, else that of its newest answer.
  * People are the ones counted for that household, so duplicates don't add beds.
+ * The lodging list asks the same way (`stayAsked`).
  */
 export function stayUnits(answers: StoredAnswer[], invites: Invite[], g = resolveGuests(answers, invites)): StayUnit[] {
   const byId = new Map(invites.map((i) => [i.id, i]));
@@ -679,8 +702,9 @@ export function stayUnits(answers: StoredAnswer[], invites: Invite[], g = resolv
     const inviteId = g.inviteOf[a.id] ?? null;
     const key = inviteId ?? a.id;
     const inv = inviteId ? byId.get(inviteId) : undefined;
-    if (!units.has(key))
-      units.set(key, { key, label: inv?.household ?? a.name, answerId: a.id, inviteId, people: 0, names: [], contact: inv?.contact ?? "", stay: a.stay });
+    const unit = units.get(key);
+    if (!unit) units.set(key, { key, label: inv?.household ?? a.name, answerId: a.id, inviteId, people: 0, names: [], contact: inv?.contact ?? "", stay: a.stay });
+    else if (a.stay === "yes") unit.stay = "yes";
   }
   for (const p of g.people) {
     const u = units.get(p.inviteId ?? p.answerId);
