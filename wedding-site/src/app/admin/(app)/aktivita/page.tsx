@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cn } from "cn";
-import { ACTIONS, listActivity, type Action, type ActivityEntry, type Actor } from "@/lib/activity";
+import { ACTIONS, type Action, type ActivityEntry, type Actor } from "@/lib/activity";
 import { stampParts } from "@/lib/format";
 import { plural } from "@/components/admin/format";
 import { Icon, type IconName } from "@/components/admin/Icon";
 import { EmptyLine, Notice, Page, PageHead } from "@/components/admin/PageHead";
 import { actorName, WhoDisc } from "@/components/admin/Who";
 import { Card, CardContent } from "@/components/ui/card";
-import { loadBoard } from "../../data";
+import { loadActivity, loadBoard } from "../../data";
 
 export const metadata: Metadata = { title: "Aktivita" };
 
@@ -63,7 +63,7 @@ const dayKey = (iso: string) => {
  * Guests are anonymous here; records show by their current name while they exist.
  */
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [board, log, q] = await Promise.all([loadBoard(), listActivity(SHOWN), searchParams]);
+  const [board, log, q] = await Promise.all([loadBoard(), loadActivity(SHOWN), searchParams]);
   const filter: Filter = FILTERS.find((f) => f.value === q.kto)?.value ?? "";
 
   const names = new Map<string, string>([

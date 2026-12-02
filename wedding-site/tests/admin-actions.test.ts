@@ -17,6 +17,7 @@ const { initialAdminState } = await import("../src/lib/admin.ts");
 const { resolveGuests, reviewKey, settledWithoutInvite } = await import("../src/lib/records.ts");
 const { startSession } = await import("../src/lib/auth.ts");
 const { db } = await import("../src/lib/db.ts");
+const { listActivity } = await import("../src/lib/activity.ts");
 
 test.after(async () => {
   (await db()).close();
@@ -61,6 +62,8 @@ test("the couple keeps one of two answers, settles a review and refuses a +1", a
 
   // „Ponechať túto“ on the older yes: the no is set aside, the yes counts.
   assert.equal((await keepAnswer(initialAdminState, form({ id: yes.data, only: "1" }))).status, "saved");
+  const kept = (await listActivity())?.[0];
+  assert.deepEqual(kept && [kept.actor, kept.action, kept.target], ["baska", "answer.keep_only", yes.data]);
   ({ g } = await guests());
   assert.deepEqual([g.superseded, g.invites[inviteId].coming], [{ [no.data]: "" }, 2]);
 

@@ -11,6 +11,7 @@ process.env.ADMIN_SESSION_SECRET = "a-test-secret-of-at-least-32-characters";
 const { submitRsvp, unlockRsvp } = await import("../src/app/(site)/rsvp/actions.ts");
 const { initialRsvpState } = await import("../src/lib/rsvp.ts");
 const { db } = await import("../src/lib/db.ts");
+const { listActivity } = await import("../src/lib/activity.ts");
 const { jar } = await import("./fakes/next-headers.ts");
 
 test.after(async () => {
@@ -73,6 +74,10 @@ test("the right code, typed loosely, opens the form and the answer is stored", a
   const r = await submitRsvp(initialRsvpState, answer());
   assert.equal(r.status, "sent");
   assert.equal(await stored(), 1);
+  // Logged anonymously: no answer id, nothing that names the guest.
+  const sent = (await listActivity())?.find((e) => e.action === "rsvp.submit");
+  assert.deepEqual(sent && [sent.actor, sent.target], ["guest", ""]);
+  assert.ok((await listActivity())?.some((e) => e.action === "rsvp.unlock"));
 });
 
 test("changing RSVP_CODE locks out browsers that passed the old code", async () => {

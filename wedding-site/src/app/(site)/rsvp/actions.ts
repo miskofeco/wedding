@@ -85,7 +85,8 @@ export async function submitRsvp(_prev: RsvpState, form: FormData): Promise<Rsvp
   if (!result.ok) {
     return { status: result.error === "not_configured" ? "unavailable" : "failed", errors: {}, values };
   }
-  await logActivity("guest", "rsvp.submit", result.data, parsed.answer.attending ? `áno · ${parsed.answer.guests}` : "nie");
+  // No answer id: it would tie this anonymous line to a named answer.
+  await logActivity("guest", "rsvp.submit", "", parsed.answer.attending ? `áno · ${parsed.answer.guests}` : "nie");
   syncAfterWrite();
   return { status: "sent", errors: {}, values: { attending: values.attending } };
 }

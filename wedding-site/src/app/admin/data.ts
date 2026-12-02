@@ -1,5 +1,6 @@
 // Everything the admin pages read, loaded once per request. Server-only.
 import { cache } from "react";
+import { listActivity } from "@/lib/activity";
 import { listAnswers } from "@/lib/answers";
 import { requireAdmin } from "@/lib/auth";
 import { dbConfigured } from "@/lib/db";
@@ -52,4 +53,10 @@ export const loadBoard = cache(async (): Promise<Board> => {
 export const loadLodging = cache(async () => {
   await requireAdmin();
   return listLodging();
+});
+
+/** The activity log, newest first (activity.ts); null when it can't be read. */
+export const loadActivity = cache(async (limit: number) => {
+  await requireAdmin();
+  return listActivity(limit);
 });
