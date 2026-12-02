@@ -42,7 +42,15 @@ function Stat({
   children?: React.ReactNode;
 }) {
   return (
-    <Card className={cn("gap-3", lead && "bg-sidebar text-sidebar-accent-foreground ring-0", className)}>
+    // A link in the card's text stretches over the whole card: on a phone the card is the
+    // natural thing to tap, and the underlined words alone are a 19px target.
+    <Card
+      className={cn(
+        "relative gap-3 has-[a]:transition-transform has-[a]:duration-150 has-[a]:active:scale-[0.985] motion-reduce:has-[a]:active:scale-100",
+        lead && "bg-sidebar text-sidebar-accent-foreground ring-0",
+        className,
+      )}
+    >
       <CardHeader>
         <CardDescription className={cn("text-[0.8125rem] font-medium", lead && "text-sidebar-foreground")}>{label}</CardDescription>
         <CardTitle className="font-heading text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums lining-nums md:text-5xl">{value}</CardTitle>
@@ -53,7 +61,7 @@ function Stat({
       {(meta || children) && (
         <CardContent
           className={cn(
-            "mt-auto text-xs/relaxed text-muted-foreground [&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:decoration-foreground/30 [&_a]:underline-offset-3 [&_a]:transition-colors [&_a:hover]:decoration-foreground",
+            "mt-auto text-xs/relaxed text-muted-foreground [&_a]:font-medium [&_a]:after:absolute [&_a]:after:inset-0 [&_a]:after:rounded-xl [&_a]:after:content-[''] [&_a]:text-foreground [&_a]:underline [&_a]:decoration-foreground/30 [&_a]:underline-offset-3 [&_a]:transition-colors [&_a:hover]:decoration-foreground",
             lead && "text-sidebar-foreground",
           )}
         >
@@ -67,7 +75,7 @@ function Stat({
 
 /** A short list inside a card: rows split by hairlines. */
 function Rows({ children }: { children: React.ReactNode }) {
-  return <ul className="-mx-2 flex flex-col">{children}</ul>;
+  return <ul className="adm-rise -mx-2 flex flex-col">{children}</ul>;
 }
 /** One list line: a round lead, a title with a line of detail, and something small on the right. The whole line is the link. */
 function Row({ lead, title, meta, end, href }: { lead: React.ReactNode; title: React.ReactNode; meta?: React.ReactNode; end?: React.ReactNode; href?: string }) {
@@ -122,8 +130,8 @@ function Facts({ items }: { items: { label: string; icon: IconName; value: React
 
 /** The couple's first screen: where the replies stand, what is still missing, what changed lately. */
 export default async function OverviewPage() {
-  const board = await loadBoard();
-  const { content } = await readContent();
+  // Independent reads, so they run side by side instead of one after another.
+  const [board, { content }, stored] = await Promise.all([loadBoard(), readContent(), loadLodging()]);
   const s = board.summary;
   const deadline = content.details.deadline;
   const left = deadline ? daysUntil(deadline) : null;
@@ -134,7 +142,6 @@ export default async function OverviewPage() {
   const inviteById = new Map(board.invites.map((i) => [i.id, i]));
   const reviews = g.reviews.map((r) => ({ kind: r.kind, ...describeReview(r, answerById, inviteById) }));
   const allergies = g.people.filter((p) => p.dietary && looksLikeAllergy(p.dietary)).length;
-  const stored = await loadLodging();
   const lodging = summarizeLodging(resolveLodging(g.people, board.answers, stored.ok ? stored.data : [], board.invites).staying);
 
   const gaps = [
@@ -425,7 +432,7 @@ export default async function OverviewPage() {
                 <ul className="flex flex-col">
                   {gaps.slice(0, 8).map((g) => (
                     <li key={g.text}>
-                      <Link href={g.href} className="adm-press -mx-2 flex min-h-10 items-center gap-3 rounded-lg px-2 py-1.5 text-[0.8125rem] transition-colors duration-150 hover:bg-accent">
+                      <Link href={g.href} className="adm-press -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5 text-[0.8125rem] transition-colors duration-150 hover:bg-accent">
                         <span aria-hidden="true" className="size-4 shrink-0 rounded-[5px] border-[1.5px] border-input" />
                         {g.text}
                       </Link>

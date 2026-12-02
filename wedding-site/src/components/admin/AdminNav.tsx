@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "cn";
@@ -124,6 +124,7 @@ export function AdminTabBar({ badges, account }: { badges: NavBadgesPromise; acc
   const router = useRouter();
   const reduced = useReducedMotion();
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreTitle = useRef<HTMLHeadingElement>(null);
   const more = items.slice(TABS);
   const inMore = more.find((it) => current(it));
 
@@ -168,9 +169,18 @@ export function AdminTabBar({ badges, account }: { badges: NavBadgesPromise; acc
               {inMore?.short ?? "Viac"}
               {inMore && <span className="sr-only">, ďalšie sekcie</span>}
             </DialogTrigger>
-            <DialogContent className="md:max-w-md">
+            <DialogContent
+              className="md:max-w-md"
+              // Focus the title, not the first row: no ring nobody asked for on a tap.
+              onOpenAutoFocus={(e) => {
+                e.preventDefault();
+                moreTitle.current?.focus({ preventScroll: true });
+              }}
+            >
               <div className="flex flex-col gap-1 px-5 pt-6 pb-[max(1.25rem,var(--adm-safe-bottom))] md:px-6 md:pt-6 md:pb-6">
-                <DialogTitle className="font-heading text-xl font-semibold tracking-tight">Viac</DialogTitle>
+                <DialogTitle ref={moreTitle} tabIndex={-1} className="font-heading text-xl font-semibold tracking-tight focus:outline-none">
+                  Viac
+                </DialogTitle>
                 <DialogDescription className="sr-only">Ďalšie sekcie a účet</DialogDescription>
                 <ul className="adm-rise mt-3 flex flex-col overflow-hidden rounded-xl bg-background">
                   {more.map((it) => {
