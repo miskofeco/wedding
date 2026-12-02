@@ -5,6 +5,7 @@
 import "server-only";
 import { db, dbConfigured, nowIso } from "./db";
 import type { StoreResult } from "./answers";
+import { logError } from "./log";
 
 export const SETTLED_LIMITS = { key: 400, stamp: 2000 } as const;
 
@@ -15,7 +16,7 @@ export async function listSettled(): Promise<Record<string, string>> {
     const { rows } = await (await db()).execute("SELECT key, stamp FROM settled");
     return Object.fromEntries(rows.map((r) => [String(r.key), String(r.stamp)]));
   } catch (err) {
-    console.error(`Settled reviews unavailable: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Settled reviews unavailable", err);
     return {};
   }
 }
@@ -34,7 +35,7 @@ export async function setSettled(key: string, stamp: string | null): Promise<Sto
       });
     return { ok: true, data: true };
   } catch (err) {
-    console.error(`Settling a review failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Settling a review failed", err);
     return { ok: false, error: "failed" };
   }
 }

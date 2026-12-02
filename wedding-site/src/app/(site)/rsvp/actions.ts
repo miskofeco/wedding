@@ -1,6 +1,5 @@
 "use server";
 
-import { after } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAnswer } from "@/lib/answers";
@@ -9,8 +8,7 @@ import { clientIp, createLimiter } from "@/lib/limit";
 import { isPastDeadline, parseRsvp, submissionKey, type RsvpState } from "@/lib/rsvp";
 import { checkCode, type CodeCheck } from "@/lib/rsvp-code";
 import { grantRsvpAccess, hasRsvpAccess, rsvpAccessConfigured } from "@/lib/rsvp-access";
-import { syncPending } from "@/lib/mirror";
-import { postgresConfigured } from "@/lib/postgres";
+import { syncAfterWrite } from "@/lib/mirror";
 
 // A household sends one answer, maybe a retry or two; ten in ten minutes from one address is a script.
 const sends = createLimiter(10, 10 * 60 * 1000);
@@ -80,6 +78,6 @@ export async function submitRsvp(_prev: RsvpState, form: FormData): Promise<Rsvp
   if (!result.ok) {
     return { status: result.error === "not_configured" ? "unavailable" : "failed", errors: {}, values };
   }
-  if (!postgresConfigured()) after(() => syncPending());
+  syncAfterWrite();
   return { status: "sent", errors: {}, values: { attending: values.attending } };
 }

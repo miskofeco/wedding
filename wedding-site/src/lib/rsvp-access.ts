@@ -6,16 +6,12 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { configuredCode } from "./rsvp-code";
+import { sessionSecret as accessSecret } from "./secrets";
 
 const COOKIE = "bm_rsvp";
 // Only /rsvp and its action read it; the other guest pages never receive it.
 const COOKIE_PATH = "/rsvp";
 const MAX_AGE_S = 60 * 60 * 24 * 180; // until well after the wedding
-
-function accessSecret(): string | null {
-  const s = process.env.ADMIN_SESSION_SECRET ?? "";
-  return s.length >= 32 ? s : null;
-}
 
 /** `rsvp.<signature>`: never shaped like an admin token (session.ts), so neither passes for the other. */
 export function createAccessToken(secret: string, code: string): string {

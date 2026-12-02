@@ -16,6 +16,8 @@ export function dbConfigured(): boolean {
 }
 
 // Tables are created on first use. New columns go in MIGRATIONS (append only), never by editing SCHEMA.
+// This is the SQLite copy of the schema. The deployed Postgres one is in supabase/migrations/*.sql: a table
+// or column change goes in a new migration there too. tests/schema.test.ts fails when the two differ.
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS answers (
     id TEXT PRIMARY KEY,

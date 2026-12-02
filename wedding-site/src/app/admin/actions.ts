@@ -1,6 +1,5 @@
 "use server";
 
-import { after } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -11,14 +10,14 @@ import { LIMITS, parseRsvp } from "@/lib/rsvp";
 import { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, setAnswerStanding, setGuestDiet, setPersonCounted, updateAnswer, type StoreResult } from "@/lib/answers";
 import { createInvites, deleteInvite, listInvites, markReminded, setInvitePotential, updateInvite } from "@/lib/invites";
 import { check, resetContent, saveContent } from "@/lib/content";
-import { syncPending, type SyncResult } from "@/lib/mirror";
-import { postgresConfigured } from "@/lib/postgres";
+import { syncAfterWrite, syncPending, type SyncResult } from "@/lib/mirror";
 import { fold, INVITE_LIMITS, isSide, parseBulk, parseInvite, potentialPlaces, resolveGuests } from "@/lib/records";
 import { listSettled, SETTLED_LIMITS, setSettled } from "@/lib/settled";
 import { CONTENT_KEYS, type ContentKey } from "@/lib/site-content";
 import { isPayer, isPlace, LODGING_LIMITS, matchRows, personKey } from "@/lib/lodging";
 import { listLodging, writeLodging, type LodgingFields, type LodgingWrite } from "@/lib/lodging-store";
 import type { AdminFormState, ContentFormState, InviteFormState, LoginState } from "@/lib/admin";
+import { logError } from "@/lib/log";
 
 const storeMessage: Record<Extract<StoreResult, { ok: false }>["error"], string> = {
   not_configured: "Databáza nie je pripojená. Skontrolujte SUPABASE_DATABASE_URL (pozri README).",
@@ -28,6 +27,8 @@ const storeMessage: Record<Extract<StoreResult, { ok: false }>["error"], string>
 };
 
 const stamp = () => Date.now();
+/** A failed action: no field errors, only a message for the form to show. */
+const fail = (message: string) => ({ status: "error" as const, errors: {}, message, at: stamp() });
 const id = (form: FormData, key = "id") => {
   const v = form.get(key);
   return typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : "";
@@ -41,7 +42,7 @@ const version = (form: FormData) => {
 /** After every write: refresh the admin pages and copy what changed to the Sheet once the reply is sent. */
 function changed(paths: string[] = ["/admin"]) {
   for (const p of paths) revalidatePath(p, "layout");
-  if (!postgresConfigured()) after(() => syncPending());
+  syncAfterWrite();
 }
 
 export async function login(_prev: LoginState, form: FormData): Promise<LoginState> {
@@ -72,7 +73,7 @@ async function withinTries(ip: string): Promise<boolean> {
   try {
     return await loginFailures.tries.attempt(ip);
   } catch (err) {
-    console.error(`Login limit unavailable: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Login limit unavailable", err);
     return true;
   }
 }
@@ -85,8 +86,8 @@ export async function logout(): Promise<void> {
 /** For a lost phone or a borrowed computer: every other device has to sign in again; this one stays. */
 export async function signOutEverywhere(): Promise<AdminFormState> {
   await requireAdmin();
-  if (!dbConfigured()) return { status: "error", errors: {}, message: storeMessage.not_configured, at: stamp() };
-  if (!(await revokeSessions())) return { status: "error", errors: {}, message: storeMessage.failed, at: stamp() };
+  if (!dbConfigured()) return fail(storeMessage.not_configured);
+  if (!(await revokeSessions())) return fail(storeMessage.failed);
   await startSession();
   return { status: "saved", errors: {}, message: "Ostatné zariadenia sú odhlásené.", at: stamp() };
 }
@@ -101,7 +102,7 @@ export async function saveAnswer(_prev: AdminFormState, form: FormData): Promise
   const answerId = id(form);
   const invite = id(form, "invite") || null;
   const result = answerId ? await updateAnswer(answerId, parsed.answer, invite, version(form)) : await createAnswer(parsed.answer, "admin", "", invite);
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -109,9 +110,9 @@ export async function saveAnswer(_prev: AdminFormState, form: FormData): Promise
 export async function removeAnswer(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
   await requireAdmin();
   const answerId = id(form);
-  if (!answerId) return { status: "error", errors: {}, message: "Chýba ID odpovede.", at: stamp() };
+  if (!answerId) return fail("Chýba ID odpovede.");
   const result = await deleteAnswer(answerId);
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -124,10 +125,10 @@ export async function saveGuestDiet(_prev: AdminFormState, form: FormData): Prom
   const raw = form.get("diet");
   // „Odstrániť“ sends clear=1 and removes the note whatever the text box holds.
   const diet = form.get("clear") === "1" ? "" : typeof raw === "string" ? raw.trim() : "";
-  if (!answerId || !Number.isInteger(slot) || slot < 0) return { status: "error", errors: {}, message: "Chýba hosť. Obnovte stránku.", at: stamp() };
-  if (diet.length > LIMITS.diet) return { status: "error", errors: {}, message: `Najviac ${LIMITS.diet} znakov.`, at: stamp() };
+  if (!answerId || !Number.isInteger(slot) || slot < 0) return fail("Chýba hosť. Obnovte stránku.");
+  if (diet.length > LIMITS.diet) return fail(`Najviac ${LIMITS.diet} znakov.`);
   const result = await setGuestDiet(answerId, slot, diet, version(form));
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -135,16 +136,16 @@ export async function saveGuestDiet(_prev: AdminFormState, form: FormData): Prom
 export async function assignInvite(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
   await requireAdmin();
   const answerId = id(form);
-  if (!answerId) return { status: "error", errors: {}, message: "Chýba ID odpovede.", at: stamp() };
+  if (!answerId) return fail("Chýba ID odpovede.");
   const inviteId = id(form, "invite") || null;
   if (inviteId) {
     // A stale screen may offer an invitation deleted meanwhile.
     const current = await listInvites();
-    if (!current.ok) return { status: "error", errors: {}, message: storeMessage[current.error], at: stamp() };
-    if (!current.data.some((i) => i.id === inviteId)) return { status: "error", errors: {}, message: storeMessage.not_found, at: stamp() };
+    if (!current.ok) return fail(storeMessage[current.error]);
+    if (!current.data.some((i) => i.id === inviteId)) return fail(storeMessage.not_found);
   }
   const result = await setAnswerInvite(answerId, inviteId);
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -162,9 +163,9 @@ export async function countPerson(_prev: AdminFormState, form: FormData): Promis
   await requireAdmin();
   const answerId = id(form);
   const name = form.get("name");
-  if (!answerId || typeof name !== "string" || !name) return { status: "error", errors: {}, message: "Chýba meno.", at: stamp() };
+  if (!answerId || typeof name !== "string" || !name) return fail("Chýba meno.");
   const result = await setPersonCounted(answerId, name.slice(0, 200), form.get("count") === "0");
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -176,18 +177,18 @@ export async function countPerson(_prev: AdminFormState, form: FormData): Promis
 export async function keepAnswer(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
   await requireAdmin();
   const answerId = id(form);
-  if (!answerId) return { status: "error", errors: {}, message: "Chýba ID odpovede.", at: stamp() };
+  if (!answerId) return fail("Chýba ID odpovede.");
   let others: string[] = [];
   if (form.get("only") === "1") {
     const now = await current();
-    if (!now.ok) return { status: "error", errors: {}, message: storeMessage[now.error], at: stamp() };
+    if (!now.ok) return fail(storeMessage[now.error]);
     const inviteId = now.guests.inviteOf[answerId];
-    if (!inviteId) return { status: "error", errors: {}, message: storeMessage.not_found, at: stamp() };
+    if (!inviteId) return fail(storeMessage.not_found);
     others = now.guests.invites[inviteId].answerIds.filter((x) => x !== answerId);
   }
   const kept = await setAnswerStanding([answerId], "keep");
   const result = kept.ok ? await setAnswerStanding(others, "replaced") : kept;
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -200,17 +201,17 @@ export async function settleReview(_prev: AdminFormState, form: FormData): Promi
   await requireAdmin();
   const key = form.get("key");
   if (typeof key !== "string" || key.length > SETTLED_LIMITS.key || !/^[a-z]{1,2}-[0-9a-f-]+$/.test(key))
-    return { status: "error", errors: {}, message: "Neplatná požiadavka.", at: stamp() };
+    return fail("Neplatná požiadavka.");
   let mark: string | null = null;
   if (form.get("undo") !== "1") {
     const now = await current();
-    if (!now.ok) return { status: "error", errors: {}, message: storeMessage[now.error], at: stamp() };
+    if (!now.ok) return fail(storeMessage[now.error]);
     mark = now.guests.stamps[key] ?? null;
     if (mark === null || mark.length > SETTLED_LIMITS.stamp)
-      return { status: "error", errors: {}, message: "Medzitým sa to zmenilo. Obnovte stránku.", at: stamp() };
+      return fail("Medzitým sa to zmenilo. Obnovte stránku.");
   }
   const result = await setSettled(key, mark);
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -227,7 +228,7 @@ export async function saveInvite(_prev: InviteFormState, form: FormData): Promis
   if (!parsed.ok) return { status: "invalid", errors: parsed.errors, at: stamp() };
   const inviteId = id(form);
   const result = inviteId ? await updateInvite(inviteId, parsed.invite, version(form)) : await createInvites([parsed.invite]);
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   const answerId = !inviteId ? id(form, "assign") : "";
   const created = Array.isArray(result.data) ? result.data[0] : undefined;
   if (answerId && created) {
@@ -249,20 +250,20 @@ export async function saveInvite(_prev: InviteFormState, form: FormData): Promis
 export async function addToInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
   await requireAdmin();
   const inviteId = id(form, "invite");
-  if (!inviteId) return { status: "error", errors: {}, message: "Chýba ID pozvánky.", at: stamp() };
+  if (!inviteId) return fail("Chýba ID pozvánky.");
   const names = form
     .getAll("name")
     .map((n) => (typeof n === "string" ? n.normalize("NFC").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, INVITE_LIMITS.household) : ""))
     .filter((n) => n.length >= 2)
     .slice(0, INVITE_LIMITS.members);
-  if (!names.length) return { status: "error", errors: {}, message: "Chýba meno.", at: stamp() };
+  if (!names.length) return fail("Chýba meno.");
   const current = await listInvites();
-  if (!current.ok) return { status: "error", errors: {}, message: storeMessage[current.error], at: stamp() };
+  if (!current.ok) return fail(storeMessage[current.error]);
   const inv = current.data.find((i) => i.id === inviteId);
-  if (!inv) return { status: "error", errors: {}, message: storeMessage.not_found, at: stamp() };
+  if (!inv) return fail(storeMessage.not_found);
   const added = names.filter((n, i) => !inv.members.some((m) => fold(m) === fold(n)) && names.findIndex((x) => fold(x) === fold(n)) === i);
   const members = [...inv.members, ...added];
-  if (members.length > INVITE_LIMITS.members) return { status: "error", errors: {}, message: `Na pozvánke môže byť najviac ${INVITE_LIMITS.members} mien.`, at: stamp() };
+  if (members.length > INVITE_LIMITS.members) return fail(`Na pozvánke môže byť najviac ${INVITE_LIMITS.members} mien.`);
   const grow = form.get("grow") === "1" ? added.length : 0;
   const expected = Math.min(INVITE_LIMITS.expectedMax, Math.max(inv.expected + grow, members.length));
   const { household, side, group, contact, note, potential, potentialMembers } = inv;
@@ -275,7 +276,7 @@ export async function addToInvite(_prev: InviteFormState, form: FormData): Promi
     { household, members, expected, side, group, contact, note, potential, potentialMembers, potentialSlots },
     inv.updatedAt,
   );
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -287,7 +288,7 @@ export async function addInvitesInBulk(_prev: InviteFormState, form: FormData): 
   const group = form.get("group");
   if (!isSide(side)) return { status: "invalid", errors: { side: "Vyberte stranu." }, at: stamp() };
   const current = await listInvites();
-  if (!current.ok) return { status: "error", errors: {}, message: storeMessage[current.error], at: stamp() };
+  if (!current.ok) return fail(storeMessage[current.error]);
   const { items, skipped } = parseBulk(
     typeof text === "string" ? text : "",
     side,
@@ -299,7 +300,7 @@ export async function addInvitesInBulk(_prev: InviteFormState, form: FormData): 
   if (items.length === 0)
     return { status: "invalid", errors: { household: skipped.length ? `Nič nové.${already}` : "Napíšte aspoň jednu domácnosť na riadok." }, at: stamp() };
   const result = await createInvites(items, true);
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, message: `Pridané: ${result.data.length}.${already}`, at: stamp() };
 }
@@ -307,9 +308,9 @@ export async function addInvitesInBulk(_prev: InviteFormState, form: FormData): 
 export async function removeInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
   await requireAdmin();
   const inviteId = id(form);
-  if (!inviteId) return { status: "error", errors: {}, message: "Chýba ID pozvánky.", at: stamp() };
+  if (!inviteId) return fail("Chýba ID pozvánky.");
   const result = await deleteInvite(inviteId);
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -317,9 +318,9 @@ export async function removeInvite(_prev: InviteFormState, form: FormData): Prom
 export async function toggleReminded(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
   await requireAdmin();
   const inviteId = id(form);
-  if (!inviteId) return { status: "error", errors: {}, message: "Chýba ID pozvánky.", at: stamp() };
+  if (!inviteId) return fail("Chýba ID pozvánky.");
   const result = await markReminded(inviteId, form.get("reminded") === "yes");
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -328,7 +329,7 @@ export async function toggleReminded(_prev: InviteFormState, form: FormData): Pr
 export async function moveInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
   await requireAdmin();
   const inviteId = id(form);
-  if (!inviteId) return { status: "error", errors: {}, message: "Chýba ID pozvánky.", at: stamp() };
+  if (!inviteId) return fail("Chýba ID pozvánky.");
   const potential = form.get("potential") === "1";
   let result: StoreResult<boolean> = await setInvitePotential(inviteId, potential, version(form));
   if (result.ok && !potential) {
@@ -337,7 +338,7 @@ export async function moveInvite(_prev: InviteFormState, form: FormData): Promis
     const inv = current.ok ? current.data.find((i) => i.id === inviteId) : undefined;
     if (inv && potentialPlaces(inv) >= inv.expected) result = await updateInvite(inv.id, { ...inv, potentialMembers: [], potentialSlots: 0 }, inv.updatedAt);
   }
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -359,7 +360,6 @@ const lodgingTarget = (v: FormDataEntryValue) =>
  */
 export async function saveLodging(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
   await requireAdmin();
-  const fail = (message: string): AdminFormState => ({ status: "error", errors: {}, message, at: stamp() });
   const op = form.get("op");
   if (op !== "set" && op !== "add" && op !== "remove") return fail("Neplatná požiadavka.");
   const targets = [...new Set(form.getAll("t").map(lodgingTarget).filter(Boolean))];
@@ -426,7 +426,7 @@ export async function addLodgingGuest(_prev: AdminFormState, form: FormData): Pr
   if (name.length < 2) return { status: "invalid", errors: { name: "Napíšte meno." }, at: stamp() };
   const place = form.get("place") ?? "";
   const payer = form.get("payer") ?? "";
-  if ((place !== "" && !isPlace(place)) || (payer !== "" && !isPayer(payer))) return { status: "error", errors: {}, message: "Neplatná požiadavka.", at: stamp() };
+  if ((place !== "" && !isPlace(place)) || (payer !== "" && !isPayer(payer))) return fail("Neplatná požiadavka.");
   const result = await writeLodging([
     {
       kind: "insert",
@@ -437,7 +437,7 @@ export async function addLodgingGuest(_prev: AdminFormState, form: FormData): Pr
       fields: { listed: true, place, placeNote: place === "other" ? line(form.get("placeNote"), LODGING_LIMITS.note) : "", payer },
     },
   ]);
-  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  if (!result.ok) return fail(storeMessage[result.error]);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -472,18 +472,18 @@ export async function saveSiteContent(_prev: ContentFormState, form: FormData): 
   const key = form.get("key");
   const raw = form.get("value");
   if (!isKey(key) || typeof raw !== "string" || raw.length > 100_000) {
-    return { status: "error", errors: {}, message: "Neplatná požiadavka.", at: stamp() };
+    return fail("Neplatná požiadavka.");
   }
   let value: unknown;
   try {
     value = JSON.parse(raw);
   } catch {
-    return { status: "error", errors: {}, message: "Neplatné údaje.", at: stamp() };
+    return fail("Neplatné údaje.");
   }
   const checked = check(key, value);
   if (!checked.ok) return { status: "invalid", errors: checked.errors, message: "Opravte zvýraznené polia.", at: stamp() };
   const saved = await saveContent(key, checked.value, version(form) || null);
-  if (saved !== "saved") return { status: "error", errors: {}, message: storeMessage[saved], at: stamp() };
+  if (saved !== "saved") return fail(storeMessage[saved]);
   refreshGuestPages();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -491,8 +491,8 @@ export async function saveSiteContent(_prev: ContentFormState, form: FormData): 
 export async function resetSiteContent(_prev: ContentFormState, form: FormData): Promise<ContentFormState> {
   await requireAdmin();
   const key = form.get("key");
-  if (!isKey(key)) return { status: "error", errors: {}, message: "Neplatná požiadavka.", at: stamp() };
-  if (!(await resetContent(key))) return { status: "error", errors: {}, message: storeMessage.failed, at: stamp() };
+  if (!isKey(key)) return fail("Neplatná požiadavka.");
+  if (!(await resetContent(key))) return fail(storeMessage.failed);
   refreshGuestPages();
   return { status: "saved", errors: {}, message: "reset", at: stamp() };
 }

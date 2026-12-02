@@ -6,6 +6,7 @@ import type { InStatement } from "@libsql/client";
 import { db, dbConfigured, nowIso, type DatabaseRow } from "./db";
 import type { StoreResult } from "./answers";
 import { isPayer, isPlace, type LodgingRow } from "./lodging";
+import { logError } from "./log";
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -29,7 +30,7 @@ async function guarded<T>(what: string, fn: () => Promise<StoreResult<T>>): Prom
   try {
     return await fn();
   } catch (err) {
-    console.error(`Lodging ${what} failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError(`Lodging ${what} failed`, err);
     return { ok: false, error: "failed" };
   }
 }
