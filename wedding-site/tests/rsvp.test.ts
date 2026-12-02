@@ -126,3 +126,20 @@ test("deadline closes the day after, in Slovak time", () => {
   assert.equal(isPastDeadline("2027-04-30", new Date("2027-04-30T21:59:00Z")), false); // 23:59 in Bratislava
   assert.equal(isPastDeadline("2027-04-30", new Date("2027-04-30T22:00:00Z")), true); // midnight in Bratislava
 });
+
+test("/admin may mark the respondent as a child; the guest form never does", () => {
+  const fields: [string, string][] = [["name", "Ema Nováková"], ["attending", "yes"], ["guests", "2"], ["kid-1", "kid"], ["party", "Filip Novák"], ["kid-2", "kid"]];
+  const admin = parseRsvp(form(fields));
+  assert.ok(admin.ok);
+  assert.deepEqual(admin.answer.kids, [true, true]);
+  assert.equal(admin.values["kid-1"], "kid");
+  const guest = parseRsvp(form(fields), { fullNames: true });
+  assert.ok(guest.ok);
+  assert.deepEqual(guest.answer.kids, [false, true]);
+  assert.equal(guest.values["kid-1"], undefined);
+  // Anything but "kid" stays an adult, and a no has nobody to flag.
+  const adult = parseRsvp(form([["name", "Ema Nováková"], ["attending", "yes"], ["guests", "1"], ["kid-1", "adult"]]));
+  assert.ok(adult.ok && adult.answer.kids[0] === false);
+  const no = parseRsvp(form([["name", "Ema Nováková"], ["attending", "no"], ["kid-1", "kid"]]));
+  assert.ok(no.ok && no.answer.kids.length === 0);
+});

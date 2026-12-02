@@ -48,7 +48,7 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   // Everyone coming, the respondent first; field names follow the position, so removing a row never shifts another's details.
   const [rows, setRows] = useState<GuestRow[]>(() => {
     const party = answer?.attending && answer.party.length ? answer.party : [answer?.name ?? ""];
-    return party.map((n, i) => guestRow(i === 0 ? (answer?.name ?? n) : n, i > 0 && (answer?.kids?.[i] ?? false), answer?.diets?.[i] || (i === 0 ? legacy : "")));
+    return party.map((n, i) => guestRow(i === 0 ? (answer?.name ?? n) : n, answer?.kids?.[i] ?? false, answer?.diets?.[i] || (i === 0 ? legacy : "")));
   });
   const list = useRef<HTMLOListElement>(null);
   const err = (f: keyof AdminFormState["errors"]) => (state.errors[f] ? <FieldError id={`${p}-${f}-error`}>{state.errors[f]}</FieldError> : null);
@@ -77,7 +77,7 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
     focusName(i - 1);
   };
   const shown = attending ? rows : rows.slice(0, 1);
-  const kids = rows.slice(1).filter((r) => r.kid).length;
+  const kids = rows.filter((r) => r.kid).length;
 
   return (
     <form action={action} noValidate>
@@ -161,7 +161,7 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
                   {err(nameField)}
                   {attending && (
                     <div className="flex flex-wrap items-center gap-2">
-                      {i > 0 && <KidPick field={`kid-${n}`} value={r.kid} onChange={(kid) => set(i, { kid })} guest={who} />}
+                      <KidPick field={`kid-${n}`} value={r.kid} onChange={(kid) => set(i, { kid })} guest={who} />
                       <label className="sr-only" htmlFor={`${p}-${dietField}`}>
                         {who}: strava a alergie
                       </label>
