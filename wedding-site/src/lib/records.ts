@@ -601,6 +601,18 @@ export function looseAnswers(answers: StoredAnswer[], g: Guests): StoredAnswer[]
   return answers.filter((a) => !g.inviteOf[a.id] && !(a.id in g.superseded) && !noted.has(a.id));
 }
 
+/**
+ * Answer id → its settled reviews that have no invitation to list them under (a „nie“
+ * noted „len na vedomie“, the same guests in answers without an invitation), so the
+ * answer's details can offer „Vrátiť na kontrolu“.
+ */
+export function settledWithoutInvite(g: Pick<Guests, "settled">): Map<string, Review[]> {
+  const m = new Map<string, Review[]>();
+  for (const r of g.settled) if (!("inviteId" in r && r.inviteId)) for (const id of reviewAnswers(r)) m.set(id, [...(m.get(id) ?? []), r]);
+  return m;
+}
+
+
 const isKid = (p: Person) => p.kid;
 
 export interface SideSummary {

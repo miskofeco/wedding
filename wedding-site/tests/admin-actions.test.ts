@@ -14,7 +14,7 @@ const { createAnswer, listAnswers } = await import("../src/lib/answers.ts");
 const { createInvites, listInvites } = await import("../src/lib/invites.ts");
 const { listSettled } = await import("../src/lib/settled.ts");
 const { initialAdminState } = await import("../src/lib/admin.ts");
-const { resolveGuests, reviewKey } = await import("../src/lib/records.ts");
+const { resolveGuests, reviewKey, settledWithoutInvite } = await import("../src/lib/records.ts");
 const { startSession } = await import("../src/lib/auth.ts");
 const { db } = await import("../src/lib/db.ts");
 
@@ -103,3 +103,17 @@ test("„Zapísať odpoveď“ keeps a child who answers for a household as a ch
   assert.deepEqual(mine.map((p) => [p.name, p.kid]), [["Ela Detská", true], ["Bibi Detská", true]]);
 });
 
+test("a „nie“ noted „len na vedomie“ can be put back on the list", async () => {
+  await startSession();
+  const no = await createAnswer(solo("Cudzí Odmietajúci", false), "web");
+  assert.ok(no.ok);
+  let { g } = await guests();
+  const r = g.reviews.find((x) => x.kind === "unlinked" && x.answerId === no.data);
+  assert.ok(r);
+  assert.equal((await settleReview(initialAdminState, form({ key: reviewKey(r) }))).status, "saved");
+  ({ g } = await guests());
+  assert.deepEqual(settledWithoutInvite(g).get(no.data)?.map((x) => x.kind), ["unlinked"]);
+  assert.equal((await settleReview(initialAdminState, form({ key: reviewKey(r), undo: "1" }))).status, "saved");
+  ({ g } = await guests());
+  assert.ok(g.reviews.some((x) => x.kind === "unlinked" && x.answerId === no.data) && !settledWithoutInvite(g).has(no.data));
+});
