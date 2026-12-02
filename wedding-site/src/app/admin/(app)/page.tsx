@@ -130,8 +130,6 @@ export default async function OverviewPage() {
   const replyRate = s.invitedHouseholds ? Math.round(((s.invitedHouseholds - s.waitingHouseholds) / s.invitedHouseholds) * 100) : null;
   const g = board.guests;
   const waiting = board.invites.filter((i) => !i.potential && g.invites[i.id]?.status === "waiting");
-  const onPotentialInvites = board.invites.reduce((n, i) => n + (i.potential ? i.expected : 0), 0);
-  const onActiveInvites = s.potentialPeople - onPotentialInvites;
   const answerById = new Map(board.answers.map((a) => [a.id, a]));
   const inviteById = new Map(board.invites.map((i) => [i.id, i]));
   const reviews = g.reviews.map((r) => ({ kind: r.kind, ...describeReview(r, answerById, inviteById) }));
@@ -169,7 +167,7 @@ export default async function OverviewPage() {
         </Notice>
       )}
 
-      <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5 [&>:last-child:nth-child(odd)]:max-xl:col-span-2" aria-label="Súhrn">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6" aria-label="Súhrn">
         <Stat
           lead
           label="Prídu"
@@ -263,22 +261,21 @@ export default async function OverviewPage() {
           value={s.potentialPeople}
           className="bg-potential-soft ring-potential/35"
           tileClassName="bg-card/70 text-potential"
+          meta={<span className="text-foreground/75">„Možno“ na aktívnych pozvánkach</span>}
+        />
+        <Stat
+          label="Zatiaľ nepozvaní"
+          icon="mailAdd"
+          value={s.uninvitedPeople}
+          className="bg-muted/60 ring-0"
+          tileClassName="bg-card/70 text-muted-foreground"
           meta={
-            s.potentialPeople > 0 ? (
-              <>
-                <span className="block text-foreground/75">Nerátajú sa do počtov ani rozdelení.</span>
-                <Link href="/admin/pozvani#potential-h">
-                  {[
-                    s.potentialHouseholds > 0 &&
-                      `${onPotentialInvites} na ${s.potentialHouseholds} ${plural(s.potentialHouseholds, ["potenciálnej pozvánke", "potenciálnych pozvánkach", "potenciálnych pozvánkach"])}`,
-                    onActiveInvites > 0 && `${onActiveInvites} na aktívnych`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Link>
-              </>
+            s.uninvitedPeople > 0 ? (
+              <Link href="/admin/pozvani#uninvited-h">
+                {s.uninvitedHouseholds} {plural(s.uninvitedHouseholds, ["pozvánka", "pozvánky", "pozvánok"])}
+              </Link>
             ) : (
-              <span className="text-foreground/75">Ľudia, ktorých ešte len zvažujete. Nerátajú sa do počtov.</span>
+              <span className="text-foreground/75">Nerátajú sa</span>
             )
           }
         />

@@ -351,7 +351,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                             <span className="flex flex-wrap items-center gap-2 py-1">
                               <span className="text-xs text-muted-foreground">
                                 {person.pending === "invite"
-                                  ? "Pozvánka je potenciálna. Zaráta sa, keď ju presuniete medzi aktívne."
+                                  ? "Zatiaľ nepozvaný hosť. Zaráta sa, keď pozvánku presuniete medzi aktívne."
                                   : "Na potenciálnom mieste pozvánky, bez mena. Zaráta sa po potvrdení."}
                               </span>
                               {person.pending === "place" && (

@@ -104,7 +104,7 @@ export function parseInvite(form: FormData):
     if (!Number.isInteger(potentialSlots) || potentialSlots < 0 || potentialSlots > free)
       errors.potentialSlots = free > 0 ? `Potenciálnych miest bez mena môže byť najviac ${free}.` : "Na pozvánke nie sú miesta bez mena.";
     else if (!potential && potentialMembers.length + potentialSlots >= expected)
-      errors.potentialSlots = "Aspoň jeden človek musí byť istý. Ak nie je nikto, označte celú pozvánku ako potenciálnu.";
+      errors.potentialSlots = "Aspoň jeden človek musí byť istý. Ak nie je nikto, presuňte pozvánku medzi zatiaľ nepozvaných.";
   }
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
@@ -469,8 +469,10 @@ export interface Summary {
   /** Active invitations, and the people counted on them (see `invitedPlaces`). */
   invitedHouseholds: number;
   invitedPeople: number;
-  /** Potential invitations, and potential people: everyone on those, plus potential places still open on active ones. */
-  potentialHouseholds: number;
+  /** Not yet invited (potential) invitations and everyone on them; they count nowhere until moved to the active ones. */
+  uninvitedHouseholds: number;
+  uninvitedPeople: number;
+  /** Potential places still open on active invitations (names marked „možno“ and places without a name). */
   potentialPeople: number;
   waitingHouseholds: number;
   waitingPeople: number;
@@ -536,14 +538,15 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
   const inviteStatus: Record<InviteStatus, number> = { coming: 0, declined: 0, waiting: 0 };
   let invitedHouseholds = 0;
   let invitedPeople = 0;
-  let potentialHouseholds = 0;
+  let uninvitedHouseholds = 0;
+  let uninvitedPeople = 0;
   let potentialPeople = 0;
   for (const inv of invites) {
     const st = g.invites[inv.id];
     // A potential invitation counts nowhere, even with a reply, until it is moved to the active ones.
     if (inv.potential) {
-      potentialHouseholds++;
-      potentialPeople += inv.expected;
+      uninvitedHouseholds++;
+      uninvitedPeople += inv.expected;
       continue;
     }
     const invited = invitedPlaces(inv, st.realized);
@@ -592,7 +595,8 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
     stayPeople: staying.reduce((n, u) => n + u.people, 0),
     invitedHouseholds,
     invitedPeople,
-    potentialHouseholds,
+    uninvitedHouseholds,
+    uninvitedPeople,
     potentialPeople,
     waitingHouseholds,
     waitingPeople,

@@ -67,10 +67,10 @@ function Actions({ pending, label, busy, onCancel }: { pending: boolean; label: 
 let rowSeq = 0;
 const row = (value = "", maybe = false) => ({ key: ++rowSeq, value, maybe });
 
-/** Whole invitation active or potential. */
+/** Whole invitation active, or its people not invited yet (`potential` in the data). */
 const potentialOptions = [
   { value: "0", label: "Aktívna" },
-  { value: "1", label: "Potenciálna" },
+  { value: "1", label: "Zatiaľ nepozvaní" },
 ] as const;
 
 /**
@@ -344,7 +344,7 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
           <FieldLegend variant="label">Pozvánka</FieldLegend>
           <Segmented name="potential" options={potentialOptions} defaultValue={invite?.potential ? "1" : "0"} />
           <FieldDescription className="mt-2">
-            Potenciálna je v osobitnej tabuľke a jej ľudia sa nerátajú do žiadnych počtov, kým ju nepresuniete medzi aktívne.
+            Zatiaľ nepozvaní sú v osobitnej tabuľke a nerátajú sa do žiadnych počtov, kým pozvánku nepresuniete medzi aktívne.
           </FieldDescription>
         </FieldSet>
         <MemberRows

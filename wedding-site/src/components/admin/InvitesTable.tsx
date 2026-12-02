@@ -252,7 +252,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
         </TableBody>
       </TableCard>
       {active.length === 0 && rows.length > 0 ? (
-        <EmptyState>Všetky pozvánky sú zatiaľ potenciálne. Keď sa rozhodnete, presuňte ich medzi aktívne.</EmptyState>
+        <EmptyState>Zatiaľ nie je aktívna žiadna pozvánka. Keď sa rozhodnete, presuňte hostí medzi aktívne pozvánky.</EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState
           title="Zoznam pozvaných je prázdny"
@@ -278,24 +278,24 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
       ) : null}
 
       {potential.length > 0 && (
-        <section aria-labelledby="potential-h" className="mt-4 flex flex-col gap-3">
+        <section aria-labelledby="uninvited-h" className="mt-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 id="potential-h" className="flex items-center gap-2 font-heading text-lg font-semibold">
-              <Icon name="userQuestion" className="text-potential" />
-              Potenciálne pozvánky
-              <Badge variant="potential" className="tabular-nums">
+            <h2 id="uninvited-h" className="flex items-center gap-2 font-heading text-lg font-semibold">
+              <Icon name="mailAdd" className="text-muted-foreground" />
+              Zatiaľ nepozvaní hostia
+              <Badge variant="outline" className="border-dashed tabular-nums">
                 {potential.length}
               </Badge>
             </h2>
             <p className="text-xs text-muted-foreground">
               {potential.reduce((n, r) => n + r.invite.expected, 0)}{" "}
               {plural(potential.reduce((n, r) => n + r.invite.expected, 0), ["človek", "ľudia", "ľudí"])} · nerátajú sa do počtov ani rozdelení, kým ich
-              nepresuniete medzi aktívne
+              nepresuniete medzi aktívne pozvánky
             </p>
           </div>
-          <TableCard className="bg-potential-soft/25 ring-potential/30 [&_thead_th]:bg-potential-soft/40!">
+          <TableCard className="bg-muted/40 [&_thead_th]:bg-muted/70!">
             <TableCaption className="sr-only">
-              Potenciálne pozvánky, {visiblePotential.length} z {potential.length}
+              Zatiaľ nepozvaní hostia, {visiblePotential.length} z {potential.length}
             </TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -354,7 +354,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
         title={open === "new" ? "Nová pozvánka" : open === "bulk" ? "Vložiť zoznam pozvaných" : (current?.invite.household ?? "")}
         sub={
           current &&
-          `${current.invite.potential ? "Potenciálna · " : ""}${SIDES[current.invite.side]}${current.invite.group ? ` · ${current.invite.group}` : ""} · ${current.invite.expected} ${plural(current.invite.expected, ["osoba", "osoby", "osôb"])}`
+          `${current.invite.potential ? "Zatiaľ nepozvaní · " : ""}${SIDES[current.invite.side]}${current.invite.group ? ` · ${current.invite.group}` : ""} · ${current.invite.expected} ${plural(current.invite.expected, ["osoba", "osoby", "osôb"])}`
         }
       >
         {open === "new" ? (
@@ -377,7 +377,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
             })}
             {current.invite.potential && (
               <Notice tone="info">
-                <strong>Potenciálna pozvánka.</strong> Jej ľudia sa nerátajú do počtov ani rozdelení, kým ju nepresuniete medzi aktívne.
+                <strong>Zatiaľ nepozvaní.</strong> Títo ľudia sa nerátajú do počtov ani rozdelení, kým pozvánku nepresuniete medzi aktívne.
               </Notice>
             )}
             <DetailList>

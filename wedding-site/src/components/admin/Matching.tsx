@@ -209,7 +209,7 @@ export function FitBadge({ person, invites }: { person: Pick<Person, "fit" | "al
       {person.pending && (
         <Badge variant="potential">
           <Icon name="userQuestion" data-icon="inline-start" />
-          {person.pending === "invite" ? "potenciálna pozvánka" : "potenciálne miesto"}
+          {person.pending === "invite" ? "zatiaľ nepozvaní" : "potenciálne miesto"}
         </Badge>
       )}
       {person.fit === "extra" && <Badge variant="review">navyše</Badge>}
@@ -283,7 +283,7 @@ export function ReviewQueue({
           Na potvrdenie <Badge variant="review" className="tabular-nums">{cards.length}</Badge>
         </>
       }
-      description="Mená, ktoré sa nedali priradiť s istotou, ľudia, s ktorými pozvánka nepočíta, a potenciálni hostia, ktorí odpovedali. Po potvrdení odtiaľto zmiznú."
+      description="Mená, ktoré sa nedali priradiť s istotou, ľudia, s ktorými pozvánka nepočíta, a zatiaľ nepozvaní či potenciálni hostia, ktorí odpovedali. Po potvrdení odtiaľto zmiznú."
     >
       <div className="grid gap-3 px-(--card-spacing) pb-(--card-spacing) lg:grid-cols-2">
         {shown.map((c) =>
@@ -508,13 +508,13 @@ function PotentialCard({
           </h3>
           <p className="text-xs text-muted-foreground">
             {whole
-              ? "Potenciálna pozvánka dostala odpoveď. Kým ju nepresuniete medzi aktívne, nikto z nej sa nezaráta."
+              ? "Zatiaľ nepozvaní hostia odpovedali. Kým pozvánku nepresuniete medzi aktívne, nikto z nej sa nezaráta."
               : "Na potenciálnom mieste bez mena. Zaráta sa, keď potvrdíte, že s ním počítate."}
           </p>
         </div>
         <Badge variant="potential">
           <Icon name="userQuestion" data-icon="inline-start" />
-          {whole ? "Potenciálna" : `Potvrdiť ${review.people.length}`}
+          {whole ? "Zatiaľ nepozvaní" : `Potvrdiť ${review.people.length}`}
         </Badge>
       </header>
       <p className="text-xs text-muted-foreground">
