@@ -201,7 +201,22 @@ Everything that moves today. Update this table when you add or change motion.
 | Send button | Inverts to black | While sending, a dashed road marches under „Odosielam…“ |
 | Error after send | — | The notice rises; each error's dot drops in; focus goes to the first wrong field |
 
-`/admin` is operate mode: flat colour hovers and the shared button press only, no entrances.
+`/admin` is operate mode and an installed phone app. Its motion confirms, orients and never makes anyone wait. Tokens live in `admin.css` (`--adm-ease-out` arrive, `--adm-ease-in` leave, `--adm-ease-spring` for small pops; `--adm-dur-tap` 120ms, `--adm-dur-state` 200ms, `--adm-dur-enter` 280ms, `--adm-dur-exit` 180ms). Exits run shorter than entrances.
+
+| Element | Motion |
+| --- | --- |
+| Page arrival (`adm-page`) | Fades in and lifts 4px (280ms). It follows a skeleton, so it never travels further. |
+| Skeleton (`adm-skel`, `adm-bone`) | Fades in only after 120ms, so a fast load never flashes; bones breathe between 100% and 55% opacity (1.6s). |
+| Lists (`adm-rise`) | Rows rise 8px in turn, 30ms apart; from the eighth row on they arrive together (210ms at most). |
+| Buttons, tappable rows (`adm-press`, `adm-press-row`) | Press to 0.97 (rows 0.985) and back. |
+| Tab bar | The active tab's butter pill grows out of its icon with a soft spring; a tab whose page isn't ready yet breathes; tapping the open tab again scrolls to the top and refreshes. |
+| Badges (`adm-pop`) | A changed count pops once (keyed by the number); late counts and the Sheet dot fade in (`adm-fade`). |
+| Sheets | Slide up (300ms) and down (200ms, accelerating). On phones a grabber lets you swipe down: the sheet follows the finger, resists upward, settles back with a spring, and closes past 120px or on a quick flick. |
+| Toasts | Rise 12px and scale from 0.96 above the tab bar; gone after 3.5s. |
+| Expand/collapse (`adm-collapse`) | Grid rows 0fr → 1fr (200ms); iOS has no `interpolate-size` yet. |
+| Charts | Draw in once (400–600ms); breakdown bars grow from the left, 50ms apart. |
+
+Under reduced motion nothing travels or scales: entrances, pops, the pill, breathing and the press are off, and sheets, menus and popovers appear in 1ms. Colour changes and the toast's fade stay, so a tap still visibly does something.
 
 ## 5. Rules
 

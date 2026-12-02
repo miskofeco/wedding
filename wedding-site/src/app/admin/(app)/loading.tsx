@@ -4,7 +4,7 @@ import { Bone, CardBone, LinesBone, SkeletonPage } from "@/components/admin/Skel
 export default function OverviewLoading() {
   return (
     <SkeletonPage title="Prehľad" actions={1}>
-      <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6">
+      <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 2xl:grid-cols-6">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className={i === 0 ? "flex min-h-38 flex-col gap-3 rounded-xl bg-sidebar p-4" : "flex min-h-38 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/[0.07]"}>
             <div className="flex items-start justify-between">

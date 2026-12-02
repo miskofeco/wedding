@@ -174,7 +174,7 @@ export default async function OverviewPage() {
         </Notice>
       )}
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6" aria-label="Súhrn">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 2xl:grid-cols-6" aria-label="Súhrn">
         <Stat
           lead
           label="Prídu"
