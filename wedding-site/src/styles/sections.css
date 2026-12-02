@@ -486,7 +486,7 @@ html:has(.photo-viewer[open]) { overflow: hidden; }
 }
 
 /* ===== stay ===== */
-.stay { position: relative; overflow: clip; padding: var(--section-pad) 0; background: var(--sage); color: var(--white); }
+.stay { position: relative; overflow: clip; padding: var(--section-pad) 0; background: var(--sage); }
 .stay__grid { display: grid; grid-template-columns: 1fr 1.1fr; align-items: start; gap: clamp(32px, 6vw, 96px); }
 .stay__copy { display: grid; align-content: start; gap: 18px; }
 .stay__lantern { width: clamp(110px, 12vw, 170px); margin-bottom: 8px; }
@@ -520,7 +520,6 @@ html:has(.photo-viewer[open]) { overflow: hidden; }
 .faq details:nth-child(3n + 2) { --c: var(--peony); }
 .faq details:nth-child(3n) { --c: var(--sage); }
 .faq details[open] { background: var(--c); }
-.faq details:nth-child(3n + 2)[open], .faq details:nth-child(3n)[open] { color: var(--white); }
 .faq summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; cursor: pointer; list-style: none; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.1rem, 1rem + 0.5vw, 1.4rem); border-radius: inherit; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after { content: "+"; flex: none; font-family: var(--font-text); font-weight: 400; font-size: 28px; line-height: 1; transition: transform var(--t-hover) var(--ease-out); }
@@ -537,7 +536,7 @@ html:has(.photo-viewer[open]) { overflow: hidden; }
 @media (max-width: 900px) { .faq .wrap { grid-template-columns: 1fr; } }
 
 /* ===== rsvp call to action ===== */
-.rsvp { position: relative; overflow: hidden; padding: clamp(72px, 10vw, 160px) 0; background: var(--peony); color: var(--white); }
+.rsvp { position: relative; overflow: hidden; padding: clamp(72px, 10vw, 160px) 0; background: var(--peony); }
 .rsvp__envelope { position: absolute; right: -8%; bottom: -18%; width: clamp(260px, 36vw, 560px); transform: translateY(var(--px, 0px)) rotate(-8deg); pointer-events: none; }
 .rsvp .wrap { position: relative; display: grid; justify-items: start; gap: 22px; max-width: 900px; }
 .rsvp h2 { font-size: clamp(3rem, 1.6rem + 6vw, 7.5rem); }
@@ -545,7 +544,7 @@ html:has(.photo-viewer[open]) { overflow: hidden; }
 @media (max-width: 760px) { .rsvp { padding-bottom: 220px; } .rsvp__envelope { width: 240px; right: -70px; bottom: -60px; } }
 
 /* ===== closing ===== */
-.close { position: relative; display: grid; justify-items: center; gap: 10px; overflow: hidden; padding: clamp(56px, 9vw, 130px) var(--gutter) 40px; background: var(--sage); color: var(--white); border-top: 2px solid var(--ink); text-align: center; }
+.close { position: relative; display: grid; justify-items: center; gap: 10px; overflow: hidden; padding: clamp(56px, 9vw, 130px) var(--gutter) 40px; background: var(--sage); border-top: 2px solid var(--ink); text-align: center; }
 .close .corner { right: -5%; top: 4%; transform: rotate(-8deg); }
 .close__garland { width: clamp(160px, 22vw, 300px); }
 .close__thanks { font-family: var(--font-display); font-weight: 500; font-size: clamp(1.3rem, 1rem + 1.4vw, 2rem); }
@@ -593,24 +592,23 @@ html:has(.photo-viewer[open]) { overflow: hidden; }
 .journey { position: relative; overflow: hidden; padding: var(--section-pad) 0; background: var(--butter); }
 .journey__head { display: grid; gap: 16px; max-width: 62ch; margin-bottom: clamp(20px, 3vw, 40px); }
 .journey { --sweep: var(--white); }
-.journey__map { margin: 0 auto; max-width: 1560px; padding: 0 clamp(0px, 2vw, 32px); }
+.journey__map { margin: 0 auto; max-width: 1240px; padding: 0 clamp(0px, 2vw, 32px); }
 .map { display: block; width: 100%; height: auto; overflow: hidden; }
-.map__river { fill: none; stroke: var(--blue); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round; }
+.map__river { fill: none; stroke: var(--map-water); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round; }
 .map__note--river { font-style: italic; }
-.map__pond { fill: var(--blue); }
-/* the land around the route: woods, villages and Vranov as grey plans, signposts for the villages, the Ondava and Domaša; quieter than anything on top */
-.journey { --plan: #a9a496; --place: #5e5a51; --sign: oklch(0.5 0.1 252); --asphalt: #4a4843; }
-.map__trees { fill: var(--sage); }
-.map__plans { fill: var(--plan); }
-.map__water { fill: var(--blue); }
+.map__pond { fill: var(--map-water); }
+/* the land around the route: woods, villages and Vranov as grey plans, signposts for the villages, the Ondava and Domaša; quieter than anything on top (tokens.css) */
+.map__trees { fill: var(--map-woods); }
+.map__plans { fill: var(--map-plan); }
+.map__water { fill: var(--map-water); }
 .map__river--minor { stroke-width: 12; }
 .map__sign { fill: var(--ink); }
-.map__place { font-family: var(--font-text); font-size: 20px; font-style: italic; fill: var(--place); }
+.map__place { font-family: var(--font-text); font-size: 20px; font-style: italic; fill: var(--map-place); }
 /* parking at the barn: the blue road sign with its white inner edge */
-.map__parking rect { fill: var(--sign); }
+.map__parking rect { fill: var(--map-sign); }
 .map__parking .map__parking-edge { fill: none; stroke: var(--white); stroke-width: 2.5; }
 .map__parking text { font-family: var(--font-text); font-weight: 700; font-size: 34px; fill: var(--white); }
-.map__road-band { fill: none; stroke: var(--asphalt); stroke-width: 30; stroke-linecap: round; }
+.map__road-band { fill: none; stroke: var(--map-road); stroke-width: 30; stroke-linecap: round; }
 .map__road { fill: none; stroke: var(--white); stroke-width: 3; stroke-dasharray: 10 12; stroke-linecap: round; }
 .map__road-band--minor { stroke-width: 18; }
 .map__road--minor { stroke-width: 2; stroke-dasharray: 6 9; }
@@ -631,8 +629,7 @@ html:has(.photo-viewer[open]) { overflow: hidden; }
 .map__hit { fill: transparent; stroke: transparent; stroke-width: 4; stroke-dasharray: 8 10; transition: stroke var(--t-hover); }
 .map a { cursor: pointer; outline: none; }
 .map a:focus-visible .map__hit { stroke: var(--ink); }
-.journey__map { max-width: 1240px; }
-.map__lm { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 400ms var(--ease-out); }
+.map__lm { transform-box: fill-box; transform-origin: 50% 100%; transition: transform var(--t-nudge) var(--ease-out); }
 .map a:focus-visible .map__lm { transform: translateY(-8px) rotate(-2deg); }
 /* A landmark and its legend entry answer each other (data-stop): hovering either lifts the drawing,
    outlines it, pops its pin and its legend dot. Focus does the same for keyboard users. */

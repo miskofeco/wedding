@@ -30,7 +30,7 @@
 /* hover inverts on a mouse; on touch the press inverts instead, so nothing stays inverted after a tap */
 @media (hover: hover) {
   .btn:hover { background-size: 100% 100%; color: var(--white); }
-  .btn--solid:hover { background: #000; }
+  .btn--solid:hover { background: var(--ink-deep); }
 }
 @media (hover: none) {
   .btn:not([disabled], [aria-disabled="true"]):active { background: var(--ink); color: var(--white); }
