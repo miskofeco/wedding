@@ -11,27 +11,35 @@ import { missed, type StoreResult } from "./answers";
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-function toInvite(r: DatabaseRow): Invite {
-  let members: string[] = [];
+/** A JSON list of names (text in SQLite, jsonb in Postgres); a broken cell reads as none. */
+function names(v: unknown): string[] {
   try {
-    const parsed = Array.isArray(r.members) ? r.members : JSON.parse(str(r.members));
-    if (Array.isArray(parsed)) members = parsed.map(String);
+    const parsed = Array.isArray(v) ? v : JSON.parse(str(v) || "[]");
+    return Array.isArray(parsed) ? parsed.map(String) : [];
   } catch {
-    // a broken cell reads as no names
+    return [];
   }
+}
+
+function toInvite(r: DatabaseRow): Invite {
+  const members = names(r.members);
+  const expected = Number(r.expected) || 1;
   return {
     id: str(r.id),
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
     household: str(r.household),
     members,
-    expected: Number(r.expected) || 1,
+    expected,
     side: isSide(r.side) ? r.side : "both",
     group: str(r.grp),
     contact: str(r.contact),
     note: str(r.note),
     remindedAt: str(r.reminded_at) || null,
     sheetPending: Number(r.sheet_pending) === 1,
+    potential: Number(r.potential) === 1,
+    potentialMembers: names(r.potential_members).filter((m) => members.includes(m)),
+    potentialSlots: Math.min(Math.max(0, Math.floor(Number(r.potential_slots) || 0)), Math.max(0, expected - members.length)),
   };
 }
 
@@ -53,7 +61,10 @@ export function listInvites() {
   });
 }
 
-const args = (i: InviteInput) => [i.household, JSON.stringify(i.members), i.expected, i.side, i.group, i.contact, i.note];
+const args = (i: InviteInput) => [
+  i.household, JSON.stringify(i.members), i.expected, i.side, i.group, i.contact, i.note,
+  i.potential ? 1 : 0, JSON.stringify(i.potentialMembers), i.potentialSlots,
+];
 
 /**
  * Adds invitations; the ids of those added. `skipExisting` leaves out a household already listed under the
@@ -69,8 +80,9 @@ export function createInvites(items: InviteInput[], skipExisting = false) {
     const lock = postgres && skipExisting ? ["LOCK TABLE invites IN SHARE ROW EXCLUSIVE MODE"] : [];
     const res = await (await db()).batch(
       [...lock, ...items.map((i, n) => ({
-        sql: `INSERT INTO invites (id, created_at, updated_at, household, members, expected, side, grp, contact, note)
-              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        sql: `INSERT INTO invites (id, created_at, updated_at, household, members, expected, side, grp, contact, note,
+                potential, potential_members, potential_slots)
+              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
               WHERE ? = 0 OR NOT EXISTS (SELECT 1 FROM invites WHERE household = ? AND deleted_at IS NULL)`,
         args: [ids[n], now, now, ...args(i), skipExisting ? 1 : 0, i.household],
       }))],
@@ -86,9 +98,22 @@ export function updateInvite(id: string, i: InviteInput, expected: string) {
     if (!validPostgresVersion(expected)) return missed("invites", id);
     const res = await (await db()).execute({
       sql: `UPDATE invites SET household = ?, members = ?, expected = ?, side = ?, grp = ?, contact = ?, note = ?,
-            updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+            potential = ?, potential_members = ?, potential_slots = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
             WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
       args: [...args(i), nowIso(), id, expected],
+    });
+    return res.rowsAffected ? { ok: true, data: true } : missed("invites", id);
+  });
+}
+
+/** Moves an invitation between the potential and the active ones, if unchanged since `expected` (its `updatedAt`). */
+export function setInvitePotential(id: string, potential: boolean, expected: string) {
+  return guarded("potential", async () => {
+    if (!validPostgresVersion(expected)) return missed("invites", id);
+    const res = await (await db()).execute({
+      sql: `UPDATE invites SET potential = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+            WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
+      args: [potential ? 1 : 0, nowIso(), id, expected],
     });
     return res.rowsAffected ? { ok: true, data: true } : missed("invites", id);
   });

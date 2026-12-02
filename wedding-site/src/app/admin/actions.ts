@@ -9,11 +9,11 @@ import { dbConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/limit";
 import { parseRsvp } from "@/lib/rsvp";
 import { createAnswer, deleteAnswer, setAnswerInvite, updateAnswer, type StoreResult } from "@/lib/answers";
-import { createInvites, deleteInvite, listInvites, markReminded, updateInvite } from "@/lib/invites";
+import { createInvites, deleteInvite, listInvites, markReminded, setInvitePotential, updateInvite } from "@/lib/invites";
 import { check, resetContent, saveContent } from "@/lib/content";
 import { syncPending, type SyncResult } from "@/lib/mirror";
 import { postgresConfigured } from "@/lib/postgres";
-import { fold, INVITE_LIMITS, isSide, parseBulk, parseInvite } from "@/lib/records";
+import { fold, INVITE_LIMITS, isSide, parseBulk, parseInvite, potentialPlaces } from "@/lib/records";
 import { CONTENT_KEYS, type ContentKey } from "@/lib/site-content";
 import type { AdminFormState, ContentFormState, InviteFormState, LoginState } from "@/lib/admin";
 
@@ -179,8 +179,14 @@ export async function addToInvite(_prev: InviteFormState, form: FormData): Promi
   if (members.length > INVITE_LIMITS.members) return { status: "error", errors: {}, message: `Na pozvánke môže byť najviac ${INVITE_LIMITS.members} mien.`, at: stamp() };
   const grow = form.get("grow") === "1" ? added.length : 0;
   const expected = Math.min(INVITE_LIMITS.expectedMax, Math.max(inv.expected + grow, members.length));
-  const { household, side, group, contact, note } = inv;
-  const result = await updateInvite(inv.id, { household, members, expected, side, group, contact, note }, inv.updatedAt);
+  const { household, side, group, contact, note, potential, potentialMembers } = inv;
+  // A name that fills a place without one takes a potential place only once no sure one is left.
+  const potentialSlots = Math.min(inv.potentialSlots, expected - members.length);
+  const result = await updateInvite(
+    inv.id,
+    { household, members, expected, side, group, contact, note, potential, potentialMembers, potentialSlots },
+    inv.updatedAt,
+  );
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };
@@ -199,6 +205,7 @@ export async function addInvitesInBulk(_prev: InviteFormState, form: FormData): 
     side,
     typeof group === "string" ? group.trim() : "",
     current.data.map((i) => i.household),
+    form.get("potential") === "1",
   );
   const already = skipped.length ? ` Už v zozname, preskočené: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ` a ďalšie (${skipped.length - 5})` : ""}.` : "";
   if (items.length === 0)
@@ -224,6 +231,24 @@ export async function toggleReminded(_prev: InviteFormState, form: FormData): Pr
   const inviteId = id(form);
   if (!inviteId) return { status: "error", errors: {}, message: "Chýba ID pozvánky.", at: stamp() };
   const result = await markReminded(inviteId, form.get("reminded") === "yes");
+  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+/** Moves an invitation to the potential ones (`potential=1`) or back to the active ones. */
+export async function moveInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
+  await requireAdmin();
+  const inviteId = id(form);
+  if (!inviteId) return { status: "error", errors: {}, message: "Chýba ID pozvánky.", at: stamp() };
+  const potential = form.get("potential") === "1";
+  let result: StoreResult<boolean> = await setInvitePotential(inviteId, potential, version(form));
+  if (result.ok && !potential) {
+    // Moved to the active ones with nobody sure on it: everyone on it is now invited.
+    const current = await listInvites();
+    const inv = current.ok ? current.data.find((i) => i.id === inviteId) : undefined;
+    if (inv && potentialPlaces(inv) >= inv.expected) result = await updateInvite(inv.id, { ...inv, potentialMembers: [], potentialSlots: 0 }, inv.updatedAt);
+  }
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };

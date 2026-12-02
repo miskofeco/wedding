@@ -9,7 +9,7 @@ process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 delete process.env.RSVP_SHEET_URL;
 delete process.env.RSVP_SHEET_SECRET;
 const { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, updateAnswer } = await import("../src/lib/answers.ts");
-const { createInvites, deleteInvite, listInvites, markReminded, updateInvite } = await import("../src/lib/invites.ts");
+const { createInvites, deleteInvite, listInvites, markReminded, setInvitePotential, updateInvite } = await import("../src/lib/invites.ts");
 const { syncPending } = await import("../src/lib/mirror.ts");
 const { db, migrate } = await import("../src/lib/db.ts");
 
@@ -45,7 +45,7 @@ test("with no Sheet, a deleted answer leaves the database on the next sync", asy
 
 test("with no Sheet, a deleted invitation leaves the database on the next sync", async () => {
   const created = await createInvites([
-    { household: "Testovci", members: ["Test Hosť"], expected: 1, side: "both", group: "", contact: "", note: "" },
+    { household: "Testovci", members: ["Test Hosť"], expected: 1, side: "both", group: "", contact: "", note: "", potential: false, potentialMembers: [], potentialSlots: 0 },
   ]);
   assert.ok(created.ok);
   assert.ok((await deleteInvite(created.data[0])).ok);
@@ -64,7 +64,7 @@ test("with no Sheet, rows that weren't deleted stay and keep waiting for one", a
   assert.equal(Number(rows[0].sheet_pending), 1);
 });
 
-const invite = { household: "Skúškovci", members: ["Prvý Skúška", "Druhá Skúška"], expected: 2, side: "both" as const, group: "", contact: "", note: "" };
+const invite = { household: "Skúškovci", members: ["Prvý Skúška", "Druhá Skúška"], expected: 2, side: "both" as const, group: "", contact: "", note: "", potential: false, potentialMembers: [], potentialSlots: 0 };
 const findAnswer = async (id: string) => {
   const listed = await listAnswers();
   assert.ok(listed.ok);
@@ -234,6 +234,26 @@ test("an edit made to an older version is refused, not saved over the newer one"
   await new Promise((r) => setTimeout(r, 2));
   assert.ok((await updateInvite(inviteId, { ...invite, household: "Súperiaci", note: "prvá" }, at)).ok);
   assert.deepEqual(await updateInvite(inviteId, { ...invite, household: "Súperiaci", note: "druhá" }, at), { ok: false, error: "conflict" });
+});
+
+test("potential invitations and people are stored and moved between the tables", async () => {
+  const made = await createInvites([{ ...invite, household: "Možnovci", expected: 3, potentialMembers: ["Druhá Skúška"], potentialSlots: 1 }]);
+  assert.ok(made.ok);
+  const [inviteId] = made.data;
+  const find = async () => {
+    const listed = await listInvites();
+    assert.ok(listed.ok);
+    return listed.data.find((i) => i.id === inviteId)!;
+  };
+  const saved = await find();
+  assert.deepEqual([saved.potential, saved.potentialMembers, saved.potentialSlots], [false, ["Druhá Skúška"], 1]);
+  await new Promise((r) => setTimeout(r, 2));
+  assert.ok((await setInvitePotential(inviteId, true, saved.updatedAt)).ok);
+  const moved = await find();
+  assert.equal(moved.potential, true);
+  assert.deepEqual(await setInvitePotential(inviteId, false, saved.updatedAt), { ok: false, error: "conflict" });
+  assert.ok((await setInvitePotential(inviteId, false, moved.updatedAt)).ok);
+  assert.equal((await find()).potential, false);
 });
 
 test("a bulk list sent twice at once adds each household once", async () => {

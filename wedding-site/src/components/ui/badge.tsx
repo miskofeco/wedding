@@ -28,6 +28,8 @@ const badgeVariants = cva(
         both: "bg-neutral-soft text-foreground",
         info: "bg-info-soft text-foreground",
         review: "bg-review-soft text-foreground",
+        // Potential people: peony with a dashed edge, apart from the declined/bride peony tints.
+        potential: "border-dashed border-potential/70 bg-potential-soft text-foreground",
       },
     },
     defaultVariants: {

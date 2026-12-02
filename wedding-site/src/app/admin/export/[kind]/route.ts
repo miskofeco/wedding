@@ -2,7 +2,7 @@ import { site } from "@/content";
 import { isAdmin } from "@/lib/auth";
 import { listAnswers } from "@/lib/answers";
 import { listInvites } from "@/lib/invites";
-import { looksLikeAllergy, resolveGuests, SIDES, slovakDay, stayUnits, toCsv } from "@/lib/records";
+import { invitedPlaces, looksLikeAllergy, resolveGuests, SIDES, slovakDay, stayUnits, toCsv } from "@/lib/records";
 import { formatStamp } from "@/components/admin/format";
 
 const STATUS = { coming: "príde", declined: "nepríde", waiting: "čaká sa" } as const;
@@ -46,13 +46,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       break;
     case "pozvani":
       rows = [
-        ["Domácnosť", "Mená", "Pozvaných", "Strana", "Skupina", "Stav", "Prídu", "Kontakt", "Poznámka", "Pripomenuté"],
+        ["Domácnosť", "Mená", "Pozvaných", "Potenciálni", "Strana", "Skupina", "Stav", "Prídu", "Kontakt", "Poznámka", "Pripomenuté"],
         ...invites.map((x) => {
           const st = g.invites[x.id];
           return [
             x.household,
-            x.members.join(", "),
-            x.expected,
+            x.members.map((m) => (!x.potential && x.potentialMembers.includes(m) ? `${m} (možno)` : m)).join(", "),
+            invitedPlaces(x, st.coming),
+            x.potential ? `celá pozvánka (${x.expected})` : x.expected - invitedPlaces(x, st.coming),
             SIDES[x.side],
             x.group,
             STATUS[st.status],

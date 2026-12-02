@@ -14,7 +14,7 @@ process.env.SITE_VARIANT = "test";
 
 test("Postgres preserves RSVP retries, edit versions, invite matching and role isolation", async (t) => {
   const suffix = randomUUID();
-  const household = { household: `Test household ${suffix}`, members: ["Kontrolná Osoba"], expected: 1, side: "both", group: "", contact: "", note: "" } as const;
+  const household = { household: `Test household ${suffix}`, members: ["Kontrolná Osoba"], expected: 1, side: "both" as const, group: "", contact: "", note: "", potential: false, potentialMembers: [] as string[], potentialSlots: 0 };
   const inviteInput = { ...household, members: [...household.members] };
   const reply = { name: "Kontrolná Osoba", attending: true, guests: 1, party: ["Kontrolná Osoba"], kids: [false], diets: ["bez mlieka"], stay: "yes", dietary: "", message: "" } as const;
   const answer = { ...reply, party: [...reply.party], kids: [...reply.kids], diets: [...reply.diets] };

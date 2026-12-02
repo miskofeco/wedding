@@ -71,6 +71,10 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE answers ADD COLUMN diets TEXT NOT NULL DEFAULT '[]'",
   // Non-binding interest in the guesthouse held for guests: 'yes', 'no' or '' (not answered).
   "ALTER TABLE answers ADD COLUMN stay TEXT NOT NULL DEFAULT ''",
+  // Potential invitations and people (records.ts `Invite`): left out of the counts until confirmed.
+  "ALTER TABLE invites ADD COLUMN potential INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE invites ADD COLUMN potential_members TEXT NOT NULL DEFAULT '[]'",
+  "ALTER TABLE invites ADD COLUMN potential_slots INTEGER NOT NULL DEFAULT 0",
 ];
 
 let client: Promise<Client> | null = null;

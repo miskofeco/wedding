@@ -55,6 +55,9 @@
   --color-review-soft: var(--review-soft);
   --color-neutral-soft: var(--neutral-soft);
   --color-highlight: var(--highlight);
+  /* Potential guests: not counted until confirmed. A stronger peony than declined-soft, always with a dashed edge or an icon. */
+  --color-potential: var(--potential);
+  --color-potential-soft: var(--potential-soft);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -105,6 +108,8 @@
   --review-soft: color-mix(in srgb, var(--apricot) 30%, #fff);
   --neutral-soft: color-mix(in srgb, var(--linen) 40%, #fff);
   --highlight: color-mix(in srgb, var(--ivory) 70%, #fff);
+  --potential: #9e4658;
+  --potential-soft: color-mix(in srgb, var(--peony) 62%, #fff);
 }
 
 /* The guest site's base.css loads on every page and is unlayered, so it would beat

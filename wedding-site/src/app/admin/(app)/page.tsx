@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { site } from "@/content";
 import { readContent } from "@/lib/content";
-import { daysUntil, looksLikeAllergy, repliesByDay } from "@/lib/records";
+import { daysUntil, invitedPlaces, looksLikeAllergy, repliesByDay } from "@/lib/records";
 import { formatDay, plural, ago } from "@/components/admin/format";
 import { Icon, type IconName } from "@/components/admin/Icon";
 import { Initials } from "@/components/admin/Initials";
@@ -26,6 +26,8 @@ function Stat({
   value,
   meta,
   lead,
+  className,
+  tileClassName,
   children,
 }: {
   label: string;
@@ -33,15 +35,17 @@ function Stat({
   value: React.ReactNode;
   meta?: React.ReactNode;
   lead?: boolean;
+  className?: string;
+  tileClassName?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <Card className={cn("gap-3", lead && "bg-sidebar text-sidebar-accent-foreground ring-0")}>
+    <Card className={cn("gap-3", lead && "bg-sidebar text-sidebar-accent-foreground ring-0", className)}>
       <CardHeader>
         <CardDescription className={cn("text-[0.8125rem] font-medium", lead && "text-sidebar-foreground")}>{label}</CardDescription>
         <CardTitle className="font-heading text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums lining-nums md:text-5xl">{value}</CardTitle>
         <CardAction>
-          <IconTile name={icon} className={cn("size-8 rounded-[10px]", lead && "bg-sidebar-accent text-sidebar-ring")} />
+          <IconTile name={icon} className={cn("size-8 rounded-[10px]", lead && "bg-sidebar-accent text-sidebar-ring", tileClassName)} />
         </CardAction>
       </CardHeader>
       {(meta || children) && (
@@ -123,7 +127,9 @@ export default async function OverviewPage() {
   const left = deadline ? daysUntil(deadline) : null;
   const replyRate = s.invitedHouseholds ? Math.round(((s.invitedHouseholds - s.waitingHouseholds) / s.invitedHouseholds) * 100) : null;
   const g = board.guests;
-  const waiting = board.invites.filter((i) => g.invites[i.id]?.status === "waiting");
+  const waiting = board.invites.filter((i) => !i.potential && g.invites[i.id]?.status === "waiting");
+  const onPotentialInvites = board.invites.reduce((n, i) => n + (i.potential ? i.expected : 0), 0);
+  const onActiveInvites = s.potentialPeople - onPotentialInvites;
   const answerById = new Map(board.answers.map((a) => [a.id, a]));
   const inviteById = new Map(board.invites.map((i) => [i.id, i]));
   const reviews = g.reviews.map((r) => ({ kind: r.kind, ...describeReview(r, answerById, inviteById) }));
@@ -160,7 +166,7 @@ export default async function OverviewPage() {
         </Notice>
       )}
 
-      <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4" aria-label="Súhrn">
+      <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5 [&>:last-child:nth-child(odd)]:max-xl:col-span-2" aria-label="Súhrn">
         <Stat
           lead
           label="Prídu"
@@ -248,6 +254,31 @@ export default async function OverviewPage() {
             meta={<Link href="/admin/obsah/udaje">Nastaviť termín</Link>}
           />
         )}
+        <Stat
+          label="Potenciálni"
+          icon="userQuestion"
+          value={s.potentialPeople}
+          className="bg-potential-soft ring-potential/35"
+          tileClassName="bg-card/70 text-potential"
+          meta={
+            s.potentialPeople > 0 ? (
+              <>
+                <span className="block text-foreground/75">Nerátajú sa do počtov ani rozdelení.</span>
+                <Link href="/admin/pozvani#potential-h">
+                  {[
+                    s.potentialHouseholds > 0 &&
+                      `${onPotentialInvites} na ${s.potentialHouseholds} ${plural(s.potentialHouseholds, ["potenciálnej pozvánke", "potenciálnych pozvánkach", "potenciálnych pozvánkach"])}`,
+                    onActiveInvites > 0 && `${onActiveInvites} na aktívnych`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Link>
+              </>
+            ) : (
+              <span className="text-foreground/75">Ľudia, ktorých ešte len zvažujete. Nerátajú sa do počtov.</span>
+            )
+          }
+        />
       </section>
 
       {reviews.length > 0 && (
@@ -353,7 +384,7 @@ export default async function OverviewPage() {
           action={waiting.length > 0 ? <PanelLink href="/admin/pozvani?stav=caka">Pripomenúť</PanelLink> : undefined}
         >
           <CardContent>
-            {board.invites.length === 0 ? (
+            {s.invitedHouseholds === 0 ? (
               <EmptyLine>
                 <Link href="/admin/pozvani" className="font-medium text-foreground underline underline-offset-3">
                   Pridajte pozvaných
@@ -373,7 +404,7 @@ export default async function OverviewPage() {
                       meta={i.remindedAt ? `pripomenuté ${ago(i.remindedAt)}` : i.members.length ? i.members.join(", ") : "ešte nepripomenuté"}
                       end={
                         <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                          {i.expected} {plural(i.expected, ["osoba", "osoby", "osôb"])}
+                          {invitedPlaces(i)} {plural(invitedPlaces(i), ["osoba", "osoby", "osôb"])}
                         </span>
                       }
                     />

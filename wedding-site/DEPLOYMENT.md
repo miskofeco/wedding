@@ -46,7 +46,7 @@ Enter secrets directly in Vercel. Never commit them or use a `NEXT_PUBLIC_` pref
 
 ## Connect both sites to Supabase
 
-1. Use the `baskamisko` Supabase project (`dmsalpxewsfmuhtixiey`). The [SQL migration](supabase/migrations/20261201202829_wedding_postgres.sql) creates `wedding_public` and `wedding_test`, four RLS-enabled tables for each, and a role per site. The schema was applied through the dashboard SQL Editor. If managing it later with the CLI, link to `baskamisko`, then record the already-applied migration with `npx supabase@3.5.0 migration repair 20261201202829 --status applied --remote` before using `db push`.
+1. Use the `baskamisko` Supabase project (`dmsalpxewsfmuhtixiey`). The [SQL migration](supabase/migrations/20261201202829_wedding_postgres.sql) creates `wedding_public` and `wedding_test`, four RLS-enabled tables for each, and a role per site. The schema was applied through the dashboard SQL Editor. If managing it later with the CLI, link to `baskamisko`, then record the already-applied migration with `npx supabase@3.5.0 migration repair 20261201202829 --status applied --remote` before using `db push`. Later migrations in `supabase/migrations/` (e.g. [potential invitations](supabase/migrations/20261202120000_potential_invites.sql)) must be applied to both schemas the same way **before** deploying the code that needs them; the invitation forms fail to save until then.
 2. In [Supabase Connect](https://supabase.com/dashboard/project/dmsalpxewsfmuhtixiey), copy the **Session pooler** settings for an operator connection. Download the [Supabase root certificate](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) and use `psql` with the existing project database password.
 
    ```bash

@@ -37,10 +37,30 @@ export interface Invite {
   note: string;
   remindedAt: string | null;
   sheetPending: boolean;
+  /** Not sure yet whether to invite them: the whole invitation stays out of every count until moved to the active ones. */
+  potential: boolean;
+  /** Names on the invitation (from `members`) not sure to come along, e.g. a partner the couple may not bring. */
+  potentialMembers: string[];
+  /** Places without a name that are not sure yet; at most `expected - members.length`. */
+  potentialSlots: number;
 }
 
 /** What the invite form edits. */
-export type InviteInput = Pick<Invite, "household" | "members" | "expected" | "side" | "group" | "contact" | "note">;
+export type InviteInput = Pick<
+  Invite,
+  "household" | "members" | "expected" | "side" | "group" | "contact" | "note" | "potential" | "potentialMembers" | "potentialSlots"
+>;
+
+/** Places on an invitation that are only potential (all of them on a potential invitation). */
+export const potentialPlaces = (i: Pick<Invite, "potential" | "potentialMembers" | "potentialSlots" | "expected">) =>
+  i.potential ? i.expected : Math.min(i.expected, i.potentialMembers.length + i.potentialSlots);
+
+/**
+ * Places counted as invited: the sure ones, plus potential ones a reply has filled
+ * (a potential guest who answers is real). None on a potential invitation.
+ */
+export const invitedPlaces = (i: Invite, coming = 0) =>
+  i.potential ? 0 : Math.max(i.expected - potentialPlaces(i), Math.min(i.expected, coming));
 
 /** The groups the invite form offers. Older invites may hold other values; the form keeps those. */
 export const INVITE_GROUPS = ["Rodina", "Práca", "Kamaráti", "Známi"] as const;
@@ -54,6 +74,7 @@ const line = (v: FormDataEntryValue | null, max: number) =>
 export function parseInvite(form: FormData):
   | { ok: true; invite: InviteInput }
   | { ok: false; errors: Partial<Record<keyof InviteInput, string>> } {
+  // Potential names and places come as `potentialMember` (a name from the rows) and `potentialSlots`; `potential=1` marks the whole invitation.
   const household = line(form.get("household"), INVITE_LIMITS.household + 1);
   const members = form
     .getAll("member")
@@ -71,6 +92,19 @@ export function parseInvite(form: FormData):
   else if (expected < members.length)
     errors.expected = `Na pozvánke je ${members.length} mien. Zvýšte počet, alebo mená skráťte.`;
   if (!isSide(side)) errors.side = "Vyberte stranu.";
+  const potential = form.get("potential") === "1";
+  // Matched by name, not by row: empty and repeated rows are dropped above.
+  const marked = new Set(form.getAll("potentialMember").map((m) => fold(line(m, INVITE_LIMITS.household))));
+  const potentialMembers = members.filter((m) => marked.has(fold(m)));
+  const slotsRaw = line(form.get("potentialSlots"), 3);
+  const potentialSlots = slotsRaw === "" ? 0 : Number.parseInt(slotsRaw, 10);
+  if (!errors.expected) {
+    const free = expected - members.length;
+    if (!Number.isInteger(potentialSlots) || potentialSlots < 0 || potentialSlots > free)
+      errors.potentialSlots = free > 0 ? `Potenciálnych miest bez mena môže byť najviac ${free}.` : "Na pozvánke nie sú miesta bez mena.";
+    else if (!potential && potentialMembers.length + potentialSlots >= expected)
+      errors.potentialSlots = "Aspoň jeden človek musí byť istý. Ak nie je nikto, označte celú pozvánku ako potenciálnu.";
+  }
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
@@ -82,6 +116,9 @@ export function parseInvite(form: FormData):
       group: line(form.get("group"), INVITE_LIMITS.group),
       contact: line(form.get("contact"), INVITE_LIMITS.contact),
       note: line(form.get("note"), INVITE_LIMITS.note),
+      potential,
+      potentialMembers,
+      potentialSlots,
     },
   };
 }
@@ -93,7 +130,7 @@ export function parseInvite(form: FormData):
  * the members and the household is the first name. A household already in
  * `existing`, or twice in the text, is skipped.
  */
-export function parseBulk(text: string, side: Side, group: string, existing: string[] = []): { items: InviteInput[]; skipped: string[] } {
+export function parseBulk(text: string, side: Side, group: string, existing: string[] = [], potential = false): { items: InviteInput[]; skipped: string[] } {
   const known = new Set(existing.map(nameKey));
   const skipped: string[] = [];
   const items = text
@@ -114,6 +151,9 @@ export function parseBulk(text: string, side: Side, group: string, existing: str
         group: group.slice(0, INVITE_LIMITS.group),
         contact: "",
         note: "",
+        potential,
+        potentialMembers: [],
+        potentialSlots: 0,
       };
     })
     .filter((i) => {
@@ -377,15 +417,19 @@ export interface Summary {
   /** Households coming that would like the guesthouse, and how many people they are. */
   stayHouseholds: number;
   stayPeople: number;
+  /** Active invitations, and the people counted on them (see `invitedPlaces`). */
   invitedHouseholds: number;
   invitedPeople: number;
+  /** Potential invitations, and potential people: everyone on those, plus potential places still open on active ones. */
+  potentialHouseholds: number;
+  potentialPeople: number;
   waitingHouseholds: number;
   waitingPeople: number;
   /** Answers not linked to any invitation. */
   unlinked: number;
   /** Things to look at (see `Review`). */
   reviews: number;
-  /** People per side; answers without an invitation are counted under `none`. */
+  /** People per side; answers without an invitation are counted under `none`. Potential places are left out. */
   sides: Record<Side | "none", SideSummary>;
   /** People per invite group, counted like `sides`: the form's groups first, then others, then without a group / invitation. */
   groups: (SideSummary & { label: string })[];
@@ -441,20 +485,38 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
   const groups = new Map<string, SideSummary>();
   const groupOf = (label: string) => groups.get(label) ?? groups.set(label, empty()).get(label)!;
   const inviteStatus: Record<InviteStatus, number> = { coming: 0, declined: 0, waiting: 0 };
+  let invitedHouseholds = 0;
+  let invitedPeople = 0;
+  let potentialHouseholds = 0;
+  let potentialPeople = 0;
   for (const inv of invites) {
     const st = g.invites[inv.id];
+    if (inv.potential) {
+      potentialHouseholds++;
+      potentialPeople += inv.expected;
+      // Someone on it replied anyway: those coming still count where they belong.
+      if (st.coming > 0) {
+        sides[inv.side].coming += st.coming;
+        groupOf(inv.group.trim() || NO_GROUP).coming += st.coming;
+      }
+      continue;
+    }
+    const invited = invitedPlaces(inv, st.coming);
+    invitedHouseholds++;
+    invitedPeople += invited;
+    potentialPeople += inv.expected - invited;
     inviteStatus[st.status]++;
     if (st.status === "waiting") {
       waitingHouseholds++;
-      waitingPeople += inv.expected;
+      waitingPeople += invited;
     } else if (st.status === "declined") declinedHouseholds++;
     for (const s of [sides[inv.side], groupOf(inv.group.trim() || NO_GROUP)]) {
-      s.invited += inv.expected;
-      if (st.status === "waiting") s.waiting += inv.expected;
+      s.invited += invited;
+      if (st.status === "waiting") s.waiting += invited;
       else {
         s.coming += st.coming;
         // People invited but not coming: the declined household, or the part of one that won't come.
-        s.declined += Math.max(0, inv.expected - st.coming);
+        s.declined += Math.max(0, invited - st.coming);
       }
     }
   }
@@ -483,8 +545,10 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
     diets: g.people.filter((p) => p.dietary.trim() !== "").length,
     stayHouseholds: staying.length,
     stayPeople: staying.reduce((n, u) => n + u.people, 0),
-    invitedHouseholds: invites.length,
-    invitedPeople: invites.reduce((n, i) => n + i.expected, 0),
+    invitedHouseholds,
+    invitedPeople,
+    potentialHouseholds,
+    potentialPeople,
     waitingHouseholds,
     waitingPeople,
     unlinked: invites.length ? loose.length : 0,

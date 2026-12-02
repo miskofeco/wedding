@@ -65,14 +65,26 @@ function Actions({ pending, label, busy, onCancel }: { pending: boolean; label: 
 }
 
 let rowSeq = 0;
-const row = (value = "") => ({ key: ++rowSeq, value });
+const row = (value = "", maybe = false) => ({ key: ++rowSeq, value, maybe });
+
+/** Whole invitation active or potential. */
+const potentialOptions = [
+  { value: "0", label: "Aktívna" },
+  { value: "1", label: "Potenciálna" },
+] as const;
 
 /**
  * The names on an invitation, one field each. Enter in a name adds the next
- * row (or moves to it); removing a row moves focus to its neighbour.
+ * row (or moves to it); removing a row moves focus to its neighbour. „Možno“
+ * marks a person as potential: posted as `potentialMember` with their name.
  */
-function MemberRows({ initial, error, onCount }: { initial: string[]; error?: string; onCount: (n: number) => void }) {
-  const [rows, setRows] = useState(() => (initial.length ? initial : [""]).map(row));
+function MemberRows({ initial, maybe, error, onCount }: {
+  initial: string[];
+  maybe: string[];
+  error?: string;
+  onCount: (named: number, potential: number) => void;
+}) {
+  const [rows, setRows] = useState(() => (initial.length ? initial : [""]).map((n) => row(n, maybe.includes(n))));
   const list = useRef<HTMLOListElement>(null);
   // The row to focus once the list has rendered (a new row, or the neighbour of a removed one).
   const focusAt = useRef<number | null>(null);
@@ -86,7 +98,8 @@ function MemberRows({ initial, error, onCount }: { initial: string[]; error?: st
   }, [rows]);
   const update = (next: ReturnType<typeof row>[]) => {
     setRows(next);
-    onCount(next.filter((r) => r.value.trim()).length);
+    const named = next.filter((r) => r.value.trim());
+    onCount(named.length, named.filter((r) => r.maybe).length);
   };
   const add = (at = rows.length) => {
     if (rows.length >= INVITE_LIMITS.members) return;
@@ -101,7 +114,10 @@ function MemberRows({ initial, error, onCount }: { initial: string[]; error?: st
   return (
     <FieldSet className="gap-2" data-invalid={error ? true : undefined}>
       <FieldLegend variant="label">Mená na pozvánke</FieldLegend>
-      <FieldDescription className="-mt-1">Každý človek vo vlastnom riadku. Podľa mien sa odpovede priradia k pozvánke samy, aj keď hosť napíše „Barča“ namiesto „Barbora“.</FieldDescription>
+      <FieldDescription className="-mt-1">
+        Každý človek vo vlastnom riadku. Podľa mien sa odpovede priradia k pozvánke samy, aj keď hosť napíše „Barča“ namiesto „Barbora“. „Možno“
+        označí potenciálneho hosťa: do počtov sa zaráta, až keď odpovie, alebo keď označenie zrušíte.
+      </FieldDescription>
       <ol ref={list} className="flex flex-col gap-1.5">
         {rows.map((r, i) => (
           <li key={r.key} className="flex items-center gap-1.5">
@@ -121,6 +137,19 @@ function MemberRows({ initial, error, onCount }: { initial: string[]; error?: st
                 else if (r.value.trim()) add();
               }}
             />
+            {r.maybe && r.value.trim() && <input type="hidden" name="potentialMember" value={r.value} />}
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={r.maybe}
+              aria-label={`${r.value.trim() || `${i + 1}. meno`}: potenciálny hosť`}
+              title="Potenciálny hosť: nezaráta sa, kým to nepotvrdíte"
+              className="shrink-0 border-dashed text-muted-foreground aria-pressed:border-potential aria-pressed:bg-potential-soft aria-pressed:text-foreground"
+              onClick={() => update(rows.map((x, j) => (j === i ? { ...x, maybe: !x.maybe } : x)))}
+            >
+              <Icon name="userQuestion" data-icon="inline-start" />
+              Možno
+            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -144,53 +173,117 @@ function MemberRows({ initial, error, onCount }: { initial: string[]; error?: st
   );
 }
 
-/** Places on the invitation: follows the number of names until set by hand (`value` null). */
-function PlacesField({ p, named, value, onChange, error, invalid }: {
+/** One number with − and + buttons. */
+function Stepper({ id, name, value, min, max, less, more, onChange, invalid }: {
+  id: string;
+  name: string;
+  value: string;
+  min: number;
+  max: number;
+  less: string;
+  more: string;
+  onChange: (v: string) => void;
+  invalid?: object;
+}) {
+  const n = Number.parseInt(value, 10) || 0;
+  const set = (v: number) => onChange(String(Math.min(max, Math.max(min, v))));
+  return (
+    <div className="flex w-fit items-center gap-1.5">
+      <Button type="button" variant="secondary" size="icon" aria-label={less} disabled={n <= min} onClick={() => set(n - 1)}>
+        <Icon name="minus" />
+      </Button>
+      <Input
+        className="w-16 text-center tabular-nums"
+        id={id}
+        name={name}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        {...invalid}
+      />
+      <Button type="button" variant="secondary" size="icon" aria-label={more} disabled={n >= max} onClick={() => set(n + 1)}>
+        <Icon name="plus" />
+      </Button>
+    </div>
+  );
+}
+
+const places = (n: number) => `${n} ${n === 1 ? "miesto" : n > 1 && n < 5 ? "miesta" : "miest"}`;
+
+/**
+ * Places on the invitation: follows the number of names until set by hand (`value` null).
+ * Places without a name can be marked potential (`potentialSlots`).
+ */
+function PlacesField({ p, named, maybeNamed, value, onChange, slots, onSlots, error, slotsError, invalid }: {
   p: string;
   named: number;
+  maybeNamed: number;
   value: string | null;
   onChange: (v: string) => void;
+  slots: string;
+  onSlots: (v: string) => void;
   error: React.ReactNode;
+  slotsError: React.ReactNode;
   invalid: object;
 }) {
   const shown = value ?? String(Math.max(1, named));
   const n = Number.parseInt(shown, 10) || 0;
-  const set = (v: number) => onChange(String(Math.min(INVITE_LIMITS.expectedMax, Math.max(1, v))));
   const free = n - named;
+  const maybe = Math.min(Math.max(0, free), Number.parseInt(slots, 10) || 0);
+  const sure = n - maybeNamed - maybe;
   return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={`${p}-expected`}>Počet miest</FieldLabel>
-      <div className="flex w-fit items-center gap-1.5">
-        <Button type="button" variant="secondary" size="icon" aria-label="O miesto menej" disabled={n <= 1} onClick={() => set(n - 1)}>
-          <Icon name="minus" />
-        </Button>
-        <Input
-          className="w-16 text-center tabular-nums"
+    <>
+      <Field data-invalid={error ? true : undefined}>
+        <FieldLabel htmlFor={`${p}-expected`}>Počet miest</FieldLabel>
+        <Stepper
           id={`${p}-expected`}
           name="expected"
-          type="number"
-          inputMode="numeric"
+          value={shown}
           min={1}
           max={INVITE_LIMITS.expectedMax}
-          value={shown}
-          onChange={(e) => onChange(e.target.value)}
-          {...invalid}
+          less="O miesto menej"
+          more="O miesto viac"
+          onChange={onChange}
+          invalid={invalid}
         />
-        <Button type="button" variant="secondary" size="icon" aria-label="O miesto viac" disabled={n >= INVITE_LIMITS.expectedMax} onClick={() => set(n + 1)}>
-          <Icon name="plus" />
-        </Button>
-      </div>
-      <FieldDescription aria-live="polite">
-        {n < 1
-          ? "Zadajte počet miest."
-          : free > 0
-          ? `${free} ${free === 1 ? "miesto" : free < 5 ? "miesta" : "miest"} bez mena, napríklad pre partnera alebo deti.`
-          : free < 0
-            ? "Menej miest ako mien."
-            : "Presne pre ľudí na pozvánke."}
-      </FieldDescription>
-      {error}
-    </Field>
+        <FieldDescription aria-live="polite">
+          {n < 1
+            ? "Zadajte počet miest."
+            : free > 0
+              ? `${places(free)} bez mena, napríklad pre partnera alebo deti.`
+              : free < 0
+                ? "Menej miest ako mien."
+                : "Presne pre ľudí na pozvánke."}
+          {n >= 1 && maybeNamed + maybe > 0 && ` Do počtov sa zaráta ${sure}, potenciálnych ${maybeNamed + maybe}.`}
+        </FieldDescription>
+        {error}
+      </Field>
+      {free > 0 ? (
+        <Field data-invalid={slotsError ? true : undefined}>
+          <FieldLabel htmlFor={`${p}-slots`}>Z miest bez mena potenciálne</FieldLabel>
+          <Stepper
+            id={`${p}-slots`}
+            name="potentialSlots"
+            value={String(maybe)}
+            min={0}
+            max={free}
+            less="O potenciálne miesto menej"
+            more="O potenciálne miesto viac"
+            onChange={onSlots}
+          />
+          <FieldDescription>Napríklad partner, o ktorom ešte neviete. Nezaráta sa, kým za neho nepríde odpoveď.</FieldDescription>
+          {slotsError}
+        </Field>
+      ) : (
+        <>
+          <input type="hidden" name="potentialSlots" value="0" />
+          {slotsError}
+        </>
+      )}
+    </>
   );
 }
 
@@ -203,7 +296,9 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
   const p = invite ? `i-${invite.id}` : fromAnswer ? `i-from-${fromAnswer.id}` : "i-new";
   const startNames = invite?.members ?? (fromAnswer ? (fromAnswer.attending && fromAnswer.party.length ? fromAnswer.party : [fromAnswer.name]) : []);
   const [named, setNamed] = useState(startNames.length);
+  const [maybeNamed, setMaybeNamed] = useState(invite?.potentialMembers.length ?? 0);
   const [places, setPlaces] = useState<string | null>(invite ? String(invite.expected) : null);
+  const [slots, setSlots] = useState(String(invite?.potentialSlots ?? 0));
   const err = (f: keyof InviteFormState["errors"]) => (state.errors[f] ? <FieldError id={`${p}-${f}-error`}>{state.errors[f]}</FieldError> : null);
   const invalid = (f: keyof InviteFormState["errors"]) =>
     state.errors[f] ? { "aria-invalid": true as const, "aria-describedby": `${p}-${f}-error` } : {};
@@ -245,8 +340,31 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
           <FieldDescription>Ako ju poznáte vy. Hosťom sa nezobrazuje.</FieldDescription>
           {err("household")}
         </Field>
-        <MemberRows initial={startNames} error={state.errors.members} onCount={setNamed} />
-        <PlacesField p={p} named={named} value={places} onChange={setPlaces} error={err("expected")} invalid={invalid("expected")} />
+        <FieldSet className="gap-0">
+          <FieldLegend variant="label">Pozvánka</FieldLegend>
+          <Segmented name="potential" options={potentialOptions} defaultValue={invite?.potential ? "1" : "0"} />
+          <FieldDescription className="mt-2">
+            Potenciálna je v osobitnej tabuľke a jej ľudia sa nerátajú do žiadnych počtov, kým ju nepresuniete medzi aktívne.
+          </FieldDescription>
+        </FieldSet>
+        <MemberRows
+          initial={startNames}
+          maybe={invite?.potentialMembers ?? []}
+          error={state.errors.members}
+          onCount={(n, m) => (setNamed(n), setMaybeNamed(m))}
+        />
+        <PlacesField
+          p={p}
+          named={named}
+          maybeNamed={maybeNamed}
+          value={places}
+          onChange={setPlaces}
+          slots={slots}
+          onSlots={setSlots}
+          error={err("expected")}
+          slotsError={err("potentialSlots")}
+          invalid={invalid("expected")}
+        />
         <FieldSeparator />
         <SidePick value={invite?.side ?? "both"} error={state.errors.side} />
         <Field>
@@ -293,6 +411,10 @@ export function BulkInvites({ groups, onDone }: { groups: string[]; onDone: () =
           {state.errors.household && <FieldError>{state.errors.household}</FieldError>}
         </Field>
         <SidePick value="both" />
+        <FieldSet className="gap-0">
+          <FieldLegend variant="label">Pozvánky</FieldLegend>
+          <Segmented name="potential" options={potentialOptions} defaultValue="0" />
+        </FieldSet>
         <Field>
           <FieldLabel htmlFor="bulk-group">Skupina pre všetkých</FieldLabel>
           <GroupSelect id="bulk-group" groups={groups} />

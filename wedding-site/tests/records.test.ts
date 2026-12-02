@@ -33,6 +33,9 @@ const invite = (over: Partial<Invite>): Invite => ({
   note: "",
   remindedAt: null,
   sheetPending: false,
+  potential: false,
+  potentialMembers: [],
+  potentialSlots: 0,
   ...over,
 });
 
@@ -335,4 +338,60 @@ test("replies by day can be padded with empty days before the first reply", () =
     ],
   );
   assert.equal(repliesByDay([answer({})], new Date("2026-10-20T08:00:00Z"), undefined, 5).length, 18);
+});
+
+test("potential invitations and people stay out of the invited counts", () => {
+  const invites = [
+    // Two firm names, one potential name, one potential place without a name.
+    invite({ members: ["Jana Nováková", "Peter Novák", "Ema Nováková"], expected: 4, potentialMembers: ["Ema Nováková"], potentialSlots: 1 }),
+    // A whole potential invitation.
+    invite({ id: "p", household: "Možnovci", members: [], expected: 3, side: "groom", group: "Rodina", potential: true }),
+    // A plain place without a name counts as usual.
+    invite({ id: "i2", household: "Kováčovci", members: ["Eva Kováčová"], expected: 2, side: "groom" }),
+  ];
+  const s = summarize([], invites);
+  assert.equal(s.invitedHouseholds, 2);
+  assert.equal(s.invitedPeople, 4);
+  assert.equal(s.waitingHouseholds, 2);
+  assert.equal(s.waitingPeople, 4);
+  assert.equal(s.potentialHouseholds, 1);
+  assert.equal(s.potentialPeople, 5);
+  assert.deepEqual(s.inviteStatus, { coming: 0, declined: 0, waiting: 2 });
+  assert.deepEqual(s.sides.bride, { invited: 2, coming: 0, declined: 0, waiting: 2 });
+  assert.deepEqual(s.sides.groom, { invited: 2, coming: 0, declined: 0, waiting: 2 });
+  assert.equal(s.groups.find((r) => r.label === "Rodina"), undefined);
+});
+
+test("a potential guest who replies counts; one who doesn't is not declined", () => {
+  const invites = [invite({ members: ["Jana Nováková", "Peter Novák", "Ema Nováková"], expected: 3, potentialMembers: ["Ema Nováková"] })];
+  const all = answer({ party: ["Jana Nováková", "Peter Novák", "Ema Nováková"], guests: 3, kids: [false, false, false], diets: ["", "", ""] });
+  const s = summarize([all], invites);
+  assert.equal(s.invitedPeople, 3);
+  assert.equal(s.potentialPeople, 0);
+  assert.deepEqual(s.sides.bride, { invited: 3, coming: 3, declined: 0, waiting: 0 });
+  const firm = summarize([answer({})], invites);
+  assert.equal(firm.invitedPeople, 2);
+  assert.equal(firm.potentialPeople, 1);
+  assert.deepEqual(firm.sides.bride, { invited: 2, coming: 2, declined: 0, waiting: 0 });
+  // The potential name still links and fills its place: no review.
+  assert.equal(resolveGuests([all], invites).reviews.length, 0);
+});
+
+test("the invite form reads potential names, places and the whole invitation", () => {
+  const form = (fields: [string, string][]) => {
+    const f = new FormData();
+    f.set("household", "Novákovci");
+    f.set("side", "bride");
+    for (const [k, v] of fields) f.append(k, v);
+    return f;
+  };
+  const ok = parseInvite(form([["member", "Ján Novák"], ["member", "Eva Nováková"], ["potentialMember", "eva novakova"], ["potentialMember", "Cudzí"], ["expected", "4"], ["potentialSlots", "1"]]));
+  assert.ok(ok.ok);
+  assert.deepEqual([ok.invite.potential, ok.invite.potentialMembers, ok.invite.potentialSlots], [false, ["Eva Nováková"], 1]);
+  const tooMany = parseInvite(form([["member", "Ján Novák"], ["expected", "2"], ["potentialSlots", "2"]]));
+  assert.ok(!tooMany.ok && tooMany.errors.potentialSlots);
+  const nobodyFirm = parseInvite(form([["member", "Ján Novák"], ["potentialMember", "Ján Novák"], ["expected", "1"]]));
+  assert.ok(!nobodyFirm.ok && nobodyFirm.errors.potentialSlots);
+  const whole = parseInvite(form([["member", "Ján Novák"], ["potentialMember", "Ján Novák"], ["expected", "1"], ["potential", "1"]]));
+  assert.ok(whole.ok && whole.invite.potential);
 });
