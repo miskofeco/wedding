@@ -13,6 +13,22 @@ export function LoginForm() {
     <form action={action}>
       <FieldGroup>
         <Field data-invalid={state.error ? true : undefined}>
+          <FieldLabel htmlFor="username">Meno</FieldLabel>
+          <Input
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+            className="h-9"
+            aria-invalid={state.error ? true : undefined}
+            aria-describedby={state.error ? "login-error" : undefined}
+          />
+        </Field>
+        <Field data-invalid={state.error ? true : undefined}>
           <FieldLabel htmlFor="password">Heslo</FieldLabel>
           <Input
             id="password"

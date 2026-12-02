@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { adminConfigured, endSession, loginFailures, MIN_PASSWORD, passwordMatches, requireAdmin, revokeSessions, startSession } from "@/lib/auth";
+import { adminConfigured, endSession, loginFailures, MIN_PASSWORD, credentialsMatch, requireAdmin, revokeSessions, startSession } from "@/lib/auth";
 import { dbConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/limit";
 import { LIMITS, parseRsvp } from "@/lib/rsvp";
@@ -56,11 +56,12 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
     return { error: "Príliš veľa pokusov. Skúste to znova o 15 minút." };
   }
 
+  const username = form.get("username");
   const password = form.get("password");
-  if (typeof password !== "string" || !passwordMatches(password)) {
+  if (typeof username !== "string" || typeof password !== "string" || !credentialsMatch(username, password)) {
     loginFailures.perIp.hit(ip);
     await new Promise((r) => setTimeout(r, 600));
-    return { error: "Nesprávne heslo." };
+    return { error: "Nesprávne meno alebo heslo." };
   }
   loginFailures.perIp.clear(ip);
   await loginFailures.tries.clear(ip).catch(() => {}); // a stale count only expires with its window

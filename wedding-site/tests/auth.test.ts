@@ -9,7 +9,7 @@ const dir = mkdtempSync(join(tmpdir(), "svadba-auth-"));
 process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 process.env.ADMIN_PASSWORD = "auth-test-password";
 process.env.ADMIN_SESSION_SECRET = "auth-test-secret-auth-test-secret-00";
-const { isAdmin, revokeSessions, startSession } = await import("../src/lib/auth.ts");
+const { credentialsMatch, isAdmin, revokeSessions, startSession } = await import("../src/lib/auth.ts");
 const { readContent } = await import("../src/lib/content.ts");
 const { db } = await import("../src/lib/db.ts");
 
@@ -65,4 +65,12 @@ test("the cut-off lives beside the site content but never becomes part of it", a
   const { content, updatedAt } = await readContent();
   assert.deepEqual(Object.keys(content).sort(), ["details", "faq", "programme", "requests"]);
   assert.ok(Object.values(updatedAt).every((v) => v === null));
+});
+
+test("login needs one of the two usernames and the shared password", () => {
+  assert.ok(credentialsMatch("baska", "auth-test-password"));
+  assert.ok(credentialsMatch(" Misko ", "auth-test-password"));
+  assert.ok(!credentialsMatch("admin", "auth-test-password"));
+  assert.ok(!credentialsMatch("", "auth-test-password"));
+  assert.ok(!credentialsMatch("misko", "wrong-password-123"));
 });

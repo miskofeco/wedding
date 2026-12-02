@@ -1,4 +1,4 @@
-// Admin session: one shared password (ADMIN_PASSWORD) and an HMAC-signed,
+// Admin session: a username from ADMIN_USERS with one shared password (ADMIN_PASSWORD) and an HMAC-signed,
 // HttpOnly cookie (ADMIN_SESSION_SECRET). Server-only.
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
@@ -28,10 +28,15 @@ export function adminConfigured(): boolean {
   return adminPassword() !== null && sessionSecret() !== null;
 }
 
-export function passwordMatches(candidate: string): boolean {
+/** Who may sign in. Not secret; the shared ADMIN_PASSWORD is the lock. */
+export const ADMIN_USERS = ["baska", "misko"];
+
+export function credentialsMatch(username: string, password: string): boolean {
   const expected = adminPassword();
   if (!expected) return false;
-  return timingSafeEqual(sha256(candidate), sha256(expected));
+  // Phones capitalise the first letter and may add a space.
+  const known = ADMIN_USERS.includes(username.trim().toLowerCase());
+  return timingSafeEqual(sha256(password), sha256(expected)) && known;
 }
 
 export async function startSession(): Promise<void> {
