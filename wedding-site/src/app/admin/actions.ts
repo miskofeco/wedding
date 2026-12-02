@@ -27,7 +27,7 @@ const storeMessage: Record<Extract<StoreResult, { ok: false }>["error"], string>
 };
 
 const stamp = () => Date.now();
-/** An error the form shows above its fields. */
+/** A failed action: no field errors, only a message for the form to show. */
 const fail = (message: string) => ({ status: "error" as const, errors: {}, message, at: stamp() });
 const id = (form: FormData, key = "id") => {
   const v = form.get(key);

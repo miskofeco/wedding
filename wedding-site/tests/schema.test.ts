@@ -53,7 +53,11 @@ function postgresSchema(): Schema {
         assert.ok(altering, `${file}: alters ${alter[1]} before it is created`);
       } else if (creating) {
         if (/^\);?$/.test(line)) creating = null;
-        else creating.add(/^(\w+)\s/.exec(line)![1]);
+        else if (line && !line.startsWith("--")) {
+          const column = /^(\w+)\s/.exec(line);
+          assert.ok(column, `${file}: can't read a column from "${line}"`);
+          creating.add(column[1]);
+        }
       } else if (altering) {
         const add = /^add column (\w+)\s/i.exec(line);
         if (add) altering.add(add[1]);
@@ -69,9 +73,6 @@ const sorted = (names: Iterable<string>) => [...names].sort();
 test("SQLite and the Postgres migrations have the same tables and columns", async () => {
   const sqlite = await sqliteSchema();
   const postgres = postgresSchema();
-  // Guards the parser: a migration it misread would otherwise compare as an empty match.
-  assert.deepEqual(sorted(postgres.keys()), ["answers", "content", "invites", "lodging", "login_attempts", "settled"]);
-
   assert.deepEqual(sorted(sqlite.keys()), sorted(postgres.keys()), "tables");
   for (const [table, columns] of postgres) {
     assert.deepEqual(sorted(sqlite.get(table)!), sorted(columns), `columns of ${table}`);
