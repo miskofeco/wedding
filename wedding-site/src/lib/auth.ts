@@ -70,9 +70,9 @@ const sessionsAfter = cache(async (): Promise<number> => {
     return Number(rows[0]?.value ?? 0) || 0;
   } catch (err) {
     console.error(`Session cut-off unavailable: ${err instanceof Error ? err.message : "unknown error"}`);
-    // Fails open on purpose: every admin page and action needs this same database, so
-    // a revoked session gains nothing while it is down, and failing closed would only
-    // send the couple to a login that needs the database too.
+    // Fails open on purpose. In an outage a revoked session gains nothing, as every admin
+    // page needs this database too; but if only this read fails, a revoked cookie gets
+    // that one request. Failing closed would instead sign the couple out mid-edit.
     return 0;
   }
 });

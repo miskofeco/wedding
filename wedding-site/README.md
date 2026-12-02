@@ -128,9 +128,9 @@ The public site is launched (`comingSoon` is `false`). To bring back the holding
 
 ```
 src/app/            root layout (fonts, metadata), error pages; (site)/ public page and rsvp/; admin/ (app)/ pages, login, actions, export/ CSV
-src/proxy.ts        the strict Content Security Policy for /admin and the test site's password gate; runs on every path (on the public site a cheap pass-through per request)
+src/proxy.ts        the strict Content Security Policy for /admin and the test site's password gate; runs on every path, so on the public site too every request, static assets included, passes through it
 src/components/     Nav, RouteTimeline (the road), RevealObserver, Tint, Drawing, RsvpForm, admin/, ui/ (shadcn/ui, admin only)
-src/lib/            db, postgres + supabase-connection (database), answers + invites (guest data), settled (settled reviews), match (name matching), records (totals, CSV), diet (diet marks and kitchen totals), lodging + lodging-store (accommodation), content + site-content (editable content), sheet and mirror (local sync), rsvp (validation), rsvp-code + rsvp-access (invitation code), auth + session + attempts (admin login), test-site-auth (test password gate), limit, csp, ics, art + mapArt, format, sun
+src/lib/            db, postgres + supabase-connection (database), answers + invites (guest data), settled (settled reviews), match (name matching), records (resolving guests, totals, CSV), diet (diet marks and kitchen totals), lodging + lodging-store (accommodation), content + site-content (editable content), sheet and mirror (local sync), rsvp (validation), rsvp-code + rsvp-access (invitation code), auth + session + attempts (admin login), test-site-auth (test password gate), limit, csp, ics, art + mapArt, format, sun
 google-sheet/       Code.gs (Apps Script) and SETUP.md
 scripts/            sync-art, sync-fills, prepare-photos, check-assets, sheet-mock + sheet-fake, sun-data (+ sun/ samples)
 tests/              node --test suites

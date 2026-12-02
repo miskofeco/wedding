@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
     if (!testSiteAuthorized(request.headers.get("authorization"), password)) {
       // Header values must be Latin-1, and browsers decode the realm inconsistently,
       // so the realm stays plain ASCII; the page text below carries the diacritics.
-      return finish(new NextResponse("Pre pokračovanie zadajte heslo testovacej stránky.", {
+      return finish(new NextResponse("Ak chcete pokračovať, zadajte heslo testovacej stránky.", {
         status: 401,
         headers: { "WWW-Authenticate": 'Basic realm="Svadba - test", charset="UTF-8"' },
       }));
