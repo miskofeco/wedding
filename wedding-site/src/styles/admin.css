@@ -15,6 +15,8 @@
 @custom-variant phone (@media screen and (width < 48rem));
 /* Any touch screen, phones in landscape included. */
 @custom-variant touch (@media (pointer: coarse));
+/* A phone on its side: 320–430px of height, so the app's chrome gets compact. */
+@custom-variant short (@media screen and (max-height: 31.25rem));
 
 @theme inline {
   --font-sans: var(--font-text);
@@ -138,7 +140,7 @@
      The top bar and tab bar heights without their safe-area padding; everything
      that must clear them (page padding, anchors, toasts, sheets) adds the inset. */
   --adm-topbar-h: 3.5rem;
-  --adm-tabbar-h: 3.75rem;
+  --adm-tabbar-h: 4.25rem;
   --adm-safe-top: env(safe-area-inset-top, 0px);
   --adm-safe-bottom: env(safe-area-inset-bottom, 0px);
   --adm-safe-left: env(safe-area-inset-left, 0px);
@@ -156,6 +158,9 @@
   --adm-dur-enter: 280ms;
   --adm-dur-exit: 180ms;
 }
+/* On its side a phone has ~390px of height: the tab bar puts labels beside the icons (as
+   iOS does) and the top bar scrolls away, so the two take ~44px instead of ~140px. */
+@media screen and (max-height: 31.25rem) { :root { --adm-tabbar-h: 2.75rem; } html:has(.adm) { scroll-padding-top: 12px; } }
 
 /* The guest site's base.css loads on every page and is unlayered, so it would beat
    Tailwind's layered utilities. revert-layer drops those rules here (each selector

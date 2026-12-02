@@ -81,7 +81,7 @@ function SidebarCount({ badges, href }: { badges: NavBadgesPromise; href: string
 const TABS = 4;
 
 const tabCls =
-  "group/tab relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[0.6875rem] leading-tight font-medium text-sidebar-foreground transition-colors duration-150 hover:text-sidebar-accent-foreground focus-visible:outline-sidebar-ring aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground data-current:font-semibold data-current:text-sidebar-accent-foreground";
+  "group/tab relative flex min-h-13 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-xs leading-tight font-medium text-sidebar-foreground transition-colors duration-150 hover:text-sidebar-accent-foreground focus-visible:outline-sidebar-ring aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground data-current:font-semibold data-current:text-sidebar-accent-foreground short:min-h-10 short:flex-row short:gap-1.5";
 
 /** The pill behind a tab's icon: butter on the open section, a soft breath while its page loads. */
 function TabPill({ name }: { name: IconName }) {
@@ -89,7 +89,7 @@ function TabPill({ name }: { name: IconName }) {
   return (
     <span
       className={cn(
-        "adm-press adm-tab-pill grid h-8 w-14 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover/tab:bg-sidebar-accent",
+        "adm-press adm-tab-pill grid h-9 w-16 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover/tab:bg-sidebar-accent short:h-8 short:w-10",
         "group-aria-[current=page]/tab:bg-sidebar-ring group-aria-[current=page]/tab:text-primary group-data-current/tab:bg-sidebar-ring group-data-current/tab:text-primary",
         pending && "adm-tab-pending bg-sidebar-accent",
       )}
@@ -106,7 +106,7 @@ function TabCount({ badges, href }: { badges: NavBadgesPromise; href: string }) 
     // Keyed by the number, so a new answer pops the badge once.
     <span
       key={b.n}
-      className="adm-pop absolute top-0 left-[calc(50%+0.625rem)] min-w-5 rounded-full bg-sidebar-primary px-1 text-center text-[0.6875rem] leading-5 font-semibold text-primary tabular-nums ring-2 ring-sidebar"
+      className="adm-pop absolute top-0 left-[calc(50%+0.625rem)] short:top-0.5 short:left-auto short:right-0 min-w-5 rounded-full bg-sidebar-primary px-1 text-center text-[0.6875rem] leading-5 font-semibold text-primary tabular-nums ring-2 ring-sidebar"
     >
       {b.n}
       <span className="sr-only"> {b.unit}</span>
@@ -137,7 +137,7 @@ export function AdminTabBar({ badges, account }: { badges: NavBadgesPromise; acc
   return (
     <nav
       aria-label="Sekcie"
-      className="adm-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-sidebar-border bg-sidebar pt-1 pr-[max(0.375rem,var(--adm-safe-right))] pb-[max(0.375rem,var(--adm-safe-bottom))] pl-[max(0.375rem,var(--adm-safe-left))] lg:hidden"
+      className="adm-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-sidebar-border bg-sidebar pt-1.5 pr-[max(0.375rem,var(--adm-safe-right))] pb-[max(0.5rem,calc(var(--adm-safe-bottom)+0.375rem))] short:pt-1 short:pb-[max(0.25rem,var(--adm-safe-bottom))] pl-[max(0.375rem,var(--adm-safe-left))] lg:hidden"
     >
       <ul className="mx-auto grid max-w-xl auto-cols-fr grid-flow-col gap-1">
         {items.slice(0, TABS).map((it) => {
@@ -160,7 +160,7 @@ export function AdminTabBar({ badges, account }: { badges: NavBadgesPromise; acc
               {/* On one of its pages the tab names that page, so the bar still says where you are. */}
               <span
                 className={cn(
-                  "adm-press adm-tab-pill grid h-8 w-14 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover/tab:bg-sidebar-accent",
+                  "adm-press adm-tab-pill grid h-9 w-16 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover/tab:bg-sidebar-accent short:h-8 short:w-10",
                   inMore && "bg-sidebar-ring text-primary group-hover/tab:bg-sidebar-ring",
                 )}
               >

@@ -109,7 +109,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       </Sidebar>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="adm-mobilebar adm-side sticky top-0 z-30 bg-sidebar pt-(--adm-safe-top) text-sidebar-foreground lg:hidden">
+        <header className="adm-mobilebar adm-side sticky top-0 z-30 bg-sidebar short:static pt-(--adm-safe-top) text-sidebar-foreground lg:hidden">
           <div className="flex h-(--adm-topbar-h) items-center justify-between gap-2 pr-[max(0.5rem,var(--adm-safe-right))] pl-[max(1rem,var(--adm-safe-left))]">
             <p className="flex min-w-0 items-baseline gap-3">
               <Link
