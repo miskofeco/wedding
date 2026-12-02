@@ -8,6 +8,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Table } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Icon } from "./Icon";
+import { Initials, type InitialsTone } from "./Initials";
 
 /** The row above a table: search, filters, then the page's buttons pushed right. */
 export function Toolbar({ children }: { children: React.ReactNode }) {
@@ -80,6 +81,84 @@ export function TableCard({ children, className, flush }: { children: React.Reac
       </Table>
     </Card>
   );
+}
+
+/**
+ * Phones only: a table's rows as a list of compact cards, built for the small screen instead of
+ * folding table cells into a label grid. Pair it with `<TableCard className="max-md:hidden">`.
+ */
+export function RowCards({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <ul aria-label={label} className={cn("flex flex-col gap-2 md:hidden print:hidden", className)}>
+      {children}
+    </ul>
+  );
+}
+
+/**
+ * One row as a card: initials disc, the name with the state badge on its line, then the body.
+ * The name is the button that opens the row; its hit area stretches over the whole card, so put
+ * other controls in a `relative z-10` wrapper (RowCardFooter does this for its end slot).
+ */
+export function RowCard({
+  name,
+  tone,
+  onOpen,
+  badge,
+  children,
+  footer,
+  className,
+}: {
+  name: string;
+  tone?: InitialsTone;
+  onOpen: () => void;
+  badge?: React.ReactNode;
+  children?: React.ReactNode;
+  footer?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <li
+      className={cn(
+        "relative flex flex-col rounded-lg bg-card ring-1 ring-foreground/8 transition-colors has-[[data-row-open]:active]:bg-muted/50",
+        className,
+      )}
+    >
+      <div className="flex gap-3 p-3.5">
+        <Initials name={name} tone={tone} className="mt-px size-9 text-[0.6875rem]" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex min-h-9 items-center justify-between gap-2">
+            <button
+              type="button"
+              data-row-open=""
+              onClick={onOpen}
+              className="min-w-0 text-left text-[0.9375rem]/snug font-semibold text-pretty outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            >
+              {name}
+            </button>
+            {badge && <span className="shrink-0">{badge}</span>}
+          </div>
+          {children}
+        </div>
+      </div>
+      {footer}
+    </li>
+  );
+}
+
+/** The card's last line: context on the left, one action on the right. */
+export function RowCardFooter({ children, action }: { children?: React.ReactNode; action: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-foreground/6 py-1.5 pr-2 pl-3.5">
+      <span className="min-w-0 text-xs text-muted-foreground">{children}</span>
+      <span className="relative z-10 shrink-0">{action}</span>
+    </div>
+  );
+}
+
+/** A line of short facts under the name, wrapping as needed. */
+export function RowMeta({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground", className)}>{children}</div>;
 }
 
 /** What a table shows when it has no rows: a title when nothing exists yet, a way out when a filter hides everything. */

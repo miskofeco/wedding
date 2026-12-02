@@ -14,7 +14,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Separator } from "@/components/ui/separator";
 import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { Dash, Detail, DetailList, EmptyState, FilterChips, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
+import { Dash, Detail, DetailList, EmptyState, FilterChips, RowCard, RowCardFooter, RowCards, RowMeta, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
 import { Drawer } from "./Drawer";
 import { ago, formatDay, formatShort, plural } from "./format";
 import { Icon } from "./Icon";
@@ -161,7 +161,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
         </ToolbarEnd>
       </Toolbar>
 
-      <TableCard>
+      <TableCard className="max-md:hidden">
         <TableCaption className="sr-only">
           Aktívne pozvánky, {visible.length} z {active.length}
         </TableCaption>
@@ -251,6 +251,71 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
           ))}
         </TableBody>
       </TableCard>
+      <RowCards label={`Aktívne pozvánky, ${visible.length} z ${active.length}`}>
+        {visible.map(({ invite: i, status: st, coming, realized, pending }) => {
+          const places = invitedPlaces(i, realized);
+          const extra = openPotential(i, realized);
+          const flags = [...new Map((reviewsOf.get(i.id) ?? []).map((r) => [r.kind, r])).values()];
+          return (
+            <RowCard
+              key={i.id}
+              name={i.household}
+              tone={st}
+              onOpen={() => (setOpen(i.id), setMode("view"))}
+              badge={
+                <Badge variant={st}>
+                  {STATUS[st]}
+                  {st === "coming" && coming !== places && <span className="tabular-nums">{` ${coming}/${places}`}</span>}
+                </Badge>
+              }
+              footer={
+                st === "waiting" && (
+                  <RowCardFooter
+                    action={
+                      <Button type="button" variant="ghost" size="sm" onClick={() => (setOpen(i.id), setMode("remind"))}>
+                        <Icon name="bell" data-icon="inline-start" />
+                        Pripomenúť<span className="sr-only"> {i.household}</span>
+                      </Button>
+                    }
+                  >
+                    {i.remindedAt ? `Pripomenuté ${formatShort(i.remindedAt)}` : "Nepripomenuté"}
+                  </RowCardFooter>
+                )
+              }
+            >
+              {i.members.length > 0 && <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">{i.members.join(", ")}</p>}
+              <RowMeta>
+                <Badge variant={i.side === "bride" ? "bride" : i.side === "groom" ? "groom" : "both"}>{SIDES[i.side]}</Badge>
+                {i.group && <span>{i.group}</span>}
+                <span className="tabular-nums">
+                  {places} {plural(places, ["osoba", "osoby", "osôb"])}
+                </span>
+                {extra > 0 && <PotentialBadge n={extra} compact />}
+              </RowMeta>
+              {pending > 0 && <p className="text-xs font-medium">{pending} čaká na potvrdenie</p>}
+              {flags.length > 0 && (
+                <span className="flex flex-wrap gap-1">
+                  {flags.map((r) => (
+                    <Badge key={r.kind} variant="review">
+                      {FLAG[r.kind]}
+                      {r.kind === "extra" && ` ${r.people.length}`}
+                    </Badge>
+                  ))}
+                </span>
+              )}
+              {st === "waiting" && maybe.has(i.id) && (
+                <p className="text-xs text-muted-foreground italic">
+                  Možno odpovedal(a):{" "}
+                  {maybe
+                    .get(i.id)!
+                    .map((m) => m.answer.name)
+                    .join(", ")}
+                </p>
+              )}
+            </RowCard>
+          );
+        })}
+      </RowCards>
       {active.length === 0 && rows.length > 0 ? (
         <EmptyState>Zatiaľ nie je aktívna žiadna pozvánka. Keď sa rozhodnete, presuňte hostí medzi aktívne pozvánky.</EmptyState>
       ) : rows.length === 0 ? (
@@ -293,7 +358,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               nepresuniete medzi aktívne pozvánky
             </p>
           </div>
-          <TableCard className="bg-muted/40 [&_thead_th]:bg-muted/70!">
+          <TableCard className="bg-muted/40 max-md:hidden [&_thead_th]:bg-muted/70!">
             <TableCaption className="sr-only">
               Zatiaľ nepozvaní hostia, {visiblePotential.length} z {potential.length}
             </TableCaption>
@@ -344,6 +409,27 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               ))}
             </TableBody>
           </TableCard>
+          <RowCards label={`Zatiaľ nepozvaní hostia, ${visiblePotential.length} z ${potential.length}`}>
+            {visiblePotential.map(({ invite: i, status: st }) => (
+              <RowCard
+                key={i.id}
+                name={i.household}
+                onOpen={() => (setOpen(i.id), setMode("view"))}
+                className="bg-muted/40"
+                footer={<RowCardFooter action={<MoveInvite invite={i} size="sm" variant="outline" />} />}
+              >
+                {i.members.length > 0 && <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">{i.members.join(", ")}</p>}
+                <RowMeta>
+                  <Badge variant={i.side === "bride" ? "bride" : i.side === "groom" ? "groom" : "both"}>{SIDES[i.side]}</Badge>
+                  {i.group && <span>{i.group}</span>}
+                  <span className="tabular-nums">
+                    {i.expected} {plural(i.expected, ["osoba", "osoby", "osôb"])}
+                  </span>
+                </RowMeta>
+                {st !== "waiting" && <p className="text-xs font-medium">Prišla odpoveď: {STATUS[st].toLowerCase()}</p>}
+              </RowCard>
+            ))}
+          </RowCards>
           {visiblePotential.length === 0 && <EmptyState>Tomuto výberu nič nezodpovedá.</EmptyState>}
         </section>
       )}
