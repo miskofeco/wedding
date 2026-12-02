@@ -336,6 +336,28 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
               name={a.name}
               tone={a.attending ? "coming" : "declined"}
               onOpen={() => openAnswer(a.id)}
+              subtitle={a.attending && a.party.length > 1 && (
+                <>
+                  s{" "}
+                  {a.party.slice(1).map((n, i) => {
+                    const person = peopleOf.get(a.id)?.find((x) => x.name === n);
+                    return (
+                      <span key={i}>
+                        {i > 0 && ", "}
+                        {person?.dropped === "excluded" ? (
+                          <s>{n}</s>
+                        ) : person?.dropped === "elsewhere" ? (
+                          `${n} (ráta sa inde)`
+                        ) : person?.fit === "extra" ? (
+                          <strong className="font-semibold text-foreground">{n} (navyše)</strong>
+                        ) : (
+                          n
+                        )}
+                      </span>
+                    );
+                  })}
+                </>
+              )}
               badge={<Badge variant={a.attending ? "coming" : "declined"}>{a.attending ? "Príde" : "Nepríde"}</Badge>}
               footer={
                 invites.length > 0 &&
@@ -358,28 +380,6 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                 )
               }
             >
-              {a.attending && a.party.length > 1 && (
-                <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">
-                  s{" "}
-                  {a.party.slice(1).map((n, i) => {
-                    const person = peopleOf.get(a.id)?.find((x) => x.name === n);
-                    return (
-                      <span key={i}>
-                        {i > 0 && ", "}
-                        {person?.dropped === "excluded" ? (
-                          <s>{n}</s>
-                        ) : person?.dropped === "elsewhere" ? (
-                          `${n} (ráta sa inde)`
-                        ) : person?.fit === "extra" ? (
-                          <strong className="font-semibold text-foreground">{n} (navyše)</strong>
-                        ) : (
-                          n
-                        )}
-                      </span>
-                    );
-                  })}
-                </p>
-              )}
               <RowMeta>
                 {a.attending && (
                   <span className="font-medium text-foreground tabular-nums">

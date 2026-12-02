@@ -328,6 +328,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               name={i.household}
               tone={st}
               onOpen={() => (setOpen(i.id), setMode("view"))}
+              subtitle={i.members.length > 0 && i.members.join(", ")}
               badge={
                 <Badge variant={st}>
                   {STATUS[st]}
@@ -349,7 +350,6 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 )
               }
             >
-              {i.members.length > 0 && <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">{i.members.join(", ")}</p>}
               <RowMeta>
                 <Badge variant={i.side === "bride" ? "bride" : i.side === "groom" ? "groom" : "both"}>{SIDES[i.side]}</Badge>
                 {i.group && <span>{i.group}</span>}
@@ -486,11 +486,11 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 key={i.id}
                 name={i.household}
                 onOpen={() => (setOpen(i.id), setMode("view"))}
+                subtitle={i.members.length > 0 && i.members.join(", ")}
                 className="bg-muted/40"
                 footer={st !== "declined" && <RowCardFooter action={<MoveInvite invite={i} size="sm" variant="outline" />} />}
               >
-                {i.members.length > 0 && <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">{i.members.join(", ")}</p>}
-                <RowMeta>
+                  <RowMeta>
                   <Badge variant={i.side === "bride" ? "bride" : i.side === "groom" ? "groom" : "both"}>{SIDES[i.side]}</Badge>
                   {i.group && <span>{i.group}</span>}
                   <span className="tabular-nums">

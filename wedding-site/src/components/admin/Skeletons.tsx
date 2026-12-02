@@ -116,21 +116,24 @@ export function RowsBone({ rows = 6, lines = 2, footerEvery = 0 }: { rows?: numb
     <>
       <ul aria-hidden="true" className="flex flex-col gap-2 md:hidden">
         {Array.from({ length: rows }, (_, i) => (
-          <li key={i} className="flex flex-col rounded-lg bg-card ring-1 ring-foreground/8">
-            <div className="flex gap-3 p-3.5">
-              <Bone className="size-9 shrink-0 rounded-full" />
+          <li key={i} className="flex flex-col rounded-xl bg-card ring-1 ring-foreground/8">
+            <div className="flex items-center gap-3 px-4 pt-3.5 pb-3">
+              <Bone className="size-10 shrink-0 rounded-full" />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="flex min-h-9 items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-3">
                   <Bone className={cn("h-4", i % 3 === 1 ? "w-28" : "w-40")} />
                   <Bone className="h-5 w-16 rounded-full" />
                 </div>
-                {Array.from({ length: lines }, (_, j) => (
-                  <Bone key={j} className={cn("h-3", j === lines - 1 ? "w-1/2" : "w-4/5")} />
-                ))}
+                <Bone className="h-3 w-3/5" />
               </div>
             </div>
+            <div className="flex flex-col gap-2 px-4 pb-3.5">
+              {Array.from({ length: Math.max(1, lines - 1) }, (_, j) => (
+                <Bone key={j} className={cn("h-3", j === lines - 2 ? "w-1/2" : "w-4/5")} />
+              ))}
+            </div>
             {footerEvery > 0 && i % footerEvery === 0 && (
-              <div className="flex h-14 items-center justify-between border-t border-foreground/6 pr-3 pl-3.5">
+              <div className="flex h-12 items-center justify-between border-t border-foreground/6 pr-2 pl-4">
                 <Bone className="h-3 w-24" />
                 <Bone className="h-8 w-28 rounded-full" />
               </div>

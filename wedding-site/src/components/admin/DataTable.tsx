@@ -172,15 +172,18 @@ export function RowCards({ label, children, className }: { label: string; childr
 }
 
 /**
- * One row as a card: initials disc, the name with the state badge on its line, then the body.
- * The name is the button that opens the row; its hit area stretches over the whole card, so put
- * other controls in a `relative z-10` wrapper (RowCardFooter does this for its end slot).
+ * One row as a card. A header (initials disc beside the name, the state pill on the name's line,
+ * and an optional muted subtitle under it), then the body at the card's full width, so nothing
+ * hangs in a column under the disc. The name is the button that opens the row; its hit area
+ * stretches over the whole card, so put other controls in a `relative z-10` wrapper
+ * (RowCardFooter does this for its end slot).
  */
 export function RowCard({
   name,
   tone,
   onOpen,
   badge,
+  subtitle,
   children,
   footer,
   className,
@@ -189,6 +192,7 @@ export function RowCard({
   tone?: InitialsTone;
   onOpen: () => void;
   badge?: React.ReactNode;
+  subtitle?: React.ReactNode;
   children?: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
@@ -196,27 +200,28 @@ export function RowCard({
   return (
     <li
       className={cn(
-        "adm-press-row relative flex flex-col rounded-lg bg-card ring-1 ring-foreground/8 has-[[data-row-open]:active]:bg-muted/50",
+        "adm-press-row relative flex flex-col rounded-xl bg-card ring-1 ring-foreground/8 has-[[data-row-open]:active]:bg-muted/50",
         className,
       )}
     >
-      <div className="flex gap-3 p-3.5">
-        <Initials name={name} tone={tone} className="mt-px size-9 text-[0.6875rem]" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex min-h-9 items-center justify-between gap-2">
+      <div className="flex items-center gap-3 px-4 pt-3.5 pb-3 last:pb-3.5">
+        <Initials name={name} tone={tone} className="size-10 text-xs" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex items-start justify-between gap-2">
             <button
               type="button"
               data-row-open=""
               onClick={onOpen}
-              className="min-w-0 text-left text-[0.9375rem]/snug font-semibold text-pretty outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              className="min-w-0 py-0.5 text-left text-[0.9375rem]/snug font-semibold text-pretty outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {name}
             </button>
             {badge && <span className="shrink-0">{badge}</span>}
           </div>
-          {children}
+          {subtitle && <div className="line-clamp-2 text-[0.8125rem]/snug text-muted-foreground">{subtitle}</div>}
         </div>
       </div>
+      {children && <div className="flex flex-col gap-2 px-4 pb-3.5">{children}</div>}
       {footer}
     </li>
   );
@@ -225,7 +230,7 @@ export function RowCard({
 /** The card's last line: context on the left, one action on the right. */
 export function RowCardFooter({ children, action }: { children?: React.ReactNode; action: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-foreground/6 py-1.5 pr-2 pl-3.5">
+    <div className="flex min-h-12 items-center justify-between gap-3 border-t border-foreground/6 py-1 pr-2 pl-4">
       <span className="min-w-0 text-xs text-muted-foreground">{children}</span>
       <span className="relative z-10 shrink-0">{action}</span>
     </div>
