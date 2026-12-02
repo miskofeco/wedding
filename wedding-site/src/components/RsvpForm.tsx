@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { submitRsvp } from "@/app/(site)/rsvp/actions";
 import { stays } from "@/content";
 import { art } from "@/lib/art";
@@ -279,32 +280,6 @@ function FormSteps({
     <ol className="steps">
       <li className="step">
         <h2 className="step__heading">
-          <label className="step__title" htmlFor="code">
-            Kód z&nbsp;pozvánky
-          </label>
-        </h2>
-        <p className="field__hint" id="code-hint">
-          Nájdete ho na pozvánke. Na veľkých písmenách ani medzerách nezáleží.
-        </p>
-        <input
-          id="code"
-          name="code"
-          className="code-input"
-          required
-          autoComplete="off"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={64}
-          defaultValue={state.values.code}
-          aria-invalid={state.errors.code ? true : undefined}
-          aria-describedby={described("code", state, "code-hint")}
-        />
-        <FieldError id="code" state={state} />
-      </li>
-
-      <li className="step">
-        <h2 className="step__heading">
           <label className="step__title" htmlFor="name">
             Ako sa voláte?
           </label>
@@ -444,8 +419,7 @@ export function RsvpForm({ calendarUrl, privacy }: RsvpFormProps) {
       return await submitRsvp(prev, form);
     } catch {
       // No reply (offline, timeout, a deploy in between): keep what was typed; the same key makes a retry safe.
-      const code = form.get("code");
-      return { status: "failed", errors: {}, values: { ...parseRsvp(form).values, code: typeof code === "string" ? code : "" } };
+      return { status: "failed", errors: {}, values: parseRsvp(form).values };
     }
   }, initialRsvpState);
   const submission = useSyncExternalStore(keyStore.subscribe, keyStore.get, keyStore.server);
@@ -453,6 +427,7 @@ export function RsvpForm({ calendarUrl, privacy }: RsvpFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const notice = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLHeadingElement>(null);
+  const router = useRouter();
 
   // After each attempt, take the guest to what needs their attention.
   useEffect(() => {
@@ -461,11 +436,13 @@ export function RsvpForm({ calendarUrl, privacy }: RsvpFormProps) {
       (first?.matches("input, textarea") ? first : first?.querySelector<HTMLElement>("input"))?.focus();
     }
     else if (state.status === "failed" || state.status === "unavailable") notice.current?.focus();
+    // The access cookie is gone (expired, or the code changed): the page shows the code gate again.
+    else if (state.status === "locked") router.refresh();
     else if (state.status === "sent" || state.status === "closed") {
       if (state.status === "sent") keyStore.renew();
       done.current?.focus();
     }
-  }, [state]);
+  }, [state, router]);
 
   if (state.status === "sent") {
     const coming = v.attending === "yes";

@@ -209,8 +209,6 @@
 .field textarea, .step textarea { resize: vertical; }
 .field input:focus-visible, .field textarea:focus-visible, .step input:focus-visible, .step textarea:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; background: var(--white); }
 .field--short input { max-width: 140px; }
-/* the invitation code reads like the printed one: capitals, spaced out. Its error stays until the server accepts it */
-.step .code-input { max-width: 320px; text-transform: uppercase; letter-spacing: 0.12em; font-variant-numeric: lining-nums; }
 .field [aria-invalid="true"], .step input[aria-invalid="true"], .step textarea[aria-invalid="true"] { box-shadow: inset 0 -4px 0 var(--apricot); }
 .tiles[aria-invalid="true"] .tile { box-shadow: inset 0 -4px 0 var(--apricot); }
 /* an error clears as soon as the step is answered, without waiting for the next submit */
@@ -233,3 +231,34 @@
 .notice { padding: 18px 22px; border-radius: var(--card-radius); background: var(--butter); }
 .notice:focus { outline: none; }
 
+
+/* ===== code gate: the prompt in front of the form, over the page cover =====
+   The page behind is inert and only its cover renders; the form arrives once the code is accepted. */
+body:has(.gate) { overflow: hidden; }
+.gate {
+  position: fixed; inset: 0; z-index: 60; overflow-y: auto;
+  display: grid; place-items: center; padding: calc(var(--nav-h) + 16px) var(--gutter) 24px;
+  background: rgb(255 255 255 / 0.72); backdrop-filter: blur(6px) saturate(1.1);
+}
+.gate__card {
+  position: relative; display: grid; justify-items: start; gap: 12px; width: min(100%, 440px);
+  padding: clamp(28px, 6vw, 40px); border-radius: var(--card-radius); background: var(--ground);
+  box-shadow: 0 0 0 1px var(--ivory), 0 24px 60px -24px rgb(17 17 17 / 0.35);
+}
+.gate__art { position: absolute; top: -48px; right: -12px; width: clamp(96px, 26vw, 128px); rotate: 8deg; pointer-events: none; }
+.gate__kicker { font-family: var(--font-display-italic); font-style: italic; font-size: clamp(1.05rem, 1rem + 0.3vw, 1.25rem); }
+.gate__title { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.9rem, 1.5rem + 1.6vw, 2.6rem); line-height: 1.05; letter-spacing: -0.015em; padding-right: 72px; }
+.gate .field__hint { margin-top: -4px; }
+.gate__form { display: grid; gap: 12px; width: 100%; margin-top: 8px; }
+/* the code reads like the printed one: capitals, spaced out */
+.gate .code-input {
+  width: 100%; min-height: 52px; padding: 14px 16px; border: 0; border-radius: var(--field-radius);
+  background: var(--surface-quiet); box-shadow: inset 0 -2px 0 var(--ink);
+  font-size: var(--text-body); line-height: 1.4; text-transform: uppercase; letter-spacing: 0.12em; font-variant-numeric: lining-nums;
+  transition: background-color var(--t-hover);
+}
+.gate .code-input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; background: var(--white); }
+.gate .code-input[aria-invalid="true"] { box-shadow: inset 0 -4px 0 var(--apricot); }
+.gate__btn { --btn-h: 52px; width: 100%; justify-content: center; }
+.gate .notice { width: 100%; margin-top: 8px; }
+.gate__back { margin-top: 6px; padding: 10px 0; font-size: var(--text-small); }

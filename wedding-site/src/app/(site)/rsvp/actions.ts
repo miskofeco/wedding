@@ -2,11 +2,13 @@
 
 import { after } from "next/server";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { createAnswer } from "@/lib/answers";
 import { getSiteContent } from "@/lib/content";
 import { clientIp, createLimiter } from "@/lib/limit";
 import { isPastDeadline, parseRsvp, submissionKey, type RsvpState } from "@/lib/rsvp";
 import { checkCode, type CodeCheck } from "@/lib/rsvp-code";
+import { grantRsvpAccess, hasRsvpAccess, rsvpAccessConfigured } from "@/lib/rsvp-access";
 import { syncPending } from "@/lib/mirror";
 import { postgresConfigured } from "@/lib/postgres";
 
@@ -14,19 +16,50 @@ import { postgresConfigured } from "@/lib/postgres";
 const sends = createLimiter(10, 10 * 60 * 1000);
 const WRONG_CODE = "Tento kód nepoznáme. Skontrolujte ho, prosím, na pozvánke.";
 const TOO_MANY = "Priveľa pokusov. Skúste to, prosím, znova o 15 minút.";
+const UNAVAILABLE = "Odpovedať sa zatiaľ nedá online. Dajte nám, prosím, vedieť osobne alebo telefonicky.";
+const FAILED = "Kód sa nepodarilo overiť. Skúste to, prosím, o chvíľu znova.";
+
+export interface GateState {
+  error?: string;
+  /** What the guest typed, so a wrong guess can be corrected rather than retyped. */
+  code?: string;
+}
+
+/**
+ * The door to /rsvp: checks the invitation code (RSVP_CODE, counted per address like admin logins)
+ * and, when it matches, sets the access cookie and reopens the page. Never logs the code.
+ */
+export async function unlockRsvp(_prev: GateState, form: FormData): Promise<GateState> {
+  const typed = form.get("code");
+  const code = typeof typed === "string" ? typed.trim().slice(0, 64) : "";
+  if (!rsvpAccessConfigured()) return { error: UNAVAILABLE, code };
+
+  let check: CodeCheck;
+  try {
+    check = await checkCode(typed, clientIp(await headers()));
+  } catch {
+    return { error: FAILED, code };
+  }
+  if (check === "unavailable") return { error: UNAVAILABLE, code };
+  if (check === "blocked") return { error: TOO_MANY, code };
+  if (check === "wrong") return { error: WRONG_CODE, code };
+
+  await grantRsvpAccess();
+  redirect("/rsvp");
+}
 
 /**
  * Validates an RSVP and stores it in the database.
- * Accepts only answers carrying the invitation code (RSVP_CODE). Reports "sent" only when the
- * database confirms the row was written. Never logs the answer or the code.
+ * Accepts only answers from a browser that passed the code gate (the /rsvp access cookie): the action
+ * can be posted directly, so this is the real lock. Reports "sent" only when the database confirms
+ * the row was written. Never logs the answer.
  */
 export async function submitRsvp(_prev: RsvpState, form: FormData): Promise<RsvpState> {
   const { rsvp } = await getSiteContent();
   if (isPastDeadline(rsvp.deadline)) return { status: "closed", errors: {}, values: {} };
 
   const parsed = parseRsvp(form);
-  const typed = form.get("code");
-  const values = { ...parsed.values, code: typeof typed === "string" ? typed.trim().slice(0, 64) : "" };
+  const values = parsed.values;
 
   // Honeypot: real guests never see or fill this field. A bot is told its answer arrived, and nothing is stored.
   const trap = form.get("hp_note");
@@ -34,22 +67,13 @@ export async function submitRsvp(_prev: RsvpState, form: FormData): Promise<Rsvp
     return { status: "sent", errors: {}, values: { attending: values.attending } };
   }
 
-  const ip = clientIp(await headers());
-  let check: CodeCheck;
-  try {
-    check = await checkCode(typed, ip);
-  } catch {
-    return { status: "failed", errors: {}, values };
-  }
-  // No code or no database set up: refuse rather than accept everyone.
-  if (check === "unavailable") return { status: "unavailable", errors: {}, values };
-  const fieldErrors = parsed.ok ? {} : parsed.errors;
-  if (check !== "ok") {
-    return { status: "invalid", errors: { ...fieldErrors, code: check === "blocked" ? TOO_MANY : WRONG_CODE }, values };
-  }
-  if (!parsed.ok) return { status: "invalid", errors: fieldErrors, values };
+  // No code set up: refuse rather than accept everyone. No access cookie (expired, or the code changed): back to the gate.
+  if (!rsvpAccessConfigured()) return { status: "unavailable", errors: {}, values };
+  if (!(await hasRsvpAccess())) return { status: "locked", errors: {}, values };
+  if (!parsed.ok) return { status: "invalid", errors: parsed.errors, values };
 
-  if (sends.blocked(ip)) return { status: "invalid", errors: { code: TOO_MANY }, values };
+  const ip = clientIp(await headers());
+  if (sends.blocked(ip)) return { status: "failed", errors: {}, values };
   sends.hit(ip);
 
   const result = await createAnswer(parsed.answer, "web", submissionKey(form));

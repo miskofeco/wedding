@@ -363,6 +363,9 @@ html.mo .btn--send[data-pending]::after { animation: march-x 0.8s linear infinit
 @keyframes march-x { to { background-position: 16px 0; } }
 /* a returned error: the notice rises, each error's dot drops in */
 html.mo .rsvp-form .notice { --rv-y: 8px; animation: rise 420ms var(--ease-out) both; }
+html.mo .gate { animation: fade 240ms var(--ease-out) both; }
+html.mo .gate__card { --rv-y: 16px; animation: rise 420ms var(--ease-out) 60ms both; }
+html.mo .gate .field__error::before { animation: drop 420ms var(--ease-stamp) 160ms both; }
 html.mo .step .field__error::before { animation: drop 420ms var(--ease-stamp) 160ms both; }
 
 /* ===== reduced motion =====

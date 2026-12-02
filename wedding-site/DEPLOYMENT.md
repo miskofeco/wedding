@@ -37,7 +37,7 @@ Do not attach `test.baskamisko.sk` to the existing `wedding-site` project: that 
 | `TEST_SITE_PASSWORD` | Leave unset | A unique password of at least 16 characters |
 | `RSVP_CODE` | The code printed on the invitation, at least 6 letters or digits | Any test code, at least 6 letters or digits |
 | `ADMIN_PASSWORD` | Keep the existing value | A separate admin password, at least 12 characters |
-| `ADMIN_SESSION_SECRET` | Keep the existing value | A separate random secret, at least 32 characters |
+| `ADMIN_SESSION_SECRET` | Keep the existing value (it also signs the RSVP code cookie; without it nobody gets past the code prompt) | A separate random secret, at least 32 characters |
 | `SUPABASE_DATABASE_URL` | Secret for `wedding_public_app` | Secret for `wedding_test_app` |
 
 Enter secrets directly in Vercel. Never commit them or use a `NEXT_PUBLIC_` prefix for a password. You can generate a password or session secret with `openssl rand -base64 48`; store it in your password manager.

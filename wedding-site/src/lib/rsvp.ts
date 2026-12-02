@@ -9,7 +9,6 @@ export const LIMITS = { name: 100, diet: 200, message: 1000, guestsMax: 10 } as 
  * `diet-1` … `diet-10`: what that guest doesn't eat, the respondent being `diet-1`.
  */
 export type Field =
-  | "code"
   | "name"
   | "attending"
   | "guests"
@@ -25,7 +24,8 @@ export type RsvpStatus =
   | "sent" // the endpoint confirmed delivery
   | "unavailable" // no destination configured yet: nothing was sent
   | "failed" // the endpoint refused or timed out: nothing confirmed
-  | "closed"; // past the deadline
+  | "closed" // past the deadline
+  | "locked"; // this browser hasn't passed the code gate (or the code changed): nothing was sent
 
 export interface RsvpState {
   status: RsvpStatus;
