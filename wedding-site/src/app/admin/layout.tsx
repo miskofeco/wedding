@@ -4,7 +4,7 @@ import { site } from "@/content";
 import "@/styles/admin.css";
 
 // Installable as a home-screen app from the login screen and every admin page. The
-// manifest and icons live under /admin, so the admin project (ADMIN_ONLY) serves them.
+// manifest and icons live under /admin.
 export const metadata: Metadata = {
   manifest: "/admin/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/admin/apple-touch-icon.png" },

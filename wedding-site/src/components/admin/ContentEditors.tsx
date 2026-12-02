@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useState } from "react";
-import { resetSiteContent, retryGuestRefresh, saveSiteContent } from "@/app/admin/actions";
+import { resetSiteContent, saveSiteContent } from "@/app/admin/actions";
 import { initialContentState, type ContentFormState } from "@/lib/admin";
 import { guard } from "./guard";
 import { art, type DrawingName } from "@/lib/art";
@@ -26,7 +26,6 @@ import { Field as UiField, FieldDescription, FieldError, FieldGroup, FieldLabel,
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatStamp } from "@/lib/format";
-import { guestHref } from "@/lib/guest-url";
 import { Icon } from "./Icon";
 import { InlineConfirm } from "./InlineConfirm";
 import { Notice } from "./PageHead";
@@ -295,10 +294,6 @@ function SaveBar({
     if (r.status === "saved") setConfirming(false);
     return r;
   }, initialContentState);
-  const [retry, retryAction, retrying] = useActionState(retryGuestRefresh, initialContentState);
-  // The newest of a save, a reset and a retry; the reset form is gone once the content is back to the defaults.
-  const latest = [state, reset, retry].reduce((a, b) => (b.at > a.at ? b : a));
-  const warning = latest.status === "saved" ? latest.warning : undefined;
   const canReset = !!updatedAt && !dirty;
   return (
     // Clears the tab bar and the home indicator on phones; floats just above the page edge from lg up.
@@ -319,8 +314,6 @@ function SaveBar({
               <span className="font-semibold text-destructive">{state.errors._ ?? state.message}</span>
             ) : dirty ? (
               "Neuložené zmeny"
-            ) : warning ? (
-              <span className="font-semibold text-destructive">{warning}</span>
             ) : state.status === "saved" ? (
               "Uložené. Web sa obnoví pri ďalšej návšteve."
             ) : updatedAt ? (
@@ -329,14 +322,8 @@ function SaveBar({
               "Zobrazuje sa pôvodný obsah zo súborov webu"
             )}
           </p>
-          {warning && !dirty && !pending && (
-            <Button type="submit" formAction={retryAction} variant="outline" disabled={retrying}>
-              <Icon name="sync" data-icon="inline-start" />
-              {retrying ? "Obnovujem…" : "Obnoviť web znova"}
-            </Button>
-          )}
           <Button variant="ghost" asChild className="phone:hidden">
-            <a href={guestHref(preview)} target="_blank" rel="noopener">
+            <a href={preview} target="_blank" rel="noopener">
               <Icon name="external" data-icon="inline-start" />
               Pozrieť na webe
             </a>
@@ -359,7 +346,7 @@ function SaveBar({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" side="top" className="w-60">
               <DropdownMenuItem asChild className="min-h-11">
-                <a href={guestHref(preview)} target="_blank" rel="noopener">
+                <a href={preview} target="_blank" rel="noopener">
                   <Icon name="external" />
                   Pozrieť na webe
                 </a>

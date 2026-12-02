@@ -27,19 +27,17 @@ const fs = require("node:fs");
 const args = process.argv.slice(2);
 const command = args[2];
 const project = args[args.indexOf("--project") + 1];
-const target = project.endsWith("-test") ? "test" : project.endsWith("-admin") ? "admin" : "public";
+const target = project.endsWith("-test") ? "test" : "public";
 const variant = target === "test" ? "test" : "public";
 const pulled = fs.existsSync(".vercel/.env.production.local") ? require("node:util").parseEnv(fs.readFileSync(".vercel/.env.production.local", "utf8")) : {};
-fs.appendFileSync("calls.jsonl", JSON.stringify({ command, project, args, variant: process.env.SITE_VARIANT, adminOnly: process.env.ADMIN_ONLY, refresh: process.env.REVALIDATE_SECRET, db: process.env.SUPABASE_DATABASE_URL, password: process.env.TEST_SITE_PASSWORD, fileHasPlaceholder: Object.values(pulled).includes("[SENSITIVE]") }) + "\\n");
+fs.appendFileSync("calls.jsonl", JSON.stringify({ command, project, args, variant: process.env.SITE_VARIANT, db: process.env.SUPABASE_DATABASE_URL, password: process.env.TEST_SITE_PASSWORD, fileHasPlaceholder: Object.values(pulled).includes("[SENSITIVE]") }) + "\\n");
 if (process.env.FAIL_COMMAND === command && process.env.FAIL_TARGET === target) process.exit(1);
 if (command === "pull") {
   fs.writeFileSync(".vercel/project.json", JSON.stringify({projectName: project}));
   const values = { SITE_VARIANT: process.env.BAD_VARIANT === target ? "wrong" : variant,
     NEXT_PUBLIC_SITE_URL: variant === "test" ? "https://test.baskamisko.sk" : "https://www.baskamisko.sk",
-    ADMIN_ONLY: target === "admin" ? (process.env.MISSING_ADMIN_ONLY ? "" : "1") : process.env.LEAK_ADMIN_ONLY === target ? "1" : "",
-    REVALIDATE_SECRET: process.env.MISSING_REFRESH === target ? "" : "fixture-refresh-secret-of-at-least-32-chars",
     TEST_SITE_PASSWORD: process.env.MISSING_PASSWORD ? "" : process.env.SENSITIVE_PASSWORD ? "[SENSITIVE]" : "test-fixture-password",
-    RSVP_CODE: target === "admin" ? "" : process.env.MISSING_CODE === target ? "abc" : "fixture-2027",
+    RSVP_CODE: process.env.MISSING_CODE === target ? "abc" : "fixture-2027",
     ADMIN_SESSION_SECRET: process.env.SENSITIVE_ADMIN ? "[SENSITIVE]" : process.env.MISSING_SECRET === target ? "" : process.env.SHORT_SECRET === target ? "too-short-fixture-secret" : "fixture-session-secret-of-at-least-32-chars",
     ADMIN_PASSWORD: process.env.SENSITIVE_ADMIN ? "[SENSITIVE]" : process.env.MISSING_ADMIN_PASSWORD === target ? "short" : "fixture-admin-password" };
   const role = process.env.WRONG_DB === target ? (variant === "test" ? "wedding_public_app" : "wedding_test_app") : "wedding_" + variant + "_app";
@@ -83,58 +81,42 @@ if (command === "pull") {
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
-test("a first release validates all three projects, builds with isolated settings and deploys the same commit", () => {
+test("a first release validates both projects, builds with isolated settings and deploys the same commit", () => {
   const result = release();
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.calls.map((c) => [c.command, c.project]), [
-    ["pull", "wedding-site-test"], ["pull", "wedding-site"], ["pull", "wedding-site-admin"],
+    ["pull", "wedding-site-test"], ["pull", "wedding-site"],
     ["build", "wedding-site-test"], ["deploy", "wedding-site-test"],
     ["build", "wedding-site"], ["deploy", "wedding-site"],
-    ["build", "wedding-site-admin"], ["deploy", "wedding-site-admin"],
   ]);
   const builds = result.calls.filter((c) => c.command === "build");
-  assert.deepEqual(builds.map((c) => [c.variant, c.adminOnly, c.db]), [
-    ["test", "", "postgresql://wedding_test_app@fixture-test/postgres"],
-    ["public", "", "postgresql://wedding_public_app@fixture-public/postgres"],
-    ["public", "1", "postgresql://wedding_public_app@fixture-admin/postgres"],
+  assert.deepEqual(builds.map((c) => [c.variant, c.db]), [
+    ["test", "postgresql://wedding_test_app@fixture-test/postgres"],
+    ["public", "postgresql://wedding_public_app@fixture-public/postgres"],
   ]);
   const deploys = result.calls.filter((c) => c.command === "deploy");
   assert.equal(new Set(deploys.map((c) => c.args.find((a) => a.startsWith("commit=")))).size, 1);
   assert.ok(deploys.every((c) => c.args.includes("--prod") && c.args.includes("--prebuilt")));
-  assert.deepEqual(result.recorded.sort(), ["admin", "public", "test"]);
+  assert.deepEqual(result.recorded.sort(), ["public", "test"]);
   const scope = JSON.parse(readFileSync(new URL("../deploy-targets.json", import.meta.url), "utf8")).scope;
   assert.ok(result.calls.every((c) => c.args[c.args.indexOf("--scope") + 1] === scope), "every CLI call names the team");
 });
 
 test("a release skips projects whose output didn't change since their last release", () => {
-  const unchanged = release([], {}, { released: ["test", "public", "admin"] });
+  const unchanged = release([], {}, { released: ["test", "public"] });
   assert.equal(unchanged.status, 0, unchanged.stderr);
   assert.deepEqual(unchanged.calls, []);
-  const docs = release([], {}, { released: ["test", "public", "admin"], change: ["README.md", "tests/x.test.ts"] });
+  const docs = release([], {}, { released: ["test", "public"], change: ["README.md", "tests/x.test.ts"] });
   assert.equal(docs.status, 0, docs.stderr);
   assert.deepEqual(docs.calls, []);
-  const guest = release([], {}, { released: ["test", "public", "admin"], change: ["src/app/(site)/page.tsx"] });
-  assert.equal(guest.status, 0, guest.stderr);
-  assert.deepEqual([...new Set(guest.calls.map((c) => c.project))], ["wedding-site-test", "wedding-site"]);
-  for (const change of [["src/app/admin/page.tsx"], ["src/lib/db.ts"]]) {
-    const shared = release([], {}, { released: ["test", "public", "admin"], change });
-    assert.deepEqual([...new Set(shared.calls.map((c) => c.project))], ["wedding-site-test", "wedding-site", "wedding-site-admin"], change[0]);
+  for (const change of [["src/app/(site)/page.tsx"], ["src/app/admin/page.tsx"], ["src/lib/db.ts"]]) {
+    const changed = release([], {}, { released: ["test", "public"], change });
+    assert.deepEqual([...new Set(changed.calls.map((c) => c.project))], ["wedding-site-test", "wedding-site"], change[0]);
   }
-  const missing = release([], {}, { released: ["test", "public"] });
-  assert.deepEqual([...new Set(missing.calls.map((c) => c.project))], ["wedding-site-admin"]);
-  const forced = release(["--all"], {}, { released: ["test", "public", "admin"] });
-  assert.equal(forced.calls.filter((c) => c.command === "deploy").length, 3);
-});
-
-test("ADMIN_ONLY is required on the admin project and refused on the others", () => {
-  for (const overrides of [{ MISSING_ADMIN_ONLY: "1" }, { LEAK_ADMIN_ONLY: "public" }, { LEAK_ADMIN_ONLY: "test" }, { MISSING_REFRESH: "admin" }, { MISSING_REFRESH: "public" }]) {
-    const result = release([], overrides);
-    assert.equal(result.status, 1, JSON.stringify(overrides));
-    assert.match(result.stderr, /ADMIN_ONLY|REVALIDATE_SECRET/);
-    assert.ok(result.calls.every((c) => c.command === "pull"));
-  }
-  const builds = release().calls.filter((c) => c.command === "build");
-  assert.ok(builds.every((c) => c.refresh === "fixture-refresh-secret-of-at-least-32-chars"), "pulled settings reach their own build");
+  const missing = release([], {}, { released: ["test"] });
+  assert.deepEqual([...new Set(missing.calls.map((c) => c.project))], ["wedding-site"]);
+  const forced = release(["--all"], {}, { released: ["test", "public"] });
+  assert.equal(forced.calls.filter((c) => c.command === "deploy").length, 2);
 });
 
 test("missing password or wrong public variant stops before either project is built or deployed", () => {
@@ -148,13 +130,10 @@ test("missing password or wrong public variant stops before either project is bu
 test("setup check never builds or deploys; a single-target release selects only that project", () => {
   const check = release(["--check"]);
   assert.equal(check.status, 0, check.stderr);
-  assert.deepEqual(check.calls.map((c) => c.command), ["pull", "pull", "pull"]);
+  assert.deepEqual(check.calls.map((c) => c.command), ["pull", "pull"]);
   const single = release(["--only=public"]);
   assert.equal(single.status, 0, single.stderr);
   assert.ok(single.calls.every((c) => c.project === "wedding-site"));
-  const admin = release(["--only=admin"], {}, { released: ["test", "public", "admin"] });
-  assert.equal(admin.status, 0, admin.stderr);
-  assert.deepEqual(admin.calls.map((c) => [c.command, c.project]), [["pull", "wedding-site-admin"], ["build", "wedding-site-admin"], ["deploy", "wedding-site-admin"]]);
 });
 
 test("a failed later release reports the already deployed test site and restores local settings", () => {
@@ -206,7 +185,7 @@ test("write-only database settings build source defaults or use target-specific 
   const configured = release([], { SENSITIVE_DB: "public", LOCAL_BUILD_DB: "1" });
   assert.equal(configured.status, 0, configured.stderr);
   const builds = configured.calls.filter((c) => c.command === "build");
-  assert.deepEqual(builds.map((c) => [c.variant, c.db]), [["test", "postgresql://wedding_test_app@fixture-test/postgres"], ["public", "postgresql://wedding_public_app@fixture-build-public/postgres"], ["public", "postgresql://wedding_public_app@fixture-admin/postgres"]]);
+  assert.deepEqual(builds.map((c) => [c.variant, c.db]), [["test", "postgresql://wedding_test_app@fixture-test/postgres"], ["public", "postgresql://wedding_public_app@fixture-build-public/postgres"]]);
 });
 
 test("preflight rejects a missing or short admin session secret and a missing admin password", () => {

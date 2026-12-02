@@ -18,7 +18,6 @@ import { isPayer, isPlace, LODGING_LIMITS, matchRows, personKey } from "@/lib/lo
 import { listLodging, writeLodging, type LodgingFields, type LodgingWrite } from "@/lib/lodging-store";
 import type { AdminFormState, ContentFormState, InviteFormState, LoginState } from "@/lib/admin";
 import { logError } from "@/lib/log";
-import { refreshGuestSite } from "@/lib/guest-refresh";
 import { logActivity } from "@/lib/activity";
 
 const storeMessage: Record<Extract<StoreResult, { ok: false }>["error"], string> = {
@@ -484,14 +483,17 @@ export async function syncSheet(): Promise<SyncResult> {
 
 const isKey = (v: unknown): v is ContentKey => CONTENT_KEYS.includes(v as ContentKey);
 
-/** Saved, with a note when the public site couldn't be told to refresh (admin project only). */
-const savedContent = (live: boolean, message?: string): ContentFormState => ({
-  status: "saved",
-  errors: {},
-  ...(message ? { message } : {}),
-  ...(live ? {} : { warning: "Uložené, ale web pre hostí sa nepodarilo obnoviť." }),
-  at: stamp(),
-});
+/**
+ * The guest pages are static: rebuild them (and the calendar file) on the next visit. The
+ * layout covers them all; the calendar file, a route handler, and /rsvp, with its own
+ * revalidate, are named as well in case the layout doesn't reach them on Vercel.
+ */
+const savedContent = (message?: string): ContentFormState => {
+  revalidatePath("/", "layout");
+  revalidatePath("/svadba.ics");
+  revalidatePath("/rsvp");
+  return { status: "saved", errors: {}, ...(message ? { message } : {}), at: stamp() };
+};
 
 /** Saves one part of the site (programme, requests, FAQ, details) and rebuilds the guest pages. */
 export async function saveSiteContent(_prev: ContentFormState, form: FormData): Promise<ContentFormState> {
@@ -512,14 +514,7 @@ export async function saveSiteContent(_prev: ContentFormState, form: FormData): 
   const saved = await saveContent(key, checked.value, version(form) || null);
   if (saved !== "saved") return fail(storeMessage[saved]);
   await logActivity(who, "content.save", key);
-  return savedContent(await refreshGuestSite());
-}
-
-/** Asks the public site to refresh again after a failed attempt (admin project), without saving. */
-export async function retryGuestRefresh(_prev: ContentFormState): Promise<ContentFormState> {
-  void _prev;
-  await requireAdmin();
-  return savedContent(await refreshGuestSite());
+  return savedContent();
 }
 
 export async function resetSiteContent(_prev: ContentFormState, form: FormData): Promise<ContentFormState> {
@@ -528,5 +523,5 @@ export async function resetSiteContent(_prev: ContentFormState, form: FormData):
   if (!isKey(key)) return fail("Neplatná požiadavka.");
   if (!(await resetContent(key))) return fail(storeMessage.failed);
   await logActivity(who, "content.reset", key);
-  return savedContent(await refreshGuestSite(), "reset");
+  return savedContent("reset");
 }

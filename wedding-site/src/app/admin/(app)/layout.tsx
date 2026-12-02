@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { site } from "@/content";
 import { ADMIN_NAMES, requireAdmin } from "@/lib/auth";
-import { guestHref } from "@/lib/guest-url";
 import { daysUntil } from "@/lib/records";
 import { Suspense } from "react";
 import { AdminAccount } from "@/components/admin/AdminAccount";
@@ -22,7 +21,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { logout } from "../actions";
 import { loadBoard } from "../data";
@@ -58,7 +56,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   return (
     <SidebarProvider className="adm">
       <Sidebar collapsible="none" className="adm-side sticky top-0 hidden h-svh border-r border-sidebar-border lg:flex">
-        <SidebarHeader className="gap-1 px-4 pt-6 pb-4">
+        <SidebarHeader className="gap-1.5 px-5 pt-7 pb-5">
           <Link
             className="font-heading text-2xl leading-none font-semibold tracking-tight whitespace-nowrap text-sidebar-accent-foreground"
             href="/admin"
@@ -70,25 +68,27 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
             <span className="font-semibold text-sidebar-ring">{when}</span>
           </p>
         </SidebarHeader>
-        <SidebarContent>
+        <SidebarContent className="px-1">
           <AdminNav badges={badges} />
         </SidebarContent>
-        <SidebarSeparator className="mx-0" />
-        <SidebarFooter className="pb-4">
-          <div className="flex items-center gap-3 px-2 pb-1">
-            <WhoDisc actor={user} className="ring-2 ring-sidebar-border" />
-            <p className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-sm font-semibold text-sidebar-accent-foreground">{ADMIN_NAMES[user]}</span>
-              <span className="text-xs">{signedIn}</span>
-            </p>
+        <SidebarFooter className="gap-1 px-3 pb-4">
+          {/* Who is signed in and the Sheet's state, on one raised card above the two exits. */}
+          <div className="mb-1 flex flex-col gap-1 rounded-xl bg-sidebar-accent/60 p-2 shadow-[inset_0_0_0_1px_var(--sidebar-border)]">
+            <div className="flex items-center gap-3 px-1 py-1">
+              <WhoDisc actor={user} className="ring-2 ring-sidebar-border" />
+              <p className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate text-sm font-semibold text-sidebar-accent-foreground">{ADMIN_NAMES[user]}</span>
+                <span className="text-xs">{signedIn}</span>
+              </p>
+            </div>
+            <Suspense fallback={null}>
+              <Sheet />
+            </Suspense>
           </div>
-          <Suspense fallback={null}>
-            <Sheet />
-          </Suspense>
-          <SidebarMenu>
+          <SidebarMenu className="gap-0.5">
             <SidebarMenuItem>
               <SidebarMenuButton asChild>
-                <a href={guestHref("/")} target="_blank" rel="noopener">
+                <a href={"/"} target="_blank" rel="noopener">
                   <Icon name="globe" />
                   <span>
                     Zobraziť web<span className="sr-only"> (otvorí sa v novom okne)</span>
@@ -146,7 +146,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
             disc={<WhoDisc actor={user} className="size-10 text-sm" />}
             name={ADMIN_NAMES[user]}
             signedIn={signedIn}
-            siteHref={guestHref("/")}
+            siteHref={"/"}
             logout={logout}
           />
         }

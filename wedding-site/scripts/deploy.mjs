@@ -1,5 +1,5 @@
-// Build and deploy the public site, the password-protected test site and the
-// admin (admin.baskamisko.sk) from one pushed commit. Without --only or --all it
+// Build and deploy the public site and the password-protected test site
+// from one pushed commit. Without --only or --all it
 // releases only the projects whose output changed since their last release from
 // this computer. Setup and per-project environment variables: DEPLOYMENT.md.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -18,26 +18,25 @@ function stop(message) {
   process.exit(1);
 }
 
-// Release order: test first, public before admin so the refresh endpoint the admin calls exists.
-const ALL = ["test", "public", "admin"];
+// Release order: test first, then public.
+const ALL = ["test", "public"];
 const args = process.argv.slice(2);
 const checkOnly = args.includes("--check");
 const forceAll = args.includes("--all");
 const only = args.find((arg) => arg.startsWith("--only="))?.slice(7);
 if (args.some((arg) => !["--check", "--all", ...ALL.map((name) => `--only=${name}`)].includes(arg)) || (only && forceAll)) {
-  stop("use --check, --all, --only=public, --only=test or --only=admin.");
+  stop("use --check, --all, --only=public or --only=test.");
 }
 const config = JSON.parse(readFileSync(path.join(root, "deploy-targets.json"), "utf8"));
 // variant: SITE_VARIANT and database schema; siteUrl: the guest pages' address
-// (NEXT_PUBLIC_SITE_URL); adminOnly: serves only /admin (ADMIN_ONLY=1).
+// (NEXT_PUBLIC_SITE_URL).
 const targets = Object.fromEntries(ALL.map((name) => {
   const t = config[name];
   if (!t?.project || !t?.url) stop(`deploy-targets.json has no project and url for ${name}.`);
-  return [name, { ...t, variant: t.variant ?? name, siteUrl: t.siteUrl ?? t.url, adminOnly: t.adminOnly === true }];
+  return [name, { ...t, variant: t.variant ?? name, siteUrl: t.siteUrl ?? t.url }];
 }));
 if (!/^team_\w+$/.test(config.scope ?? "")) stop("deploy-targets.json needs the Vercel team id as scope (team_…).");
-if (new Set(ALL.map((name) => targets[name].project)).size !== ALL.length) stop("public, test and admin must be different Vercel projects.");
-if (targets.admin.variant !== "public" || !targets.admin.adminOnly) stop("the admin target must use the public variant with adminOnly.");
+if (new Set(ALL.map((name) => targets[name].project)).size !== ALL.length) stop("public and test must be different Vercel projects.");
 
 const wanted = readFileSync(path.join(root, ".nvmrc"), "utf8").trim();
 if (process.versions.node.split(".")[0] !== wanted) {
@@ -66,14 +65,11 @@ const recordPath = path.join(root, ".vercel/deployed.json");
 const record = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, "utf8")) : {};
 // Files that never reach a build's output.
 const irrelevant = (file) => /^(tests|scripts|supabase)\//.test(file) || file.endsWith(".md") || [".env.example", "deploy-targets.json"].includes(file);
-// Guest pages and their assets: the admin project doesn't serve them (it does show the drawings in public/art/). Public and test serve
-// /admin as well, so admin changes reach every project; anything unknown counts as shared.
-const guestOnly = (file) => /^src\/app\/(\(site\)|pripravujeme|svadba\.ics|api)\//.test(file) || /^src\/app\/opengraph-image/.test(file) || file.startsWith("public/fills/") || file === "public/gowns.svg";
 function changedSince(name) {
   const last = record[name];
   if (!last || !quiet("cat-file", "-e", `${last}^{commit}`) || !quiet("merge-base", "--is-ancestor", last, "HEAD")) return "never released from here";
   const files = git("diff", "--name-only", "--relative", last, "HEAD", "--", ".").split("\n").filter(Boolean);
-  const relevant = files.filter((file) => !irrelevant(file) && !(targets[name].adminOnly && guestOnly(file)));
+  const relevant = files.filter((file) => !irrelevant(file));
   return relevant.length ? `${relevant.length} changed file${relevant.length === 1 ? "" : "s"}` : null;
 }
 let names = only ? [only] : ALL;
@@ -138,16 +134,8 @@ try {
     const env = parseEnv(state[1].toString());
     if (env.SITE_VARIANT !== variant) throw new Error(`Set SITE_VARIANT=${variant} in ${target.project} → Settings → Environment Variables → Production.`);
     if (env.NEXT_PUBLIC_SITE_URL !== target.siteUrl) throw new Error(`Set NEXT_PUBLIC_SITE_URL=${target.siteUrl} in ${target.project} (Production).`);
-    // Both directions: on the public project ADMIN_ONLY would turn the invitation into the admin login.
-    if (target.adminOnly && env.ADMIN_ONLY !== "1") throw new Error(`Set ADMIN_ONLY=1 in ${target.project} (Production).`);
-    if (!target.adminOnly && env.ADMIN_ONLY) throw new Error(`Remove ADMIN_ONLY from ${target.project}: it would replace the invitation with the admin.`);
-    // The admin project signs its refresh request with it and public checks it (src/lib/guest-refresh.ts).
-    if ((target.adminOnly || name === "public") && env.REVALIDATE_SECRET !== sensitivePlaceholder && (env.REVALIDATE_SECRET || "").length < 32) {
-      throw new Error(`Set REVALIDATE_SECRET (the same value of at least 32 characters in wedding-site and wedding-site-admin) in ${target.project} (Production).`);
-    }
     // Without the invitation code the RSVP form refuses every answer (src/lib/rsvp-code.ts, same rule).
-    // The admin project serves no RSVP form.
-    if (!target.adminOnly && env.RSVP_CODE !== sensitivePlaceholder && (env.RSVP_CODE || "").normalize("NFD").replace(/[\u0300-\u036f\s-]/g, "").length < 6) {
+    if (env.RSVP_CODE !== sensitivePlaceholder && (env.RSVP_CODE || "").normalize("NFD").replace(/[\u0300-\u036f\s-]/g, "").length < 6) {
       throw new Error(`Set RSVP_CODE (the code printed on the invitation, at least 6 letters or digits) in ${target.project} (Production).`);
     }
     if (name === "test") {
@@ -199,7 +187,6 @@ try {
         ...process.env,
         SUPABASE_DATABASE_URL: "", RSVP_CODE: "",
         ADMIN_PASSWORD: "", ADMIN_SESSION_SECRET: "", TEST_SITE_PASSWORD: "",
-        ADMIN_ONLY: "", REVALIDATE_SECRET: "",
         ...localEnv,
         VERCEL_ENV: "production",
       };

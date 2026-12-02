@@ -21,7 +21,7 @@ const env = {
 async function build(variant: string, extra: Record<string, string> = {}) {
   await new Promise<void>((resolve, reject) => {
     let output = "";
-    const child = spawn(process.execPath, [next, "build"], { cwd: root, env: { ...env, SITE_VARIANT: variant, TEST_SITE_PASSWORD: "", ADMIN_ONLY: "", ...extra }, stdio: ["ignore", "pipe", "inherit"] });
+    const child = spawn(process.execPath, [next, "build"], { cwd: root, env: { ...env, SITE_VARIANT: variant, TEST_SITE_PASSWORD: "", ...extra }, stdio: ["ignore", "pipe", "inherit"] });
     child.stdout.on("data", (chunk) => { output += chunk; });
     child.on("error", reject);
     child.on("exit", (code) => code === 0 ? resolve() : reject(new Error(`build ${variant}: ${code}\n${output}`)));
@@ -99,8 +99,7 @@ test("test deployment protects the invitation, actions, assets and admin on ever
 
 test("public production serves the full invitation and RSVP with a separate admin login", { timeout: 180_000 }, async () => {
   await build("public");
-  const refreshSecret = "preview-refresh-secret-at-least-32-characters";
-  const server = await start({ NEXT_PUBLIC_SITE_URL: "https://www.baskamisko.sk", REVALIDATE_SECRET: refreshSecret });
+  const server = await start({ NEXT_PUBLIC_SITE_URL: "https://www.baskamisko.sk" });
   try {
     for (const path of ["/", "/rsvp"]) {
       const response = await fetch(server.base + path);
@@ -119,53 +118,6 @@ test("public production serves the full invitation and RSVP with a separate admi
     assert.match(await login.text(), /<link rel="manifest" href="\/admin\/manifest.webmanifest"/);
     assert.equal((await fetch(server.base + "/icon.svg")).status, 200);
     assert.doesNotMatch(await (await fetch(server.base)).text(), /rel="manifest"/, "only the admin installs as an app");
-    const refresh = (authorization: string) => fetch(server.base + "/api/revalidate", { method: "POST", headers: { authorization } });
-    assert.equal((await refresh("Bearer wrong")).status, 401);
-    assert.equal((await refresh(refreshSecret)).status, 401, "needs the Bearer scheme");
-    assert.equal((await refresh(`Bearer ${refreshSecret}`)).status, 200, "the admin project's request refreshes the guest pages");
   } finally { await server.stop(); }
 });
 
-test("admin project serves only the admin and installs as an app", { timeout: 180_000 }, async () => {
-  await build("public", { ADMIN_ONLY: "1", NEXT_PUBLIC_SITE_URL: "https://www.baskamisko.sk" });
-  // Deliberately unset at runtime: admin-only must be baked into the build.
-  const server = await start({ ADMIN_ONLY: "", NEXT_PUBLIC_SITE_URL: "https://www.baskamisko.sk" });
-  try {
-    const home = await fetch(server.base, { redirect: "manual" });
-    assert.equal(home.status, 307);
-    assert.equal(new URL(home.headers.get("location")!, server.base).pathname, "/admin");
-    for (const path of ["/rsvp", "/svadba.ics", "/pripravujeme", "/opengraph-image.png", "/gowns.svg", "/unknown"]) {
-      const response = await fetch(server.base + path, { redirect: "manual" });
-      assert.equal(response.status, 404, path);
-      assert.match(response.headers.get("x-robots-tag") || "", /noindex/);
-    }
-    for (const path of ["/rsvp", "/api/revalidate"]) {
-      const response = await fetch(server.base + path, { method: "POST", headers: { "Next-Action": "example" }, redirect: "manual" });
-      assert.equal(response.status, 404, `POST ${path}`);
-    }
-    const admin = await fetch(server.base + "/admin", { redirect: "manual" });
-    assert.equal(admin.status, 307);
-    assert.equal(new URL(admin.headers.get("location")!, server.base).pathname, "/admin/login");
-    const login = await fetch(server.base + "/admin/login");
-    assert.equal(login.status, 200);
-    assert.match(login.headers.get("content-security-policy") || "", /nonce-/);
-    const html = await login.text();
-    assert.match(html, /<link rel="manifest" href="\/admin\/manifest.webmanifest"/);
-    assert.match(html, /<link rel="apple-touch-icon" href="\/admin\/apple-touch-icon.png"/);
-    assert.match(html, /<meta name="theme-color" content="#151412"/);
-    assert.match(html, /<meta name="apple-mobile-web-app-title" content="B &amp; M"/);
-    const manifest = await fetch(server.base + "/admin/manifest.webmanifest");
-    assert.equal(manifest.status, 200);
-    assert.match(manifest.headers.get("content-type") || "", /application\/manifest\+json/);
-    const app = await manifest.json();
-    assert.equal(app.start_url, "/admin");
-    assert.equal(app.scope, "/admin");
-    assert.equal(app.display, "standalone");
-    for (const icon of ["/admin/icon-192.png", "/admin/icon-512.png", "/admin/apple-touch-icon.png", "/icon.svg", "/art/black/church.svg"]) {
-      const response = await fetch(server.base + icon);
-      assert.equal(response.status, 200, icon);
-    }
-    const staticFile = readdirSync(join(root, ".next/static"), { recursive: true }).find((file) => /\.(js|css)$/.test(String(file)));
-    assert.equal((await fetch(`${server.base}/_next/static/${staticFile}`)).status, 200);
-  } finally { await server.stop(); }
-});

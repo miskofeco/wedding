@@ -17,7 +17,6 @@
     "deploy:check": "node scripts/deploy.mjs --check",
     "deploy:public": "node scripts/deploy.mjs --only=public",
     "deploy:test": "node scripts/deploy.mjs --only=test",
-    "deploy:admin": "node scripts/deploy.mjs --only=admin",
     "deploy:all": "node scripts/deploy.mjs --all",
     "test:preview": "node --test tests/preview.e2e.ts",
     "art": "node scripts/sync-art.mjs",
