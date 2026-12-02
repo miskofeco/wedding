@@ -7,8 +7,8 @@ import { revalidatePath } from "next/cache";
 import { adminConfigured, endSession, loginFailures, MIN_PASSWORD, passwordMatches, requireAdmin, revokeSessions, startSession } from "@/lib/auth";
 import { dbConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/limit";
-import { parseRsvp } from "@/lib/rsvp";
-import { createAnswer, deleteAnswer, setAnswerInvite, updateAnswer, type StoreResult } from "@/lib/answers";
+import { LIMITS, parseRsvp } from "@/lib/rsvp";
+import { createAnswer, deleteAnswer, setAnswerInvite, setGuestDiet, updateAnswer, type StoreResult } from "@/lib/answers";
 import { createInvites, deleteInvite, listInvites, markReminded, setInvitePotential, updateInvite } from "@/lib/invites";
 import { check, resetContent, saveContent } from "@/lib/content";
 import { syncPending, type SyncResult } from "@/lib/mirror";
@@ -108,6 +108,22 @@ export async function removeAnswer(_prev: AdminFormState, form: FormData): Promi
   const answerId = id(form);
   if (!answerId) return { status: "error", errors: {}, message: "Chýba ID odpovede.", at: stamp() };
   const result = await deleteAnswer(answerId);
+  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+/** Adds, changes or (empty text) removes one guest's diet or allergy note, from the guests page. */
+export async function saveGuestDiet(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
+  await requireAdmin();
+  const answerId = id(form);
+  const slot = Number(form.get("slot"));
+  const raw = form.get("diet");
+  // „Odstrániť“ sends clear=1 and removes the note whatever the text box holds.
+  const diet = form.get("clear") === "1" ? "" : typeof raw === "string" ? raw.trim() : "";
+  if (!answerId || !Number.isInteger(slot) || slot < 0) return { status: "error", errors: {}, message: "Chýba hosť. Obnovte stránku.", at: stamp() };
+  if (diet.length > LIMITS.diet) return { status: "error", errors: {}, message: `Najviac ${LIMITS.diet} znakov.`, at: stamp() };
+  const result = await setGuestDiet(answerId, slot, diet, version(form));
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };

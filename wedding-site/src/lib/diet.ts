@@ -21,6 +21,9 @@ export interface Diet {
   noted: boolean;
 }
 
+/** The quick choices offered beside the free text, on the RSVP form and in /admin. */
+export const DIET_CHIPS = ["vegetariánska", "vegánska", "bezlepková", "bez laktózy"] as const;
+
 export const MENUS: readonly Menu[] = ["standard", "vegetarian", "vegan"];
 export const NEEDS: readonly Need[] = ["gluten", "lactose"];
 export const ALLERGENS: readonly Allergen[] = ["nuts", "peanuts", "fish", "seafood", "eggs", "milk", "soy", "sesame", "celery", "mustard"];

@@ -191,6 +191,8 @@ export interface Person {
   /** The respondent who answered for this person. */
   household: string;
   answerId: string;
+  /** This person's place in the answer's party (0 = the respondent), to edit their diet. */
+  slot: number;
   inviteId: string | null;
   /** This person's diet note; for answers from before per-person notes, the household's text. */
   dietary: string;
@@ -327,6 +329,7 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
         kid: a.kids[i] === true,
         household: a.name,
         answerId: a.id,
+        slot: i,
         inviteId,
         dietary: perPerson ? (a.diets[i] ?? "") : a.dietary,
         side: inv?.side ?? null,

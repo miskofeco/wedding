@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dash, EmptyState, FilterChips, SearchBox, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
+import { DietEditor } from "./DietEditor";
 import { DietMarks } from "./DietMarks";
 import { plural } from "./format";
 import { Named } from "./Initials";
@@ -54,7 +55,16 @@ const NO_GROUP: Record<Exclude<GroupBy, "none">, string> = { household: "Bez dom
  * Everyone coming, one row per person, with what each eats marked. Filters count every diet group,
  * and grouping by household, invite group or side shows each group's size and needs at a glance.
  */
-export function GuestList({ people, withInvites }: { people: Person[]; withInvites: boolean }) {
+export function GuestList({
+  people,
+  withInvites,
+  versions,
+}: {
+  people: Person[];
+  withInvites: boolean;
+  /** Answer id → its `updatedAt`, so a diet edit can tell when the answer changed meanwhile. */
+  versions: Record<string, string>;
+}) {
   // The filter lives in the address (?strava=), so the overview's links, back/forward and a shared link all agree with the chips.
   const params = useSearchParams();
   const asked = params.get("strava");
@@ -184,11 +194,11 @@ export function GuestList({ people, withInvites }: { people: Person[]; withInvit
                       </TableCell>
                     </TableRow>
                   )}
-                  {g.items.map(({ p, d }, i) => {
+                  {g.items.map(({ p, d }) => {
                     n++;
                     return (
                       <TableRow
-                        key={`${p.answerId}-${p.name}-${i}`}
+                        key={`${p.answerId}-${p.slot}`}
                         data-alert={d.alert || undefined}
                         className={d.alert ? "bg-declined-soft/30 hover:bg-declined-soft/45" : undefined}
                       >
@@ -201,18 +211,23 @@ export function GuestList({ people, withInvites }: { people: Person[]; withInvit
                             </span>
                           </Named>
                         </TableHead>
-                        <TableCell data-label="Strava" data-wide="" data-empty={!d.noted || undefined} className="whitespace-normal">
-                          {d.noted ? (
-                            <span className="flex flex-col gap-1">
-                              <DietMarks diet={d} />
-                              {/* Marks say it all when every word was understood; the note shows when it has more. */}
-                              {(d.other || d.alert) && (
-                                <span className="text-xs/relaxed whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{p.dietary}</span>
-                              )}
-                            </span>
-                          ) : (
-                            <Dash />
-                          )}
+                        <TableCell data-label="Strava" data-wide="" className="whitespace-normal">
+                          <span className="flex items-start gap-2">
+                            {d.noted ? (
+                              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                                <DietMarks diet={d} />
+                                {/* Marks say it all when every word was understood; the note shows when it has more. */}
+                                {(d.other || d.alert) && (
+                                  <span className="text-xs/relaxed whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{p.dietary}</span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="flex-1 self-center">
+                                <Dash />
+                              </span>
+                            )}
+                            <DietEditor answerId={p.answerId} slot={p.slot} version={versions[p.answerId] ?? ""} name={p.name} diet={d.noted ? p.dietary : ""} />
+                          </span>
                         </TableCell>
                         {groupBy !== "household" && (
                           <TableCell data-label="Domácnosť" className="whitespace-normal">

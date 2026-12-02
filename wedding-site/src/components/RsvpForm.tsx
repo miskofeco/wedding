@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { submitRsvp } from "@/app/(site)/rsvp/actions";
 import { stays } from "@/content";
 import { art } from "@/lib/art";
+import { DIET_CHIPS } from "@/lib/diet";
 import { tie } from "@/lib/format";
 import { initialRsvpState, LIMITS, parseRsvp, type Field, type RsvpState } from "@/lib/rsvp";
 import { AppleLogo, GoogleLogo } from "./CalendarLogos";
@@ -139,7 +140,7 @@ function PartyNames({
   );
 }
 
-const DIETS = ["vegetariánska", "vegánska", "bezlepková", "bez laktózy"] as const;
+const DIETS = DIET_CHIPS;
 
 const items = (text: string) =>
   text

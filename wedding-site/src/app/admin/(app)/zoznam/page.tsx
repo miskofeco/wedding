@@ -5,6 +5,7 @@ import { MENU_LABEL, readDiet, type Menu } from "@/lib/diet";
 import { formatDay, plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { Dash, TableCard } from "@/components/admin/DataTable";
+import { DietEditor } from "@/components/admin/DietEditor";
 import { DietMarks, MENU_ICON } from "@/components/admin/DietMarks";
 import { DiningOverview } from "@/components/admin/DiningOverview";
 import { ExportMenu } from "@/components/admin/ExportMenu";
@@ -46,6 +47,7 @@ export default async function PeoplePage() {
   const stay = board.stay.filter((u) => u.stay !== "no").sort((a, b) => (a.stay === b.stay ? sk(a.label, b.label) : a.stay === "yes" ? -1 : 1));
   const stayYes = stay.filter((u) => u.stay === "yes");
   const withInvites = board.invites.length > 0;
+  const versions = Object.fromEntries(board.answers.map((a) => [a.id, a.updatedAt]));
 
   return (
     <Page className="adm-print">
@@ -111,7 +113,7 @@ export default async function PeoplePage() {
         title="Všetci hostia"
         description="Každý človek raz. Filtre počítajú skupiny podľa stravy, zoskupenie ukáže veľkosť a potreby každej domácnosti či skupiny."
       >
-        <GuestList people={people} withInvites={withInvites} />
+        <GuestList people={people} withInvites={withInvites} versions={versions} />
       </Panel>
 
       <Panel
@@ -143,8 +145,8 @@ export default async function PeoplePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {kitchen.map((p, i) => (
-                <TableRow key={`${p.answerId}-${i}`} className={p.diet.alert ? "bg-declined-soft/30 hover:bg-declined-soft/45" : undefined}>
+              {kitchen.map((p) => (
+                <TableRow key={`${p.answerId}-${p.slot}`} className={p.diet.alert ? "bg-declined-soft/30 hover:bg-declined-soft/45" : undefined}>
                   <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
                     <Named name={p.name} tone={p.diet.alert ? "declined" : "neutral"}>
                       <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -160,9 +162,12 @@ export default async function PeoplePage() {
                     </span>
                   </TableCell>
                   <TableCell data-label="Strava" data-wide="" className="whitespace-normal">
-                    <span className="flex flex-col gap-1">
-                      <DietMarks diet={p.diet} />
-                      <span className="text-xs/relaxed whitespace-pre-line [overflow-wrap:anywhere]">{p.dietary}</span>
+                    <span className="flex items-start gap-2">
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <DietMarks diet={p.diet} />
+                        <span className="text-xs/relaxed whitespace-pre-line [overflow-wrap:anywhere]">{p.dietary}</span>
+                      </span>
+                      <DietEditor answerId={p.answerId} slot={p.slot} version={versions[p.answerId] ?? ""} name={p.name} diet={p.dietary} />
                     </span>
                   </TableCell>
                   <TableCell data-label="Domácnosť" className="whitespace-normal">
