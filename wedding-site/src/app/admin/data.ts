@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { dbConfigured } from "@/lib/db";
 import { listInvites } from "@/lib/invites";
 import { listSettled } from "@/lib/settled";
+import { listLodging } from "@/lib/lodging-store";
 import { resolveGuests, stayUnits, summarize, type Guests, type Invite, type StayUnit, type StoredAnswer } from "@/lib/records";
 import { sheetConfigured } from "@/lib/sheet";
 
@@ -42,4 +43,13 @@ export const loadBoard = cache(async (): Promise<Board> => {
       url: mirrorConfigured && viewUrl.startsWith("https://") ? viewUrl : null,
     },
   };
+});
+
+/**
+ * The accommodation decisions, apart from `loadBoard`: if their table is missing (the
+ * migration not applied yet), only the accommodation page says so; every other page works.
+ */
+export const loadLodging = cache(async () => {
+  await requireAdmin();
+  return listLodging();
 });

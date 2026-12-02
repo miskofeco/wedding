@@ -29,8 +29,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Separator } from "@/components/ui/separator";
 import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { Dash, Detail, DetailList, EmptyState, FilterChips, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
-import { Drawer } from "./Drawer";
+import { Dash, Detail, DetailList, EmptyState, FilterChips, RowCard, RowCardFooter, RowCards, RowMeta, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
+import { ActionBar, Drawer } from "./Drawer";
 import { ago, formatDay, formatShort, ofPlaces, plural } from "./format";
 import { Icon } from "./Icon";
 import { Named } from "./Initials";
@@ -181,7 +181,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
         </ToolbarEnd>
       </Toolbar>
 
-      <TableCard>
+      <TableCard className="max-md:hidden">
         <TableCaption className="sr-only">
           Aktívne pozvánky, {visible.length} z {active.length}
         </TableCaption>
@@ -270,8 +270,73 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
           })}
         </TableBody>
       </TableCard>
+      <RowCards label={`Aktívne pozvánky, ${visible.length} z ${active.length}`}>
+        {visible.map(({ invite: i, status: st, coming, realized, pending }) => {
+          const places = invitedPlaces(i, realized);
+          const extra = openPotential(i, { status: st, realized, pending });
+          const flags = [...new Map((reviewsOf.get(i.id) ?? []).map((r) => [r.kind, r])).values()];
+          return (
+            <RowCard
+              key={i.id}
+              name={i.household}
+              tone={st}
+              onOpen={() => (setOpen(i.id), setMode("view"))}
+              badge={
+                <Badge variant={st}>
+                  {STATUS[st]}
+                  {st === "coming" && coming !== places && <span className="tabular-nums">{` ${ofPlaces(coming, places)}`}</span>}
+                </Badge>
+              }
+              footer={
+                st === "waiting" && (
+                  <RowCardFooter
+                    action={
+                      <Button type="button" variant="ghost" size="sm" onClick={() => (setOpen(i.id), setMode("remind"))}>
+                        <Icon name="bell" data-icon="inline-start" />
+                        Pripomenúť<span className="sr-only"> {i.household}</span>
+                      </Button>
+                    }
+                  >
+                    {i.remindedAt ? `Pripomenuté ${formatShort(i.remindedAt)}` : "Nepripomenuté"}
+                  </RowCardFooter>
+                )
+              }
+            >
+              {i.members.length > 0 && <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">{i.members.join(", ")}</p>}
+              <RowMeta>
+                <Badge variant={i.side === "bride" ? "bride" : i.side === "groom" ? "groom" : "both"}>{SIDES[i.side]}</Badge>
+                {i.group && <span>{i.group}</span>}
+                <span className="tabular-nums">
+                  {places} {plural(places, ["osoba", "osoby", "osôb"])}
+                </span>
+                {extra > 0 && <PotentialBadge n={extra} compact />}
+              </RowMeta>
+              {pending > 0 && <p className="text-xs font-medium">{pending} čaká na potvrdenie</p>}
+              {flags.length > 0 && (
+                <span className="flex flex-wrap gap-1">
+                  {flags.map((r) => (
+                    <Badge key={r.kind} variant="review">
+                      {FLAG[r.kind]}
+                      {r.kind === "extra" && ` ${r.people.length}`}
+                    </Badge>
+                  ))}
+                </span>
+              )}
+              {st === "waiting" && maybe.has(i.id) && (
+                <p className="text-xs text-muted-foreground italic">
+                  Možno odpovedal(a):{" "}
+                  {maybe
+                    .get(i.id)!
+                    .map((m) => m.answer.name)
+                    .join(", ")}
+                </p>
+              )}
+            </RowCard>
+          );
+        })}
+      </RowCards>
       {active.length === 0 && rows.length > 0 ? (
-        <EmptyState>Všetky pozvánky sú zatiaľ potenciálne. Keď sa rozhodnete, presuňte ich medzi aktívne.</EmptyState>
+        <EmptyState>Zatiaľ nie je aktívna žiadna pozvánka. Keď sa rozhodnete, presuňte hostí medzi aktívne pozvánky.</EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState
           title="Zoznam pozvaných je prázdny"
@@ -297,23 +362,23 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
       ) : null}
 
       {potential.length > 0 && (
-        <section aria-labelledby="potential-h" className="mt-4 flex flex-col gap-3">
+        <section aria-labelledby="uninvited-h" className="mt-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 id="potential-h" className="flex items-center gap-2 font-heading text-lg font-semibold">
-              <Icon name="userQuestion" className="text-potential" />
-              Potenciálne pozvánky
-              <Badge variant="potential" className="tabular-nums">
+            <h2 id="uninvited-h" className="flex items-center gap-2 font-heading text-lg font-semibold">
+              <Icon name="mailAdd" className="text-muted-foreground" />
+              Zatiaľ nepozvaní hostia
+              <Badge variant="outline" className="border-dashed tabular-nums">
                 {potential.length}
               </Badge>
             </h2>
             <p className="text-xs text-muted-foreground">
               {potentialPeople} {plural(potentialPeople, ["človek", "ľudia", "ľudí"])} · nerátajú sa do počtov ani rozdelení, kým ich nepresuniete medzi
-              aktívne{potentialDeclined > 0 && ` · ${potentialDeclined} ${plural(potentialDeclined, ["odmietla", "odmietli", "odmietlo"])}`}
+              aktívne pozvánky{potentialDeclined > 0 && ` · ${potentialDeclined} ${plural(potentialDeclined, ["domácnosť odmietla", "domácnosti odmietli", "domácností odmietlo"])}`}
             </p>
           </div>
-          <TableCard className="bg-potential-soft/25 ring-potential/30 [&_thead_th]:bg-potential-soft/40!">
+          <TableCard className="bg-muted/40 max-md:hidden [&_thead_th]:bg-muted/70!">
             <TableCaption className="sr-only">
-              Potenciálne pozvánky, {visiblePotential.length} z {potential.length}
+              Zatiaľ nepozvaní hostia, {visiblePotential.length} z {potential.length}
             </TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -367,6 +432,32 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               ))}
             </TableBody>
           </TableCard>
+          <RowCards label={`Zatiaľ nepozvaní hostia, ${visiblePotential.length} z ${potential.length}`}>
+            {visiblePotential.map(({ invite: i, status: st }) => (
+              <RowCard
+                key={i.id}
+                name={i.household}
+                onOpen={() => (setOpen(i.id), setMode("view"))}
+                className="bg-muted/40"
+                footer={st !== "declined" && <RowCardFooter action={<MoveInvite invite={i} size="sm" variant="outline" />} />}
+              >
+                {i.members.length > 0 && <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">{i.members.join(", ")}</p>}
+                <RowMeta>
+                  <Badge variant={i.side === "bride" ? "bride" : i.side === "groom" ? "groom" : "both"}>{SIDES[i.side]}</Badge>
+                  {i.group && <span>{i.group}</span>}
+                  <span className="tabular-nums">
+                    {i.expected} {plural(i.expected, ["osoba", "osoby", "osôb"])}
+                  </span>
+                </RowMeta>
+                {st === "coming" && <p className="text-xs font-medium">Prišla odpoveď: prídu</p>}
+                {st === "declined" && (
+                  <span className="flex">
+                    <Badge variant="declined">Odmietli</Badge>
+                  </span>
+                )}
+              </RowCard>
+            ))}
+          </RowCards>
           {visiblePotential.length === 0 && <EmptyState>Tomuto výberu nič nezodpovedá.</EmptyState>}
         </section>
       )}
@@ -377,7 +468,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
         title={open === "new" ? "Nová pozvánka" : open === "bulk" ? "Vložiť zoznam pozvaných" : (current?.invite.household ?? "")}
         sub={
           current &&
-          `${current.invite.potential ? "Potenciálna · " : ""}${SIDES[current.invite.side]}${current.invite.group ? ` · ${current.invite.group}` : ""} · ${current.invite.expected} ${plural(current.invite.expected, ["osoba", "osoby", "osôb"])}`
+          `${current.invite.potential ? "Zatiaľ nepozvaní · " : ""}${SIDES[current.invite.side]}${current.invite.group ? ` · ${current.invite.group}` : ""} · ${current.invite.expected} ${plural(current.invite.expected, ["osoba", "osoby", "osôb"])}`
         }
       >
         {open === "new" ? (
@@ -414,7 +505,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
             ))}
             {current.invite.potential && (
               <Notice tone="info">
-                <strong>Potenciálna pozvánka.</strong> Jej ľudia sa nerátajú do počtov ani rozdelení, kým ju nepresuniete medzi aktívne.
+                <strong>Zatiaľ nepozvaní.</strong> Títo ľudia sa nerátajú do počtov ani rozdelení, kým pozvánku nepresuniete medzi aktívne.
               </Notice>
             )}
             <DetailList>
@@ -525,11 +616,17 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 {current.invite.remindedAt ? formatShort(current.invite.remindedAt) : <span className="text-muted-foreground">Nie</span>}
               </Detail>
             </DetailList>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={() => setMode("edit")}>
-                <Icon name="edit" data-icon="inline-start" />
-                Upraviť
-              </Button>
+            <ActionBar>
+              <ActionBar.Danger>
+                <ConfirmDelete
+                  id={current.invite.id}
+                  what={`pozvánku ${current.invite.household}`}
+                  action={removeInvite}
+                  initial={initialInviteState}
+                  onDone={close}
+                />
+              </ActionBar.Danger>
+              <MoveInvite key={current.invite.updatedAt} invite={current.invite} />
               <Button type="button" variant="outline" onClick={() => setMode("answer")}>
                 <Icon name="answers" data-icon="inline-start" />
                 Zapísať odpoveď
@@ -540,15 +637,11 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                   Pripomenúť
                 </Button>
               )}
-              <MoveInvite key={current.invite.updatedAt} invite={current.invite} />
-              <ConfirmDelete
-                id={current.invite.id}
-                what={`pozvánku ${current.invite.household}`}
-                action={removeInvite}
-                initial={initialInviteState}
-                onDone={close}
-              />
-            </div>
+              <Button type="button" onClick={() => setMode("edit")}>
+                <Icon name="edit" data-icon="inline-start" />
+                Upraviť
+              </Button>
+            </ActionBar>
           </div>
         ) : null}
       </Drawer>

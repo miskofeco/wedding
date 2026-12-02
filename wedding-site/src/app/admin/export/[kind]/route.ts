@@ -2,13 +2,16 @@ import { site } from "@/content";
 import { isAdmin } from "@/lib/auth";
 import { listAnswers } from "@/lib/answers";
 import { listInvites } from "@/lib/invites";
-import { invitedPlaces, looksLikeAllergy, openPotential, resolveGuests, SIDES, slovakDay, stayUnits, toCsv } from "@/lib/records";
+import { invitedPlaces, looksLikeAllergy, openPotential, resolveGuests, SIDES, slovakDay, toCsv } from "@/lib/records";
+import { PAYER_LABEL, PLACE_LABEL, resolveLodging } from "@/lib/lodging";
+import { listLodging } from "@/lib/lodging-store";
+import { ALLERGEN_LABEL, MENU_LABEL, NEED_LABEL, OTHER_LABEL, readDiet } from "@/lib/diet";
 import { formatStamp } from "@/components/admin/format";
 
 const STATUS = { coming: "príde", declined: "nepríde", waiting: "čaká sa" } as const;
 
 /**
- * CSV downloads for Excel or Sheets: answers, invites, people, kitchen, guesthouse.
+ * CSV downloads for Excel or Sheets: answers, invites, people, kitchen, accommodation.
  * People and counts come from `resolveGuests`, the same as the screens. Signed-in only, never cached.
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ kind: string }> }) {
@@ -20,7 +23,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
   const invites = i.data;
   const g = resolveGuests(answers, invites);
   const household = (id: string) => invites.find((x) => x.id === g.inviteOf[id])?.household ?? "";
-  const STAY_TEXT = { yes: "áno", no: "nie", "": "neodpovedali" } as const;
 
   const STAY = { yes: "áno", no: "nie", "": "" } as const;
   let rows: (string | number)[][];
@@ -54,10 +56,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
             x.household,
             x.members.map((m) => (!x.potential && x.potentialMembers.includes(m) ? `${m} (možno)` : m)).join(", "),
             invitedPlaces(x, st.realized),
-            x.potential ? (st.status === "declined" ? "odmietli" : `celá pozvánka (${x.expected})`) : openPotential(x, st),
+            x.potential ? 0 : openPotential(x, st),
             SIDES[x.side],
             x.group,
-            STATUS[st.status],
+            x.potential ? (st.status === "declined" ? "Zatiaľ nepozvaní, odmietli" : "Zatiaľ nepozvaní") : STATUS[st.status],
             st.coming,
             x.contact,
             x.note,
@@ -81,21 +83,47 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       break;
     case "kuchyna":
       rows = [
-        ["Meno", "Vek", "Strava a alergie", "Možná alergia", "Domácnosť"],
+        ["Meno", "Vek", "Menu", "Úpravy", "Alergény", "Možná alergia", "Strava a alergie (text hosťa)", "Domácnosť"],
         ...g.people
-          .filter((p) => p.dietary.trim() !== "")
-          .map((p) => [p.name, p.kid ? "dieťa" : "dospelý", p.dietary, looksLikeAllergy(p.dietary) ? "áno" : "", p.household]),
+          .filter((p) => readDiet(p.dietary).noted)
+          .map((p) => {
+            const d = readDiet(p.dietary);
+            return [
+              p.name,
+              p.kid ? "dieťa" : "dospelý",
+              MENU_LABEL[d.menu],
+              [...d.needs.map((n) => NEED_LABEL[n]), ...(d.other ? [OTHER_LABEL] : [])].join(", "),
+              d.allergens.map((a) => ALLERGEN_LABEL[a]).join(", "),
+              looksLikeAllergy(p.dietary) ? "áno" : "",
+              p.dietary,
+              p.household,
+            ];
+          }),
       ];
       break;
-    case "penzion":
+    case "ubytovanie": {
+      // A missing table (migration not applied) still exports who asked in the RSVP.
+      const stored = await listLodging();
+      const contact = (inviteId: string | null) => invites.find((x) => x.id === inviteId)?.contact ?? "";
+      const inviteOf = new Map(g.people.map((p) => [`g:${p.inviteId ?? p.answerId}`, p.inviteId]));
+      const SOURCE = { rsvp: "z odpovede", added: "pridaný", manual: "mimo hostí" } as const;
       rows = [
-        ["Domácnosť", "Záujem", "Ľudí", "Mená", "Kontakt"],
-        ...stayUnits(answers, invites, g)
-          .filter((u) => u.stay !== "no")
-          .sort((a, b) => (a.stay === b.stay ? a.label.localeCompare(b.label, "sk") : a.stay === "yes" ? -1 : 1))
-          .map((u) => [u.label, STAY_TEXT[u.stay], u.people, u.names.join(", "), u.contact]),
+        ["Domácnosť", "Meno", "Vek", "Miesto", "Upresnenie", "Kto platí", "Zdroj", "Kontakt"],
+        ...resolveLodging(g.people, answers, stored.ok ? stored.data : [], invites)
+          .staying.sort((x, y) => x.household.localeCompare(y.household, "sk") || Number(x.kid) - Number(y.kid))
+          .map((l) => [
+            l.household,
+            l.name,
+            l.kid ? "dieťa" : "dospelý",
+            PLACE_LABEL[l.place],
+            l.placeNote,
+            PAYER_LABEL[l.payer],
+            SOURCE[l.source],
+            contact(inviteOf.get(l.groupKey) ?? null),
+          ]),
       ];
       break;
+    }
     default:
       return new Response("Neznámy export.", { status: 404 });
   }

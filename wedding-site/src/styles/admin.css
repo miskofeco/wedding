@@ -58,6 +58,14 @@
   /* Potential guests: not counted until confirmed. A stronger peony than declined-soft, always with a dashed edge or an icon. */
   --color-potential: var(--potential);
   --color-potential-soft: var(--potential-soft);
+  /* Main course, an ordinal ramp: the more plant-based, the darker (validated on white). */
+  --color-menu-standard: var(--menu-standard);
+  --color-menu-vegetarian: var(--menu-vegetarian);
+  --color-menu-vegan: var(--menu-vegan);
+  /* Where guests sleep: three categorical hues apart from the reply states (validated on white, all pairs). */
+  --color-place-hlinne: var(--place-hlinne);
+  --color-place-zlatnik: var(--place-zlatnik);
+  --color-place-other: var(--place-other);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -110,6 +118,12 @@
   --highlight: color-mix(in srgb, var(--ivory) 70%, #fff);
   --potential: #9e4658;
   --potential-soft: color-mix(in srgb, var(--peony) 62%, #fff);
+  --menu-standard: #a6bd6e;
+  --menu-vegetarian: #6b8f33;
+  --menu-vegan: #365e1c;
+  --place-hlinne: #3e6ca8; /* the Topľa valley, dove blue deepened */
+  --place-zlatnik: #c47a2a; /* the barn's wood */
+  --place-other: #a44d70;
 }
 
 /* The guest site's base.css loads on every page and is unlayered, so it would beat
@@ -126,7 +140,7 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background font-sans text-foreground antialiased; font-variant-numeric: tabular-nums; }
-  .adm ::selection, [data-slot="sheet-content"] ::selection { background: var(--waiting-soft); color: var(--foreground); }
+  .adm ::selection, :is([data-slot="sheet-content"], [data-slot="dialog-content"]) ::selection { background: var(--waiting-soft); color: var(--foreground); }
   .adm { scrollbar-color: var(--input) transparent; accent-color: var(--coming); }
   /* Links, summaries and plain buttons without a ring of their own. */
   a:focus-visible, button:not([data-slot]):focus-visible { @apply rounded-sm outline-2 outline-offset-2 outline-ring; }
@@ -134,6 +148,8 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 
 /* ---- pieces shadcn has no component for ---- */
 @layer components {
+  /* Nobody decided yet: a hatched part of a bar, so it never reads as a fourth colour. */
+  .adm-hatch { background: repeating-linear-gradient(135deg, var(--input) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--input); }
   .adm-spin { animation: adm-spin 0.9s linear infinite; }
   @keyframes adm-spin { to { transform: rotate(360deg); } }
 
@@ -160,37 +176,37 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   @keyframes adm-enter { from { opacity: 0.4; transform: translateY(6px); } }
 
   /* Press feedback on every button and tappable row. */
-  .adm :is([data-slot="button"], .adm-press), [data-slot="sheet-content"] [data-slot="button"] { transition-property: color, background-color, box-shadow, transform; transition-duration: 160ms; }
-  .adm :is([data-slot="button"], .adm-press):active:not(:disabled), [data-slot="sheet-content"] [data-slot="button"]:active:not(:disabled) { transform: scale(0.97); }
+  .adm :is([data-slot="button"], .adm-press), :is([data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"] { transition-property: color, background-color, box-shadow, transform; transition-duration: 160ms; }
+  .adm :is([data-slot="button"], .adm-press):active:not(:disabled), :is([data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"]:active:not(:disabled) { transform: scale(0.97); }
 
 }
 
 /* Adult / child pick, shared with the guest form, drawn here like a small toggle group.
    Unlayered: the guest site's own .kidpick rules are unlayered too, so these must outrank them. */
-:is(.adm, [data-slot="sheet-content"]) .kidpick { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--muted); }
-:is(.adm, [data-slot="sheet-content"]) .kidpick__opt { position: relative; display: inline-flex; align-items: center; height: 1.5rem; padding: 0 0.5rem; border: 0; border-radius: var(--radius-sm); background: none; font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); cursor: pointer; }
-:is(.adm, [data-slot="sheet-content"]) .kidpick__opt input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-:is(.adm, [data-slot="sheet-content"]) .kidpick__opt:has(input:checked) { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(17 17 17 / 0.08); }
-:is(.adm, [data-slot="sheet-content"]) .kidpick__opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--muted); }
+:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick__opt { position: relative; display: inline-flex; align-items: center; height: 1.5rem; padding: 0 0.5rem; border: 0; border-radius: var(--radius-sm); background: none; font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); cursor: pointer; }
+:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick__opt input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick__opt:has(input:checked) { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(17 17 17 / 0.08); }
+:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick__opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* iOS Safari can zoom when a field's text is smaller than 16px.
    Include the standalone login, portaled sheets and wide touch screens. */
 @media (width < 48rem), (any-pointer: coarse) {
-  :is(.adm-login, .adm, [data-slot="sheet-content"]) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) {
+  :is(.adm-login, .adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) {
     font-size: max(16px, 1rem);
   }
   .adm-login :is([data-slot="input"], [data-slot="button"]) { min-height: 44px; }
 }
 
 /* ---- phones ---- */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   /* 44px taps. Mira is sized for a mouse. */
   .adm :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"], [data-slot="input-group"]),
-  [data-slot="sheet-content"] :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"]),
-  .adm .adm-seg__opt, [data-slot="sheet-content"] .adm-seg__opt, .adm .kidpick__opt, [data-slot="sheet-content"] .kidpick__opt { min-height: 44px; }
-  .adm [data-slot="button"][data-size^="icon"], [data-slot="sheet-content"] [data-slot="button"][data-size^="icon"] { min-width: 44px; }
+  :is([data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"]),
+  .adm .adm-seg__opt, :is([data-slot="sheet-content"], [data-slot="dialog-content"]) .adm-seg__opt, .adm .kidpick__opt, :is([data-slot="sheet-content"], [data-slot="dialog-content"]) .kidpick__opt { min-height: 44px; }
+  .adm [data-slot="button"][data-size^="icon"], :is([data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"][data-size^="icon"] { min-width: 44px; }
   /* The taller tap area would push a card's corner link below its title line; centre it on that line instead. */
-  .adm [data-slot="card-action"] { margin-block: calc((1.25rem - 44px) / 2); }
+  .adm [data-slot="card-action"]:has(> [data-slot="button"]) { margin-block: calc((1.25rem - 44px) / 2); }
   /* Tables become cards: one row = one card, labels from data-label. */
   .adm-table [data-slot="table-container"] { overflow: visible; }
   .adm-table table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -205,12 +221,15 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 0.6875rem; font-weight: 600; color: var(--muted-foreground); }
   .adm-table td:empty, .adm-table td[data-empty], .adm-table td:not([data-label]):not([data-actions]) { display: none; }
   .adm-table td[data-wide], .adm-table td[data-actions] { grid-column: 1 / -1; }
+  /* A group's heading row (guest list grouped by household, group or side): a plain line above its cards, not a card. */
+  [data-slot="card"] .adm-table tbody tr[data-group] { display: block; margin-top: 8px; padding: 0 4px; background: none; }
+  .adm-table tbody tr[data-group] td:not([data-label]) { display: block; padding: 0 !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .adm-spin, .adm-bar > span, .adm-page { animation: none; }
-  .adm :is([data-slot="button"], .adm-press):active, [data-slot="sheet-content"] [data-slot="button"]:active { transform: none; }
-  [data-slot="sheet-content"], [data-slot="sheet-overlay"] { animation-duration: 1ms !important; }
+  .adm :is([data-slot="button"], .adm-press):active, :is([data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"]:active { transform: none; }
+  :is([data-slot="sheet-content"], [data-slot="dialog-content"]), [data-slot="sheet-overlay"], [data-slot="dialog-overlay"] { animation-duration: 1ms !important; }
 }
 
 /* ---- print: the people and kitchen lists on paper ---- */
@@ -222,4 +241,18 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm table { font-size: 10pt; }
   .adm tr { break-inside: avoid; }
   .adm-break { break-before: page; }
+}
+
+/* ---- the catering report (/admin/kuchyna): one A4 sheet, saved as PDF from the print dialog ---- */
+@page kuchyna {
+  size: A4;
+  margin: 12mm 12mm 14mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font-size: 8pt; color: #57524b; }
+}
+.adm-sheet { page: kuchyna; }
+/* Tints that carry meaning (allergy rows, marks, the menu dots) keep their colour on paper. */
+.adm-ink { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+@media print {
+  .adm-report tr { break-inside: avoid; }
+  .adm-report h2, .adm-report h3 { break-after: avoid; }
 }

@@ -63,6 +63,21 @@ const SCHEMA = [
     count INTEGER NOT NULL,
     since INTEGER NOT NULL
   )`,
+  // Accommodation planned by the couple (lodging.ts): one row per decision about one person.
+  // place: '', 'hlinne', 'zlatnik', 'other'; payer: '', 'us', 'guest'; listed 0 = removed from the list.
+  `CREATE TABLE IF NOT EXISTS lodging (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    answer_id TEXT,
+    invite_id TEXT,
+    name TEXT NOT NULL,
+    household TEXT NOT NULL,
+    listed INTEGER NOT NULL DEFAULT 1,
+    place TEXT NOT NULL DEFAULT '',
+    place_note TEXT NOT NULL DEFAULT '',
+    payer TEXT NOT NULL DEFAULT ''
+  )`,
 ];
 const MIGRATIONS: string[] = [
   // Answers deleted before deleting cleared the key give it up too.

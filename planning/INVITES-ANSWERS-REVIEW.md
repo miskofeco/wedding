@@ -77,7 +77,7 @@ Labels: **ran** = observed in a run; **read** = from the code only; **no control
 - Deleting the invitation instead turns the answer into „Bez pozvánky“, so the card doesn't go away.
 - The card also uses the yes-case sentence („nikto z nej sa nezaráta“) for a „nie“.
 - **Suggestion.** When every answer to a potential invitation is „nie“, don't raise `potentialInvite`. Show the invitation in the potential table as „Odmietli“ and leave it out of „Potenciálni“.
-- **Fixed.** As suggested; it also drops out of the potential section's head count and the CSV says „odmietli“. The card's copy now speaks only of „áno“, the one case that still raises it.
+- **Fixed.** As suggested; since potential invitations became „Zatiaľ nepozvaní“ on main, it leaves that card and the section's head count, and the CSV says „Zatiaľ nepozvaní, odmietli“. The card's copy now speaks only of „áno“, the one case that still raises it.
 
 **7. A „nie“ from someone not on the list** (ran). „Neznámy Odmietajúci“ offers Priradiť or Nová pozvánka. Making an invitation just to clear the card adds them to „pozvaní“.
 - **Suggestion.** For an unlinked „nie“, add a dismiss: „Nie je na zozname, len na vedomie“.

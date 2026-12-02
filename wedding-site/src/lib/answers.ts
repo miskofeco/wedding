@@ -5,7 +5,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { db, dbConfigured, nowIso, type DatabaseRow } from "./db";
 import { postgresConfigured, updatedAtSql, validPostgresVersion } from "./postgres";
-import type { RsvpAnswer } from "./rsvp";
+import { withGuestDiet, type RsvpAnswer } from "./rsvp";
 import type { Standing, StoredAnswer } from "./records";
 import { sheetConfigured, sheetDelete, sheetUpsert } from "./sheet";
 
@@ -156,6 +156,29 @@ export function updateAnswer(id: string, answer: RsvpAnswer, inviteId: string | 
             diets = ?, stay = ?, invite_id = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
             WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
       args: [...fields(answer), inviteId, nowIso(), id, expected],
+    });
+    return res.rowsAffected ? { ok: true, data: true } : missed("answers", id);
+  });
+}
+
+/**
+ * Sets one guest's diet or allergy note (`index` in the answer's party) on the version `expected`.
+ * Only `diets` and the household summary change; "conflict" if the answer changed since.
+ */
+export function setGuestDiet(id: string, index: number, diet: string, expected: string) {
+  return guarded("diet", async () => {
+    if (!validPostgresVersion(expected)) return missed("answers", id);
+    const client = await db();
+    const { rows } = await client.execute({ sql: "SELECT * FROM answers WHERE id = ? AND deleted_at IS NULL", args: [id] });
+    if (!rows[0]) return { ok: false, error: "not_found" };
+    const current = toAnswer(rows[0]);
+    if (current.updatedAt !== expected) return { ok: false, error: "conflict" };
+    if (!current.attending || !Number.isInteger(index) || index < 0 || index >= current.party.length) return { ok: false, error: "not_found" };
+    const next = withGuestDiet(current, index, diet);
+    const res = await client.execute({
+      sql: `UPDATE answers SET diets = ?, dietary = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+            WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
+      args: [JSON.stringify(next.diets), next.dietary, nowIso(), id, expected],
     });
     return res.rowsAffected ? { ok: true, data: true } : missed("answers", id);
   });

@@ -1,13 +1,17 @@
 "use client";
 
 import { useRef } from "react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "cn";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /**
- * A side panel (shadcn Sheet): focus stays inside, Escape and the backdrop close
- * it, and focus returns to the control that opened it. Focus starts on the title,
- * not the first field, so a phone doesn't open its keyboard and nothing shows a
- * ring the person didn't ask for.
+ * The detail and form panel (shadcn Dialog): a centred modal from `md` up, a
+ * bottom sheet with a strip of the page left above it on phones. Focus stays
+ * inside; Escape, the X and a press outside close it, and focus returns to the
+ * control that opened it. Focus starts on the title, not the first field, so a
+ * phone doesn't open its keyboard and nothing shows a ring the person didn't ask
+ * for. Put the panel's buttons in an `ActionBar` as its last child: it sticks to
+ * the bottom edge while the content scrolls.
  */
 export function Drawer({
   open,
@@ -24,27 +28,52 @@ export function Drawer({
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent
-        className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           titleRef.current?.focus({ preventScroll: true });
         }}
         {...(sub ? {} : { "aria-describedby": undefined })}
       >
-        <SheetHeader className="border-b px-5 pt-5 pb-4 pr-14">
-          <SheetTitle
+        <DialogHeader className="border-b pr-14 md:pr-16">
+          <DialogTitle
             ref={titleRef}
             tabIndex={-1}
-            className="font-heading text-xl font-semibold tracking-tight [overflow-wrap:anywhere] focus:outline-none"
+            className="font-heading text-xl font-semibold tracking-tight text-balance [overflow-wrap:anywhere] focus:outline-none md:text-2xl"
           >
             {title}
-          </SheetTitle>
-          {sub && <SheetDescription>{sub}</SheetDescription>}
-        </SheetHeader>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-8">{children}</div>
-      </SheetContent>
-    </Sheet>
+          </DialogTitle>
+          {sub && <DialogDescription className="text-[0.8125rem]">{sub}</DialogDescription>}
+        </DialogHeader>
+        <DialogBody className="pt-5 pb-6">{children}</DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }
+
+/**
+ * The panel's buttons, pinned to its bottom edge while the content above
+ * scrolls. Order children as: destructive (wrapped in `ActionBar.Danger`), then
+ * secondary, then the primary action last, so it sits on the right on wide
+ * screens. On phones every button shares the row and wraps when it has to.
+ */
+export function ActionBar({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      data-slot="action-bar"
+      className={cn(
+        "sticky -bottom-6 z-10 -mx-5 mt-6 -mb-6 flex flex-wrap items-center gap-2 border-t bg-popover px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:-mx-6 md:justify-end md:px-6 md:pb-3.5",
+        "max-md:*:flex-1 max-md:[&>form>[data-slot=button]]:flex-1",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Keeps a destructive action apart from the rest: its own line on phones, the far left on wide screens. */
+ActionBar.Danger = function ActionBarDanger({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-wrap max-md:order-last max-md:basis-full! max-md:[&>[data-slot=button]]:w-full md:mr-auto">{children}</div>;
+};

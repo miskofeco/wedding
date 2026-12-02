@@ -138,6 +138,18 @@ export function dietSummary(party: string[], diets: string[]): string {
     .join("\n");
 }
 
+/**
+ * The answer with one guest's diet set (`index` in `party`), as the couple corrects it in /admin.
+ * An older answer that has only the household text keeps that text for everyone else, which is
+ * what the guest list showed them until now.
+ */
+export function withGuestDiet<A extends RsvpAnswer>(answer: A, index: number, diet: string): A {
+  const perPerson = answer.diets.some(Boolean) || answer.dietary === "";
+  const diets = answer.party.map((_, i) => (perPerson ? (answer.diets[i] ?? "") : answer.dietary));
+  diets[index] = clean(diet, LIMITS.diet).slice(0, LIMITS.diet);
+  return { ...answer, diets, dietary: dietSummary(answer.party, diets) };
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The answer's key from the form (a UUID the browser makes once per answer), or "" when missing or malformed. */

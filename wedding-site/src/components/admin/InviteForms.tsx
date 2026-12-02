@@ -10,6 +10,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegen
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { ActionBar } from "./Drawer";
 import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
@@ -53,24 +54,24 @@ function GroupSelect({ id, groups, value }: { id: string; groups: string[]; valu
 
 function Actions({ pending, label, busy, onCancel }: { pending: boolean; label: string; busy: string; onCancel: () => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={pending}>
-        {pending ? busy : label}
-      </Button>
+    <ActionBar>
       <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
         Zrušiť
       </Button>
-    </div>
+      <Button type="submit" disabled={pending}>
+        {pending ? busy : label}
+      </Button>
+    </ActionBar>
   );
 }
 
 let rowSeq = 0;
 const row = (value = "", maybe = false) => ({ key: ++rowSeq, value, maybe });
 
-/** Whole invitation active or potential. */
+/** Whole invitation active, or its people not invited yet (`potential` in the data). */
 const potentialOptions = [
   { value: "0", label: "Aktívna" },
-  { value: "1", label: "Potenciálna" },
+  { value: "1", label: "Zatiaľ nepozvaní" },
 ] as const;
 
 /**
@@ -344,7 +345,7 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
           <FieldLegend variant="label">Pozvánka</FieldLegend>
           <Segmented name="potential" options={potentialOptions} defaultValue={invite?.potential ? "1" : "0"} />
           <FieldDescription className="mt-2">
-            Potenciálna je v osobitnej tabuľke a jej ľudia sa nerátajú do žiadnych počtov, kým ju nepresuniete medzi aktívne.
+            Zatiaľ nepozvaní sú v osobitnej tabuľke a nerátajú sa do žiadnych počtov, kým pozvánku nepresuniete medzi aktívne.
           </FieldDescription>
         </FieldSet>
         <MemberRows

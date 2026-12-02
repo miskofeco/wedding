@@ -27,7 +27,7 @@ export const FLAG: Record<Review["kind"], string> = {
   conflict: "Áno aj nie",
   over: "Viac ľudí",
   extra: "Navyše",
-  potentialInvite: "Potenciálna pozvánka",
+  potentialInvite: "Zatiaľ nepozvaní",
   potentialPlace: "Potenciálne miesto",
 };
 
@@ -111,7 +111,7 @@ export function describeReview(r: Review, answers: Map<string, StoredAnswer>, in
       return {
         key,
         title: inv?.household ?? "Pozvánka",
-        detail: `Prišla odpoveď „áno“ na potenciálnu pozvánku (${r.people.join(", ")}). Do počtov sa zaráta, až keď ju presuniete medzi aktívne.`,
+        detail: `Odpovedali zatiaľ nepozvaní hostia (${r.people.join(", ")}). Do počtov sa zarátajú, až keď pozvánku presuniete medzi aktívne.`,
         href: `/admin/pozvani?id=${r.inviteId}`,
       };
     }

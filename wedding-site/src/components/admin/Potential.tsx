@@ -10,13 +10,24 @@ import { FieldError } from "@/components/ui/field";
 import { plural } from "./format";
 import { Icon } from "./Icon";
 
-/** The potential tag: peony, dashed, with the count. `compact`: only the icon and „+N“ (the full words stay for screen readers). */
+/**
+ * The potential tag: peony, dashed, with the count of „možno“ places on an active invitation.
+ * `whole`: the invitation is not sent yet (a neutral tag, since its people are not guests at all).
+ * `compact`: only the icon and „+N“ (the full words stay for screen readers).
+ */
 export function PotentialBadge({ n, whole = false, compact = false }: { n: number; whole?: boolean; compact?: boolean }) {
-  const words = whole ? "Potenciálna" : `+${n} ${plural(n, ["potenciálny", "potenciálni", "potenciálnych"])}`;
+  if (whole)
+    return (
+      <Badge variant="outline" className="border-dashed" title="Zatiaľ nepozvaní: nerátajú sa do počtov">
+        <Icon name="mailAdd" data-icon="inline-start" />
+        Zatiaľ nepozvaní
+      </Badge>
+    );
+  const words = `+${n} ${plural(n, ["potenciálny", "potenciálni", "potenciálnych"])}`;
   return (
     <Badge
       variant="potential"
-      title={whole ? "Potenciálna pozvánka: nezaráta sa do počtov" : `${words}: nezarátajú sa do počtov`}
+      title={`${words}: nezarátajú sa do počtov`}
       className={compact ? "gap-0.5 px-1.5 tabular-nums" : undefined}
     >
       <Icon name="userQuestion" data-icon="inline-start" />
@@ -32,7 +43,7 @@ export function PotentialBadge({ n, whole = false, compact = false }: { n: numbe
   );
 }
 
-/** Moves an invitation between the active and the potential ones; the page refreshes with the new counts. */
+/** Moves an invitation between the active ones and the not yet invited; the page refreshes with the new counts. */
 export function MoveInvite({ invite, size = "default", variant = "outline" }: { invite: Invite; size?: "default" | "sm"; variant?: "default" | "outline" }) {
   const [state, action, pending] = useActionState(moveInvite, initialInviteState);
   return (
@@ -41,8 +52,8 @@ export function MoveInvite({ invite, size = "default", variant = "outline" }: { 
       <input type="hidden" name="updatedAt" value={invite.updatedAt} />
       <input type="hidden" name="potential" value={invite.potential ? "0" : "1"} />
       <Button type="submit" size={size} variant={variant} disabled={pending} aria-busy={pending || undefined}>
-        <Icon name={invite.potential ? "mailAdd" : "userQuestion"} data-icon="inline-start" />
-        {pending ? "Presúvam…" : invite.potential ? "Presunúť medzi aktívne" : "Presunúť medzi potenciálne"}
+        <Icon name={invite.potential ? "mailAdd" : "undo"} data-icon="inline-start" />
+        {pending ? "Presúvam…" : invite.potential ? "Presunúť medzi aktívne" : "Presunúť medzi nepozvaných"}
         <span className="sr-only"> {invite.household}</span>
       </Button>
       {state.status === "error" && <FieldError>{state.message}</FieldError>}

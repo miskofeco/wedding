@@ -1,6 +1,7 @@
 // Guest records as /admin sees them, and the arithmetic over them: who is
 // coming, which invitation an answer belongs to, who still owes a reply.
 // Pure and safe for the client (no secrets, no database).
+import { readDiet } from "./diet";
 import { compareHousehold, comparePerson, fold, isStrong, memberMatch, nameKey, personKey, samePerson, suggestInvites, words, type Suggestion } from "./match";
 import type { RsvpAnswer, StayInterest } from "./rsvp";
 
@@ -116,7 +117,7 @@ export function parseInvite(form: FormData):
     if (!Number.isInteger(potentialSlots) || potentialSlots < 0 || potentialSlots > free)
       errors.potentialSlots = free > 0 ? `Potenciálnych miest bez mena môže byť najviac ${free}.` : "Na pozvánke nie sú miesta bez mena.";
     else if (!potential && potentialMembers.length + potentialSlots >= expected)
-      errors.potentialSlots = "Aspoň jeden človek musí byť istý. Ak nie je nikto, označte celú pozvánku ako potenciálnu.";
+      errors.potentialSlots = "Aspoň jeden človek musí byť istý. Ak nie je nikto, presuňte pozvánku medzi zatiaľ nepozvaných.";
   }
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
@@ -203,6 +204,8 @@ export interface Person {
   /** The respondent who answered for this person. */
   household: string;
   answerId: string;
+  /** This person's place in the answer's party (0 = the respondent), to edit their diet. */
+  slot: number;
   inviteId: string | null;
   /** This person's diet note; for answers from before per-person notes, the household's text. */
   dietary: string;
@@ -424,6 +427,7 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[], settle
         kid: a.kids[i] === true,
         household: a.name,
         answerId: a.id,
+        slot: i,
         inviteId,
         dietary: perPerson ? (a.diets[i] ?? "") : a.dietary,
         side: inv?.side ?? null,
@@ -625,13 +629,16 @@ export interface Summary {
   invitedHouseholds: number;
   invitedPeople: number;
   /**
-   * Potential invitations (not those that all said no), and potential people: everyone on
-   * those, plus potential places still open on active ones (see `openPotential`).
+   * Not yet invited (potential) invitations and everyone on them; they count nowhere until
+   * moved to the active ones. One whose answers all said no leaves them (see `openPotential`).
    */
-  potentialHouseholds: number;
+  uninvitedHouseholds: number;
+  uninvitedPeople: number;
+  /**
+   * Potential places still open on active invitations (names marked „možno“ and places without
+   * a name) while nobody has answered, then only the ones taken by people waiting for „Potvrdiť“.
+   */
   potentialPeople: number;
-  /** The part of `potentialPeople` on potential invitations. */
-  potentialOnInvites: number;
   waitingHouseholds: number;
   waitingPeople: number;
   /** Answers not linked to any invitation, left to look at (see `looseAnswers`). */
@@ -696,18 +703,17 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
   const inviteStatus: Record<InviteStatus, number> = { coming: 0, declined: 0, waiting: 0 };
   let invitedHouseholds = 0;
   let invitedPeople = 0;
-  let potentialHouseholds = 0;
+  let uninvitedHouseholds = 0;
+  let uninvitedPeople = 0;
   let potentialPeople = 0;
-  let potentialOnInvites = 0;
   for (const inv of invites) {
     const st = g.invites[inv.id];
     // A potential invitation counts nowhere, even with a reply, until it is moved to the active ones;
     // one whose answers all said no leaves the potential ones too.
     if (inv.potential) {
       const open = openPotential(inv, st);
-      if (open > 0) potentialHouseholds++;
-      potentialPeople += open;
-      potentialOnInvites += open;
+      if (open > 0) uninvitedHouseholds++;
+      uninvitedPeople += open;
       continue;
     }
     const invited = invitedPlaces(inv, st.realized);
@@ -751,14 +757,14 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
     guests: g.people.length,
     adults: g.people.length - kids,
     kids,
-    diets: g.people.filter((p) => p.dietary.trim() !== "").length,
+    diets: g.people.filter((p) => readDiet(p.dietary).noted).length,
     stayHouseholds: staying.length,
     stayPeople: staying.reduce((n, u) => n + u.people, 0),
     invitedHouseholds,
     invitedPeople,
-    potentialHouseholds,
+    uninvitedHouseholds,
+    uninvitedPeople,
     potentialPeople,
-    potentialOnInvites,
     waitingHouseholds,
     waitingPeople,
     unlinked: invites.length ? looseAnswers(answers, g).length : 0,
@@ -831,9 +837,8 @@ export function peopleComing(answers: StoredAnswer[], invites: Invite[], g = res
   return g.people;
 }
 
-/** Words that usually mean an allergy rather than a preference, for the kitchen's attention. */
-const ALLERGY = /alerg|anafyl|celiak|lepok|lepk|gluten|orech|arasid|laktoz|mliek|vajc|ryb|morsk|krevet|sezam|horcic|zeler|soj|histamin|epipen|intoler/;
-export const looksLikeAllergy = (note: string) => ALLERGY.test(fold(note));
+/** Allergies and diets are read in one place (diet.ts), so every screen and export agrees. */
+export { looksLikeAllergy } from "./diet";
 
 /** Days from `now` (Slovak date) to an ISO day; negative once it has passed. */
 export function daysUntil(isoDay: string, now = new Date()): number {

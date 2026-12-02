@@ -35,7 +35,7 @@ await createInvites([{ household: "Exportovci", members: [formula], expected: 1,
 
 test("without a signed cookie, no export and no data", async () => {
   jar.clear();
-  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "penzion", "nieco"]) {
+  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "ubytovanie", "nieco"]) {
     const res = await get(kind);
     assert.equal(res.status, 401);
     assert.ok(!(await res.text()).includes("HYPERLINK"));
@@ -46,7 +46,7 @@ test("without a signed cookie, no export and no data", async () => {
 
 test("signed in, each kind is a CSV that is never cached", async () => {
   signIn();
-  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "penzion"]) {
+  for (const kind of ["odpovede", "pozvani", "hostia", "kuchyna", "ubytovanie"]) {
     const res = await get(kind);
     assert.equal(res.status, 200, kind);
     assert.equal(res.headers.get("Cache-Control"), "no-store");
@@ -63,4 +63,13 @@ test("signed in, each kind is a CSV that is never cached", async () => {
 test("any other kind is 404", async () => {
   signIn();
   for (const kind of ["nieco", "ODPOVEDE", "..%2F"]) assert.equal((await get(kind)).status, 404);
+});
+
+test("the kitchen CSV reads each note into menu, adjustments and allergens, and keeps the full text", async () => {
+  signIn();
+  const body = await (await get("kuchyna")).text();
+  const [head, row] = body.replace(/^﻿/, "").split(/\r?\n/);
+  assert.equal(head, "Meno;Vek;Menu;Úpravy;Alergény;Možná alergia;Strava a alergie (text hosťa);Domácnosť");
+  // The test guest wrote „bez lepku“: standard menu, gluten-free, flagged, note kept as written.
+  assert.match(row, /;dospelý;Bežné;Bez lepku;;áno;bez lepku;/);
 });

@@ -7,8 +7,8 @@ import { revalidatePath } from "next/cache";
 import { adminConfigured, endSession, loginFailures, MIN_PASSWORD, passwordMatches, requireAdmin, revokeSessions, startSession } from "@/lib/auth";
 import { dbConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/limit";
-import { parseRsvp } from "@/lib/rsvp";
-import { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, setAnswerStanding, setPersonCounted, updateAnswer, type StoreResult } from "@/lib/answers";
+import { LIMITS, parseRsvp } from "@/lib/rsvp";
+import { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, setAnswerStanding, setGuestDiet, setPersonCounted, updateAnswer, type StoreResult } from "@/lib/answers";
 import { createInvites, deleteInvite, listInvites, markReminded, setInvitePotential, updateInvite } from "@/lib/invites";
 import { check, resetContent, saveContent } from "@/lib/content";
 import { syncPending, type SyncResult } from "@/lib/mirror";
@@ -16,6 +16,8 @@ import { postgresConfigured } from "@/lib/postgres";
 import { fold, INVITE_LIMITS, isSide, parseBulk, parseInvite, potentialPlaces, resolveGuests } from "@/lib/records";
 import { listSettled, SETTLED_LIMITS, setSettled } from "@/lib/settled";
 import { CONTENT_KEYS, type ContentKey } from "@/lib/site-content";
+import { isPayer, isPlace, LODGING_LIMITS, matchRows, personKey } from "@/lib/lodging";
+import { listLodging, writeLodging, type LodgingFields, type LodgingWrite } from "@/lib/lodging-store";
 import type { AdminFormState, ContentFormState, InviteFormState, LoginState } from "@/lib/admin";
 
 const storeMessage: Record<Extract<StoreResult, { ok: false }>["error"], string> = {
@@ -109,6 +111,22 @@ export async function removeAnswer(_prev: AdminFormState, form: FormData): Promi
   const answerId = id(form);
   if (!answerId) return { status: "error", errors: {}, message: "Chýba ID odpovede.", at: stamp() };
   const result = await deleteAnswer(answerId);
+  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+/** Adds, changes or (empty text) removes one guest's diet or allergy note, from the guests page. */
+export async function saveGuestDiet(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
+  await requireAdmin();
+  const answerId = id(form);
+  const slot = Number(form.get("slot"));
+  const raw = form.get("diet");
+  // „Odstrániť“ sends clear=1 and removes the note whatever the text box holds.
+  const diet = form.get("clear") === "1" ? "" : typeof raw === "string" ? raw.trim() : "";
+  if (!answerId || !Number.isInteger(slot) || slot < 0) return { status: "error", errors: {}, message: "Chýba hosť. Obnovte stránku.", at: stamp() };
+  if (diet.length > LIMITS.diet) return { status: "error", errors: {}, message: `Najviac ${LIMITS.diet} znakov.`, at: stamp() };
+  const result = await setGuestDiet(answerId, slot, diet, version(form));
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };
@@ -319,6 +337,106 @@ export async function moveInvite(_prev: InviteFormState, form: FormData): Promis
     const inv = current.ok ? current.data.find((i) => i.id === inviteId) : undefined;
     if (inv && potentialPlaces(inv) >= inv.expected) result = await updateInvite(inv.id, { ...inv, potentialMembers: [], potentialSlots: 0 }, inv.updatedAt);
   }
+  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+// ---- accommodation ----
+
+/** One line of typed text: control characters out, spaces folded, cut to `max`. */
+const line = (v: FormDataEntryValue | null, max: number) =>
+  typeof v === "string" ? v.normalize("NFC").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
+
+/** A person from the guest list (`p:<answer>:<slot>`) or a stored decision (its id). */
+const lodgingTarget = (v: FormDataEntryValue) =>
+  typeof v === "string" && (/^p:[0-9a-f-]{36}:\d{1,2}$/.test(v) || /^[0-9a-f-]{36}$/.test(v)) ? v : "";
+
+/**
+ * Changes the accommodation of one person or a whole household (`t`, repeated): `op=add` puts
+ * them on the list, `op=remove` takes them off, `op=set` changes only the fields sent (place,
+ * placeNote, payer). People are looked up again here, so a stale screen can't name someone else.
+ */
+export async function saveLodging(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
+  await requireAdmin();
+  const fail = (message: string): AdminFormState => ({ status: "error", errors: {}, message, at: stamp() });
+  const op = form.get("op");
+  if (op !== "set" && op !== "add" && op !== "remove") return fail("Neplatná požiadavka.");
+  const targets = [...new Set(form.getAll("t").map(lodgingTarget).filter(Boolean))];
+  if (!targets.length) return fail("Chýba hosť. Obnovte stránku.");
+  if (targets.length > LODGING_LIMITS.targets) return fail(`Naraz najviac ${LODGING_LIMITS.targets} ľudí.`);
+
+  const fields: LodgingFields = {};
+  if (form.has("place")) {
+    const place = form.get("place");
+    if (place !== "" && !isPlace(place)) return fail("Neznáme miesto.");
+    fields.place = place;
+    if (place !== "other") fields.placeNote = "";
+  }
+  if (form.has("placeNote")) fields.placeNote = line(form.get("placeNote"), LODGING_LIMITS.note);
+  if (form.has("payer")) {
+    const payer = form.get("payer");
+    if (payer !== "" && !isPayer(payer)) return fail("Neznáme platenie.");
+    fields.payer = payer;
+  }
+  if (op === "add") fields.listed = true;
+  if (op === "remove") fields.listed = false;
+
+  const [a, i, l] = await Promise.all([listAnswers(), listInvites(), listLodging()]);
+  if (!a.ok) return fail(storeMessage[a.error]);
+  if (!i.ok) return fail(storeMessage[i.error]);
+  if (!l.ok) return fail(storeMessage[l.error]);
+  const people = resolveGuests(a.data, i.data).people;
+  const matched = matchRows(people, l.data);
+  const person = new Map(people.map((p) => [personKey(p), p]));
+  const row = new Map(l.data.map((r) => [r.id, r]));
+  const current = new Set([...matched.values()].map((r) => r.id));
+
+  const writes: LodgingWrite[] = [];
+  for (const t of targets) {
+    if (t.startsWith("p:")) {
+      const p = person.get(t);
+      if (!p) continue;
+      const known = matched.get(t);
+      writes.push(
+        known
+          ? { kind: "update", id: known.id, fields }
+          : { kind: "insert", answerId: p.answerId, inviteId: p.inviteId, name: p.name, household: "", fields },
+      );
+    } else {
+      const r = row.get(t);
+      if (!r) continue;
+      // Removing someone typed in by name, or a decision about someone no longer coming, deletes
+      // the row: a kept „removed“ row would hide that guest if they later answer again.
+      const gone = op === "remove" && (!r.answerId || !current.has(r.id));
+      writes.push(gone ? { kind: "delete", id: r.id } : { kind: "update", id: r.id, fields });
+    }
+  }
+  if (!writes.length) return fail(storeMessage.not_found);
+  const result = await writeLodging(writes);
+  if (!result.ok) return fail(storeMessage[result.error]);
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+/** Adds someone who isn't on the guest list (a band member, a relative who only sleeps over) by name. */
+export async function addLodgingGuest(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
+  await requireAdmin();
+  const name = line(form.get("name"), LODGING_LIMITS.name);
+  if (name.length < 2) return { status: "invalid", errors: { name: "Napíšte meno." }, at: stamp() };
+  const place = form.get("place") ?? "";
+  const payer = form.get("payer") ?? "";
+  if ((place !== "" && !isPlace(place)) || (payer !== "" && !isPayer(payer))) return { status: "error", errors: {}, message: "Neplatná požiadavka.", at: stamp() };
+  const result = await writeLodging([
+    {
+      kind: "insert",
+      answerId: null,
+      inviteId: null,
+      name,
+      household: line(form.get("household"), LODGING_LIMITS.household),
+      fields: { listed: true, place, placeNote: place === "other" ? line(form.get("placeNote"), LODGING_LIMITS.note) : "", payer },
+    },
+  ]);
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };

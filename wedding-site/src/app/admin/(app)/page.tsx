@@ -2,6 +2,8 @@ import Link from "next/link";
 import { site } from "@/content";
 import { readContent } from "@/lib/content";
 import { daysUntil, invitedPlaces, looksLikeAllergy, repliesByDay } from "@/lib/records";
+import { PLACE_LABEL, PLACES, resolveLodging, summarizeLodging } from "@/lib/lodging";
+import { PLACE_FILL } from "@/components/admin/LodgingOverview";
 import { formatDay, plural, ago, things } from "@/components/admin/format";
 import { Icon, type IconName } from "@/components/admin/Icon";
 import { Initials } from "@/components/admin/Initials";
@@ -13,11 +15,11 @@ import { HouseholdsChart } from "@/components/admin/HouseholdsChart";
 import { describeReview, FLAG } from "@/components/admin/review";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { loadBoard } from "../data";
+import { loadBoard, loadLodging } from "../data";
 
 /** One headline number with its label and a line of context. */
 function Stat({
@@ -128,13 +130,12 @@ export default async function OverviewPage() {
   const replyRate = s.invitedHouseholds ? Math.round(((s.invitedHouseholds - s.waitingHouseholds) / s.invitedHouseholds) * 100) : null;
   const g = board.guests;
   const waiting = board.invites.filter((i) => !i.potential && g.invites[i.id]?.status === "waiting");
-  const onPotentialInvites = s.potentialOnInvites;
-  const onActiveInvites = s.potentialPeople - onPotentialInvites;
   const answerById = new Map(board.answers.map((a) => [a.id, a]));
   const inviteById = new Map(board.invites.map((i) => [i.id, i]));
   const reviews = g.reviews.map((r) => ({ kind: r.kind, ...describeReview(r, answerById, inviteById) }));
   const allergies = g.people.filter((p) => p.dietary && looksLikeAllergy(p.dietary)).length;
-  const staying = board.stay.filter((u) => u.stay === "yes").sort((a, b) => b.people - a.people || a.label.localeCompare(b.label, "sk"));
+  const stored = await loadLodging();
+  const lodging = summarizeLodging(resolveLodging(g.people, board.answers, stored.ok ? stored.data : [], board.invites).staying);
 
   const gaps = [
     ...(deadline ? [] : [{ href: "/admin/obsah/udaje", text: "Termín na odpovede nie je nastavený" }]),
@@ -166,7 +167,7 @@ export default async function OverviewPage() {
         </Notice>
       )}
 
-      <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5 [&>:last-child:nth-child(odd)]:max-xl:col-span-2" aria-label="Súhrn">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6" aria-label="Súhrn">
         <Stat
           lead
           label="Prídu"
@@ -260,22 +261,21 @@ export default async function OverviewPage() {
           value={s.potentialPeople}
           className="bg-potential-soft ring-potential/35"
           tileClassName="bg-card/70 text-potential"
+          meta={<span className="text-foreground/75">„Možno“ na aktívnych pozvánkach</span>}
+        />
+        <Stat
+          label="Zatiaľ nepozvaní"
+          icon="mailAdd"
+          value={s.uninvitedPeople}
+          className="bg-muted/60 ring-0"
+          tileClassName="bg-card/70 text-muted-foreground"
           meta={
-            s.potentialPeople > 0 ? (
-              <>
-                <span className="block text-foreground/75">Nerátajú sa do počtov ani rozdelení.</span>
-                <Link href="/admin/pozvani#potential-h">
-                  {[
-                    s.potentialHouseholds > 0 &&
-                      `${onPotentialInvites} na ${s.potentialHouseholds} ${plural(s.potentialHouseholds, ["potenciálnej pozvánke", "potenciálnych pozvánkach", "potenciálnych pozvánkach"])}`,
-                    onActiveInvites > 0 && `${onActiveInvites} na aktívnych`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Link>
-              </>
+            s.uninvitedPeople > 0 ? (
+              <Link href="/admin/pozvani#uninvited-h">
+                {s.uninvitedHouseholds} {plural(s.uninvitedHouseholds, ["pozvánka", "pozvánky", "pozvánok"])}
+              </Link>
             ) : (
-              <span className="text-foreground/75">Ľudia, ktorých ešte len zvažujete. Nerátajú sa do počtov.</span>
+              <span className="text-foreground/75">Nerátajú sa</span>
             )
           }
         />
@@ -455,35 +455,39 @@ export default async function OverviewPage() {
           </CardContent>
         </Panel>
 
-        <Panel id="stay-h" icon="bed" title="Záujem o penzión" action={<PanelLink href="/admin/zoznam#penzion">Zoznam</PanelLink>}>
+        <Panel id="stay-h" icon="bed" title="Ubytovanie" action={<PanelLink href="/admin/ubytovanie">Zoznam</PanelLink>}>
           <CardContent className="flex flex-col gap-3">
             <Facts
               items={[
-                { label: "Domácnosti so záujmom", icon: "home", value: s.stayHouseholds },
-                { label: "Ľudí v nich spolu", icon: "people", value: s.stayPeople },
+                {
+                  label: "Na ubytovaní",
+                  icon: "people",
+                  value: lodging.people,
+                  note: `${lodging.households} ${plural(lodging.households, ["domácnosť", "domácnosti", "domácností"])}`,
+                },
+                {
+                  label: "Ešte bez miesta",
+                  icon: "home",
+                  value: lodging.byPlace[""],
+                  note: lodging.byPayer[""] > 0 ? `${lodging.byPayer[""]} bez rozhodnutia, kto platí` : undefined,
+                },
               ]}
             />
-            {staying.length > 0 && (
-              <>
-                <Rows>
-                  {staying.slice(0, 4).map((u) => (
-                    <Row
-                      key={u.key}
-                      href={`/admin/odpovede?id=${u.answerId}`}
-                      lead={<Initials name={u.label} tone="coming" />}
-                      title={u.label}
-                      meta={u.names.join(", ")}
-                      end={<span className="text-xs font-medium text-muted-foreground tabular-nums">{u.people}</span>}
-                    />
-                  ))}
-                </Rows>
-                <More n={staying.length - 4} />
-              </>
+            {lodging.people > 0 && (
+              <Rows>
+                {PLACES.filter((p) => lodging.byPlace[p] > 0).map((p) => (
+                  <Row
+                    key={p}
+                    href={`/admin/ubytovanie?vyber=${p}#zoznam`}
+                    lead={<span aria-hidden="true" className={cn("mx-1.5 size-2.5 rounded-full", PLACE_FILL[p])} />}
+                    title={PLACE_LABEL[p]}
+                    meta={`platíme za ${lodging.grid[p].us}, sami ${lodging.grid[p].guest}`}
+                    end={<span className="text-xs font-medium text-muted-foreground tabular-nums">{lodging.byPlace[p]}</span>}
+                  />
+                ))}
+              </Rows>
             )}
           </CardContent>
-          <CardFooter>
-            <p className="text-xs text-muted-foreground">Nezáväzný záujem z odpovedí. Presný počet si overte priamo s hosťami.</p>
-          </CardFooter>
         </Panel>
       </div>
 

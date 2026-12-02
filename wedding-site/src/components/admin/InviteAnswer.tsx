@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ActionBar } from "./Drawer";
 import { guard } from "./guard";
 import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
@@ -151,14 +152,14 @@ export function InviteAnswer({ invite, onDone }: { invite: Invite; onDone: () =>
           <Textarea id={`${p}-message`} name="message" rows={2} maxLength={LIMITS.message} placeholder="Napríklad: volali sme 12. 5." />
           {state.errors.message && <FieldError>{state.errors.message}</FieldError>}
         </Field>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={pending || !respondent}>
-            {pending ? "Ukladám…" : "Uložiť odpoveď"}
-          </Button>
+        <ActionBar>
           <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
             Zrušiť
           </Button>
-        </div>
+          <Button type="submit" disabled={pending || !respondent}>
+            {pending ? "Ukladám…" : "Uložiť odpoveď"}
+          </Button>
+        </ActionBar>
       </FieldGroup>
     </form>
   );

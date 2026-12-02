@@ -19,8 +19,8 @@ export default async function InvitesPage({ searchParams }: { searchParams: Prom
       <PageHead
         title="Pozvaní"
         sub={
-          s.invitedHouseholds || s.potentialHouseholds
-            ? `${s.invitedHouseholds} ${plural(s.invitedHouseholds, ["domácnosť", "domácnosti", "domácností"])} · ${s.invitedPeople} ${plural(s.invitedPeople, ["človek", "ľudia", "ľudí"])} · ${s.waitingHouseholds} bez odpovede${s.potentialPeople ? ` · ${s.potentialPeople} potenciálnych` : ""}`
+          s.invitedHouseholds || s.uninvitedHouseholds
+            ? `${s.invitedHouseholds} ${plural(s.invitedHouseholds, ["domácnosť", "domácnosti", "domácností"])} · ${s.invitedPeople} ${plural(s.invitedPeople, ["človek", "ľudia", "ľudí"])} · ${s.waitingHouseholds} bez odpovede${s.potentialPeople ? ` · ${s.potentialPeople} potenciálnych` : ""}${s.uninvitedPeople ? ` · ${s.uninvitedPeople} zatiaľ nepozvaných` : ""}`
             : "Kto je pozvaný a kto ešte neodpovedal"
         }
       />

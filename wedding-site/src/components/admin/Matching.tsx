@@ -213,7 +213,7 @@ export function FitBadge({ person, invites }: { person: Pick<Person, "fit" | "al
       {person.pending && (
         <Badge variant="potential">
           <Icon name="userQuestion" data-icon="inline-start" />
-          {person.pending === "invite" ? "potenciálna pozvánka" : "potenciálne miesto"}
+          {person.pending === "invite" ? "zatiaľ nepozvaní" : "potenciálne miesto"}
         </Badge>
       )}
       {person.fit === "extra" && <Badge variant="review">navyše</Badge>}
@@ -287,7 +287,7 @@ export function ReviewQueue({
           Na potvrdenie <Badge variant="review" className="tabular-nums">{things(cards.length)}</Badge>
         </>
       }
-      description="Mená, ktoré sa nedali priradiť s istotou, ľudia, s ktorými pozvánka nepočíta, potenciálni hostia, ktorí odpovedali, a čo len vy viete posúdiť. Po vyriešení odtiaľto zmiznú."
+      description="Mená, ktoré sa nedali priradiť s istotou, ľudia, s ktorými pozvánka nepočíta, zatiaľ nepozvaní či potenciálni hostia, ktorí odpovedali, a čo len vy viete posúdiť. Po vyriešení odtiaľto zmiznú."
     >
       <div className="grid gap-3 px-(--card-spacing) pb-(--card-spacing) lg:grid-cols-2">
         {shown.map((c) =>
@@ -526,13 +526,13 @@ function PotentialCard({
           </h3>
           <p className="text-xs text-muted-foreground">
             {whole
-              ? "Na potenciálnu pozvánku prišlo „áno“. Kým ju nepresuniete medzi aktívne, nikto z nej sa nezaráta."
+              ? "Zatiaľ nepozvaní hostia odpovedali „áno“. Kým pozvánku nepresuniete medzi aktívne, nikto z nej sa nezaráta."
               : "Na potenciálnom mieste bez mena. Zaráta sa, keď potvrdíte, že s ním počítate; ak nie, nerátajte ho."}
           </p>
         </div>
         <Badge variant="potential">
           <Icon name="userQuestion" data-icon="inline-start" />
-          {whole ? "Potenciálna" : `Potvrdiť ${review.people.length}`}
+          {whole ? "Zatiaľ nepozvaní" : `Potvrdiť ${review.people.length}`}
         </Badge>
       </header>
       <p className="text-xs text-muted-foreground">

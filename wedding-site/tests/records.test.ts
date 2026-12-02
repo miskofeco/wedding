@@ -376,8 +376,10 @@ test("potential invitations and people stay out of the invited counts", () => {
   assert.equal(s.invitedPeople, 4);
   assert.equal(s.waitingHouseholds, 2);
   assert.equal(s.waitingPeople, 4);
-  assert.equal(s.potentialHouseholds, 1);
-  assert.equal(s.potentialPeople, 5);
+  // Not yet invited households stay apart from the potential places on active invitations.
+  assert.equal(s.uninvitedHouseholds, 1);
+  assert.equal(s.uninvitedPeople, 3);
+  assert.equal(s.potentialPeople, 2);
   assert.deepEqual(s.inviteStatus, { coming: 0, declined: 0, waiting: 2 });
   assert.deepEqual(s.sides.bride, { invited: 2, coming: 0, declined: 0, waiting: 2 });
   assert.deepEqual(s.sides.groom, { invited: 2, coming: 0, declined: 0, waiting: 2 });
@@ -427,10 +429,10 @@ test("a reply to a potential invitation counts only once it is moved to the acti
   assert.equal(g.pending.length, 2);
   assert.deepEqual(g.reviews, [{ kind: "potentialInvite", inviteId: "p", answerIds: ["a1"], people: ["Jana Nováková", "Peter Novák"] }]);
   const s = summarize([answer({})], invites, g);
-  assert.deepEqual([s.guests, s.invitedPeople, s.potentialPeople, s.potentialHouseholds], [0, 0, 2, 1]);
+  assert.deepEqual([s.guests, s.invitedPeople, s.potentialPeople, s.uninvitedPeople, s.uninvitedHouseholds], [0, 0, 0, 2, 1]);
   assert.equal(s.sides.bride.coming, 0);
   const moved = summarize([answer({})], [{ ...invites[0], potential: false }]);
-  assert.deepEqual([moved.guests, moved.invitedPeople, moved.potentialPeople, moved.reviews], [2, 2, 0, 0]);
+  assert.deepEqual([moved.guests, moved.invitedPeople, moved.potentialPeople, moved.uninvitedPeople, moved.uninvitedHouseholds, moved.reviews], [2, 2, 0, 0, 0, 0]);
 });
 
 test("the invite form reads potential names, places and the whole invitation", () => {
@@ -612,7 +614,7 @@ test("6: a potential invitation that said no raises nothing and leaves the poten
   assert.deepEqual([g.reviews, g.invites.p.status], [[], "declined"]);
   assert.equal(openPotential(invites[0], g.invites.p), 0);
   const s = summarize([no], invites, g);
-  assert.deepEqual([s.potentialHouseholds, s.potentialPeople, s.potentialOnInvites, s.invitedHouseholds, s.declinedHouseholds], [0, 0, 0, 0, 0]);
+  assert.deepEqual([s.uninvitedHouseholds, s.uninvitedPeople, s.potentialPeople, s.invitedHouseholds, s.declinedHouseholds], [0, 0, 0, 0, 0]);
   // A yes among them still waits for „Presunúť medzi aktívne“.
   const yes = reply({ id: "a2", name: "Rita Vzdialená", party: ["Rita Vzdialená"], submittedAt: at(9) });
   assert.deepEqual(resolveGuests([no, yes], invites).reviews.map((r) => r.kind), ["potentialInvite"]);
@@ -642,7 +644,7 @@ test("8: once an active invitation has answered, its unused potential names and 
   assert.equal(summarize([], invites).potentialPeople, 3);
   const answers = [reply({ id: "a1", name: "Eva Možná" }), reply({ id: "a2", name: "Ivan Sám" }), reply({ id: "a3", name: "Oto Nie", attending: false })];
   const s = summarize(answers, invites);
-  assert.deepEqual([s.potentialPeople, s.potentialOnInvites, s.invitedPeople, s.guests], [0, 0, 3, 2]);
+  assert.deepEqual([s.potentialPeople, s.uninvitedPeople, s.invitedPeople, s.guests], [0, 0, 3, 2]);
 });
 
 test("the review's seed: every count reads one result", () => {
