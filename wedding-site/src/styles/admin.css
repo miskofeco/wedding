@@ -206,7 +206,7 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm .adm-seg__opt, [data-slot="sheet-content"] .adm-seg__opt, .adm .kidpick__opt, [data-slot="sheet-content"] .kidpick__opt { min-height: 44px; }
   .adm [data-slot="button"][data-size^="icon"], [data-slot="sheet-content"] [data-slot="button"][data-size^="icon"] { min-width: 44px; }
   /* The taller tap area would push a card's corner link below its title line; centre it on that line instead. */
-  .adm [data-slot="card-action"] { margin-block: calc((1.25rem - 44px) / 2); }
+  .adm [data-slot="card-action"]:has(> [data-slot="button"]) { margin-block: calc((1.25rem - 44px) / 2); }
   /* Tables become cards: one row = one card, labels from data-label. */
   .adm-table [data-slot="table-container"] { overflow: visible; }
   .adm-table table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
