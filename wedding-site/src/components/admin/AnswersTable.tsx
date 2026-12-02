@@ -480,7 +480,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
           ) : open === "new" ? (
             <AnswerEditor invites={invites} onDone={close} onDirty={setDirty} />
           ) : current && editing ? (
-            <AnswerEditor answer={current} invites={invites} inviteId={inviteOf[current.id]} onDone={() => setEditing(false)} onDirty={setDirty} />
+            <AnswerEditor key={current.id} answer={current} invites={invites} inviteId={inviteOf[current.id]} onDone={() => setEditing(false)} onDirty={setDirty} />
           ) : current ? (
             <div className="flex flex-col gap-5">
               {current.id in superseded && (

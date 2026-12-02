@@ -527,7 +527,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
           ) : open === "bulk" ? (
             <BulkInvites groups={groups} onDone={close} onDirty={setDirty} />
           ) : current && mode === "edit" ? (
-            <InviteEditor invite={current.invite} groups={groups} onDone={() => setMode("view")} onDirty={setDirty} />
+            <InviteEditor key={current.invite.id} invite={current.invite} groups={groups} onDone={() => setMode("view")} onDirty={setDirty} />
           ) : current && mode === "remind" ? (
             <Reminder invite={current.invite} text={message(current.invite)} onBack={() => setMode("view")} onDirty={setDirty} />
           ) : current && mode === "answer" ? (

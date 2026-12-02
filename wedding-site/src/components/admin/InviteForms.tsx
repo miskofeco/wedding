@@ -337,8 +337,16 @@ export function InviteEditor({
 }) {
   const draft = useDraft(onDirty);
   // The version the form opened (see DietEditor): a refresh must not move it under an old draft.
-  const [openedAt] = useState(invite?.updatedAt ?? "");
+  const [openedAt, setOpenedAt] = useState(invite?.updatedAt ?? "");
   const [state, action, pending] = useSave(saveInvite, onDone, true, draft.saved);
+  // Our own save that keeps the form open (a note to show) arrives together with the saved
+  // row, so from then on the form edits that version; otherwise the next save would conflict.
+  const adopted = useRef(state.at);
+  useEffect(() => {
+    if (state.status !== "saved" || adopted.current === state.at) return;
+    adopted.current = state.at;
+    setOpenedAt(invite?.updatedAt ?? "");
+  }, [state, invite?.updatedAt]);
   const p = invite ? `i-${invite.id}` : fromAnswer ? `i-from-${fromAnswer.id}` : "i-new";
   const startNames = invite?.members ?? (fromAnswer ? (fromAnswer.attending && fromAnswer.party.length ? fromAnswer.party : [fromAnswer.name]) : []);
   const [named, setNamed] = useState(startNames.length);
