@@ -6,7 +6,7 @@ import { saveLodging } from "@/app/admin/actions";
 import { initialAdminState } from "@/lib/admin";
 import { LODGING_FILTERS, LODGING_LIMITS, matchesLodging, PAYER_LABEL, PLACE_LABEL, PLACES, type Lodger, type LodgingFilter, type Payer, type Place } from "@/lib/lodging";
 import { fold } from "@/lib/records";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

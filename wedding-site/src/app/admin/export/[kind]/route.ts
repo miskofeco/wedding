@@ -6,7 +6,7 @@ import { invitedPlaces, looksLikeAllergy, openPotential, resolveGuests, SIDES, s
 import { PAYER_LABEL, PLACE_LABEL, resolveLodging } from "@/lib/lodging";
 import { listLodging } from "@/lib/lodging-store";
 import { ALLERGEN_LABEL, MENU_LABEL, NEED_LABEL, OTHER_LABEL, readDiet } from "@/lib/diet";
-import { formatStamp } from "@/components/admin/format";
+import { formatStamp } from "@/lib/format";
 
 const STATUS = { coming: "príde", declined: "nepríde", waiting: "čaká sa" } as const;
 

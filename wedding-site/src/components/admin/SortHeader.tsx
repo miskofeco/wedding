@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { TableHead } from "@/components/ui/table";
 import { Icon } from "./Icon";
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { PAYER_LABEL, PLACE_LABEL, PLACES, summarizeLodging, type Lodger, type LodgingFilter, type Place } from "@/lib/lodging";
 import { CardContent, CardFooter } from "@/components/ui/card";
 import { plural } from "./format";

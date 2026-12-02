@@ -2,14 +2,10 @@
 
 import { useState } from "react";
 import { SIDES, type Side, type SideSummary } from "@/lib/records";
+import { cn } from "cn";
 import { Segmented } from "./Segmented";
+import { STATUS_PARTS, STATUS_SWATCH } from "./status";
 
-const parts = [
-  { key: "coming", label: "Prídu" },
-  { key: "declined", label: "Neprídu" },
-  { key: "waiting", label: "Čakáme" },
-] as const;
-const SWATCH = { coming: "bg-coming", declined: "bg-declined", waiting: "bg-waiting" } as const;
 const VIEWS = [
   { value: "side", label: "Strana" },
   { value: "group", label: "Skupina" },
@@ -36,9 +32,9 @@ export function SidesChart({ sides, groups }: { sides: Record<Side | "none", Sid
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground" aria-hidden="true">
-          {parts.map((p) => (
+          {STATUS_PARTS.map((p) => (
             <li key={p.key} className="inline-flex items-center gap-1.5">
-              <span className={`size-2.5 rounded-[3px] ${SWATCH[p.key]}`} />
+              <span className={cn("size-2.5 rounded-[3px]", STATUS_SWATCH[p.key])} />
               {p.label}
             </li>
           ))}
@@ -60,11 +56,11 @@ export function SidesChart({ sides, groups }: { sides: Record<Side | "none", Sid
               </div>
               <span className="adm-bar flex h-2.5 overflow-hidden rounded-full bg-muted" style={{ "--i": i } as React.CSSProperties}>
                 <span className="flex gap-0.5" style={{ width: `${(total / max) * 100}%` }}>
-                  {parts.map((p) =>
+                  {STATUS_PARTS.map((p) =>
                     r[p.key] > 0 ? (
                       <span
                         key={p.key}
-                        className={`min-w-1 first:rounded-l-full last:rounded-r-full ${SWATCH[p.key]}`}
+                        className={cn("min-w-1 first:rounded-l-full last:rounded-r-full", STATUS_SWATCH[p.key])}
                         style={{ flexGrow: r[p.key] }}
                         title={`${r.label}: ${p.label.toLowerCase()} ${r[p.key]}`}
                       />
@@ -73,7 +69,7 @@ export function SidesChart({ sides, groups }: { sides: Record<Side | "none", Sid
                 </span>
               </span>
               <span className="flex gap-3 text-[0.6875rem] text-muted-foreground tabular-nums">
-                {parts.map((p) => (r[p.key] > 0 ? <span key={p.key}>{`${p.label} ${r[p.key]}`}</span> : null))}
+                {STATUS_PARTS.map((p) => (r[p.key] > 0 ? <span key={p.key}>{`${p.label} ${r[p.key]}`}</span> : null))}
               </span>
             </div>
           );
@@ -84,7 +80,7 @@ export function SidesChart({ sides, groups }: { sides: Record<Side | "none", Sid
         <thead>
           <tr>
             <th scope="col">{view === "side" ? "Strana" : "Skupina"}</th>
-            {parts.map((p) => (
+            {STATUS_PARTS.map((p) => (
               <th scope="col" key={p.key}>
                 {p.label}
               </th>

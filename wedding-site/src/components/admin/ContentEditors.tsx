@@ -4,7 +4,7 @@ import { useActionState, useEffect, useId, useState } from "react";
 import { resetSiteContent, saveSiteContent } from "@/app/admin/actions";
 import { initialContentState, type ContentFormState } from "@/lib/admin";
 import { guard } from "./guard";
-import { art } from "@/lib/art";
+import { art, type DrawingName } from "@/lib/art";
 import type { Colour, ProgrammeEvent, Question, Request } from "@/content/types";
 import {
   CONTENT_LIMITS as L,
@@ -17,14 +17,14 @@ import {
   type RequestsContent,
 } from "@/lib/site-content";
 import { Tint } from "../Tint";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field as UiField, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { formatStamp } from "./format";
+import { formatStamp } from "@/lib/format";
 import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
 
@@ -100,7 +100,7 @@ function PicturePick({
               type="button"
               role="radio"
               aria-checked={p === value}
-              aria-label={p}
+              aria-label={PICTURE_LABEL[p as Picture] ?? "Obrázok"}
               className="grid aspect-square place-items-center rounded-sm bg-card p-1 transition-colors hover:bg-waiting-soft aria-checked:bg-coming-soft aria-checked:ring-1 aria-checked:ring-coming"
               onClick={() => (onChange(p), setOpen(false))}
             >
@@ -114,20 +114,59 @@ function PicturePick({
   );
 }
 
+/** Drawings outside the picker: ornaments, and ones without a black version. */
+type Picture = Exclude<DrawingName, "rose-border" | "rose-corner" | "couple-kiss" | "garland">;
+/** What each drawing shows, for screen readers. A new drawing fails the type check until it has a name here. */
+const PICTURE_LABEL: Record<Picture, string> = {
+  "couple-cool": "Novomanželia v slnečných okuliaroch",
+  "ranunculus-bouquet": "Kytica iskerníkov",
+  church: "Kostol",
+  "car-vintage": "Auto veterán",
+  "champagne-toast": "Prípitok šampanským",
+  "dinner-table": "Svadobná tabuľa",
+  "dance-twirl": "Tanec s otočkou",
+  cake: "Torta",
+  "music-notes": "Noty",
+  barn: "Stodola",
+  "daisy-bouquet": "Kytica margarét",
+  "groom-walk": "Kráčajúci ženích",
+  "bride-bouquet": "Nevesta s kyticou",
+  "groom-dance": "Tancujúci ženích",
+  "groom-portrait": "Ženích s kvetom v ruke",
+  "bride-champagne": "Nevesta so šampanským",
+  "bride-stand": "Nevesta z profilu",
+  camera: "Fotoaparát",
+  lantern: "Lampáš so sviečkou",
+  coffee: "Káva a croissant",
+  "sealed-envelope": "Zapečatená obálka",
+  "save-the-date": "Kalendár „Save the date“",
+  "wedding-bells": "Svadobné zvony",
+  polaroids: "Fotky so srdiečkami",
+  confetti: "Konfety",
+  sunglasses: "Okuliare v tvare sŕdc",
+  "disco-ball": "Disko guľa",
+  "tuxedo-jacket": "Smoking",
+};
+
 function TintPick({ value, onChange }: { value: [Colour, Colour]; onChange: (v: [Colour, Colour]) => void }) {
   const name = useId();
   return (
     <div className="flex flex-col gap-2">
       {(["Hlavná farba", "Malá škvrna"] as const).map((label, slot) => (
-        <fieldset key={label} className="flex flex-wrap gap-1.5">
+        <fieldset key={label} className="flex flex-wrap gap-0.5 md:gap-1.5">
           <legend className="mb-1 w-full text-[0.6875rem] font-medium text-muted-foreground">{label}</legend>
           {TINTS.map((c) => (
+            /* A 44px tap area on phones around the 24px swatch. */
             <label
               key={c}
-              className="relative size-6 cursor-pointer rounded-full bg-(--c) ring-offset-2 ring-offset-card has-checked:ring-2 has-checked:ring-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-ring"
+              className="group relative grid size-11 cursor-pointer place-items-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-ring md:size-6 md:has-focus-visible:outline-offset-4"
               title={TINT_NAMES[c]}
               style={{ "--c": `var(--${c})` } as React.CSSProperties}
             >
+              <span
+                aria-hidden="true"
+                className="size-6 rounded-full bg-(--c) ring-offset-2 ring-offset-card group-has-checked:ring-2 group-has-checked:ring-foreground"
+              />
               <input
                 type="radio"
                 className="sr-only"

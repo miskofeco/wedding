@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 /**
  * A choice of two to four options drawn like a shadcn ToggleGroup, but built on

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { CountPerson, SettleReview } from "./Outcomes";
 import { MoveInvite } from "./Potential";
 import { ago, ofPlaces, plural, things } from "./format";

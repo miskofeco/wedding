@@ -6,6 +6,7 @@ import { initialAdminState } from "@/lib/admin";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Icon } from "./Icon";
+import { InlineConfirm } from "./InlineConfirm";
 
 /** „Odhlásiť všetky zariadenia“, asked once inline like a delete: every other device signs in again. */
 export function SignOutEverywhere() {
@@ -19,20 +20,15 @@ export function SignOutEverywhere() {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {confirming ? (
-        <form
+        <InlineConfirm
           action={run}
-          className="flex flex-wrap items-center gap-2 rounded-md bg-declined-soft py-1 pr-1 pl-3 text-xs font-medium"
-          role="group"
-          aria-label="Odhlásiť všetky zariadenia"
-        >
-          <span>Odhlásiť všetky ostatné zariadenia?</span>
-          <Button type="submit" className="bg-destructive text-primary-foreground hover:bg-destructive/90" disabled={pending}>
-            {pending ? "Odhlasujem…" : "Áno, odhlásiť"}
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => setConfirming(false)} disabled={pending}>
-            Nie
-          </Button>
-        </form>
+          label="Odhlásiť všetky zariadenia"
+          question="Odhlásiť všetky ostatné zariadenia?"
+          confirm="Áno, odhlásiť"
+          busy="Odhlasujem…"
+          pending={pending}
+          onCancel={() => setConfirming(false)}
+        />
       ) : (
         <Button type="button" variant="outline" onClick={() => setConfirming(true)}>
           <Icon name="logout" data-icon="inline-start" />
