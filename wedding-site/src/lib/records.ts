@@ -613,6 +613,15 @@ export function hasDietNote(a: Pick<StoredAnswer, "attending" | "diets" | "dieta
   return a.diets.some(Boolean) ? a.diets.some((d) => readDiet(d).noted) : readDiet(a.dietary).noted;
 }
 
+/**
+ * The households (invitation id, or answer id without one) that asked for the guesthouse:
+ * someone counted from an answer that says „áno“. Everyone counted there is on the lodging list.
+ */
+export function stayAsked(people: Pick<Person, "answerId" | "inviteId">[], answers: Pick<StoredAnswer, "id" | "stay">[]): Set<string> {
+  const yes = new Set(answers.filter((a) => a.stay === "yes").map((a) => a.id));
+  return new Set(people.filter((p) => yes.has(p.answerId)).map((p) => p.inviteId ?? p.answerId));
+}
+
 const isKid = (p: Person) => p.kid;
 
 export interface SideSummary {
@@ -681,8 +690,10 @@ export interface StayUnit {
 }
 
 /**
- * Households coming, with the guesthouse answer of their newest answer.
+ * Households coming (an invitation, or an answer without one) and their guesthouse
+ * answer: „áno“ when any answer counted on it says so, else that of its newest answer.
  * People are the ones counted for that household, so duplicates don't add beds.
+ * The lodging list asks the same way (`stayAsked`).
  */
 export function stayUnits(answers: StoredAnswer[], invites: Invite[], g = resolveGuests(answers, invites)): StayUnit[] {
   const byId = new Map(invites.map((i) => [i.id, i]));
@@ -691,8 +702,9 @@ export function stayUnits(answers: StoredAnswer[], invites: Invite[], g = resolv
     const inviteId = g.inviteOf[a.id] ?? null;
     const key = inviteId ?? a.id;
     const inv = inviteId ? byId.get(inviteId) : undefined;
-    if (!units.has(key))
-      units.set(key, { key, label: inv?.household ?? a.name, answerId: a.id, inviteId, people: 0, names: [], contact: inv?.contact ?? "", stay: a.stay });
+    const unit = units.get(key);
+    if (!unit) units.set(key, { key, label: inv?.household ?? a.name, answerId: a.id, inviteId, people: 0, names: [], contact: inv?.contact ?? "", stay: a.stay });
+    else if (a.stay === "yes") unit.stay = "yes";
   }
   for (const p of g.people) {
     const u = units.get(p.inviteId ?? p.answerId);

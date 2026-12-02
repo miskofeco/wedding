@@ -732,3 +732,16 @@ test("review stamps stay as stored in the settled table", () => {
     "u-a3": `a3@${at(3)}`,
   });
 });
+
+test("guesthouse interest: one „áno“ on an invitation counts everyone on it, a newer blank answer included", () => {
+  const invites = [invite({ members: ["Jana Nováková", "Peter Novák"], expected: 2 })];
+  const jana = reply({ id: "a1", name: "Jana Nováková", stay: "yes", submittedAt: at(1) });
+  const peter = reply({ id: "a2", name: "Peter Novák", stay: "", submittedAt: at(2) });
+  const units = stayUnits([jana, peter], invites);
+  assert.deepEqual(units.map((u) => [u.stay, u.people]), [["yes", 2]]);
+  const s = summarize([jana, peter], invites);
+  assert.deepEqual([s.stayHouseholds, s.stayPeople], [1, 2]);
+  // A replaced „áno“ no longer asks.
+  const changed = reply({ id: "a3", name: "Jana Nováková", stay: "no", submittedAt: at(3) });
+  assert.deepEqual(stayUnits([jana, peter, changed], invites).map((u) => u.stay), ["no"]);
+});
