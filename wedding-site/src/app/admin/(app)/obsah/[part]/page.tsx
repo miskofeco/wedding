@@ -7,7 +7,7 @@ import { readContent } from "@/lib/content";
 import { dbConfigured } from "@/lib/db";
 import { DetailsEditor, FaqEditor, ProgrammeEditor, RequestsEditor } from "@/components/admin/ContentEditors";
 import { Notice, Page, PageHead } from "@/components/admin/PageHead";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 const parts = {
   program: { label: "Program", sub: "Chvíle dňa v poradí, ako idú za sebou. Cesta na webe vedie cez ne." },

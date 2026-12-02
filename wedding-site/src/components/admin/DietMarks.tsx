@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { ALLERGEN_LABEL, NEED_LABEL, OTHER_LABEL, type Allergen, type Diet, type Menu, type Need } from "@/lib/diet";
 import { Icon, type IconName } from "./Icon";
 

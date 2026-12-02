@@ -8,7 +8,7 @@ import { LIMITS } from "@/lib/rsvp";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { DietMarks } from "./DietMarks";
 import { guard } from "./guard";
 import { Icon } from "./Icon";

@@ -8,7 +8,7 @@ import { formatDay, plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { loadBoard } from "../data";
 
 // The browser names the saved PDF after the title.

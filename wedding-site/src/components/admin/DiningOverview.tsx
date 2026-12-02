@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { ALLERGEN_LABEL, MENU_LABEL, MENUS, readDiet, summarizeDiets, type Diet, type GuestFilter } from "@/lib/diet";
 import type { Person } from "@/lib/records";
 import { CardContent, CardFooter } from "@/components/ui/card";
