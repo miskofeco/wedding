@@ -99,7 +99,8 @@ test("test deployment protects the invitation, actions, assets and admin on ever
 
 test("public production serves the full invitation and RSVP with a separate admin login", { timeout: 180_000 }, async () => {
   await build("public");
-  const server = await start({ NEXT_PUBLIC_SITE_URL: "https://www.baskamisko.sk" });
+  const refreshSecret = "preview-refresh-secret-at-least-32-characters";
+  const server = await start({ NEXT_PUBLIC_SITE_URL: "https://www.baskamisko.sk", REVALIDATE_SECRET: refreshSecret });
   try {
     for (const path of ["/", "/rsvp"]) {
       const response = await fetch(server.base + path);
@@ -118,8 +119,10 @@ test("public production serves the full invitation and RSVP with a separate admi
     assert.match(await login.text(), /<link rel="manifest" href="\/admin\/manifest.webmanifest"/);
     assert.equal((await fetch(server.base + "/icon.svg")).status, 200);
     assert.doesNotMatch(await (await fetch(server.base)).text(), /rel="manifest"/, "only the admin installs as an app");
-    const refresh = await fetch(server.base + "/api/revalidate", { method: "POST", headers: { authorization: "Bearer wrong" } });
-    assert.equal(refresh.status, 401);
+    const refresh = (authorization: string) => fetch(server.base + "/api/revalidate", { method: "POST", headers: { authorization } });
+    assert.equal((await refresh("Bearer wrong")).status, 401);
+    assert.equal((await refresh(refreshSecret)).status, 401, "needs the Bearer scheme");
+    assert.equal((await refresh(`Bearer ${refreshSecret}`)).status, 200, "the admin project's request refreshes the guest pages");
   } finally { await server.stop(); }
 });
 

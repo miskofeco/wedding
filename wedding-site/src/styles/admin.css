@@ -129,6 +129,9 @@
 /* The guest site's base.css loads on every page and is unlayered, so it would beat
    Tailwind's layered utilities. revert-layer drops those rules here (each selector
    is one step more specific) and lets preflight and the utilities decide. */
+/* Installed as an app: whatever iOS paints outside the page (past an overscroll, around the
+   home indicator) takes the ink of the top bar and tab bar instead of the page background. */
+@media (display-mode: standalone) { html { background: var(--sidebar); } }
 html body { margin: revert-layer; background: revert-layer; color: revert-layer; font: revert-layer; line-height: revert-layer; }
 html :is(h1, h2, h3) { font: revert-layer; letter-spacing: revert-layer; line-height: revert-layer; margin: revert-layer; text-wrap: revert-layer; }
 html :is(img, svg) { display: revert-layer; max-width: revert-layer; }

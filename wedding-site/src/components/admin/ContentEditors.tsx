@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useState } from "react";
-import { resetSiteContent, saveSiteContent } from "@/app/admin/actions";
+import { resetSiteContent, retryGuestRefresh, saveSiteContent } from "@/app/admin/actions";
 import { initialContentState, type ContentFormState } from "@/lib/admin";
 import { guard } from "./guard";
 import { art, type DrawingName } from "@/lib/art";
@@ -283,8 +283,9 @@ function SaveBar({
   preview: string;
 }) {
   const [reset, resetAction, resetting] = useActionState(resetSiteContent, initialContentState);
-  // The newer of a save and a reset; the reset form is gone once the content is back to the defaults.
-  const latest = reset.at > state.at ? reset : state;
+  const [retry, retryAction, retrying] = useActionState(retryGuestRefresh, initialContentState);
+  // The newest of a save, a reset and a retry; the reset form is gone once the content is back to the defaults.
+  const latest = [state, reset, retry].reduce((a, b) => (b.at > a.at ? b : a));
   const warning = latest.status === "saved" ? latest.warning : undefined;
   return (
     <Card className="sticky bottom-20 z-10 gap-2 py-2.5 shadow-lg ring-1 ring-foreground/10 lg:bottom-4">
@@ -310,6 +311,12 @@ function SaveBar({
               "Zobrazuje sa pôvodný obsah zo súborov webu"
             )}
           </p>
+          {warning && !dirty && !pending && (
+            <Button type="submit" formAction={retryAction} variant="outline" disabled={retrying}>
+              <Icon name="sync" data-icon="inline-start" />
+              {retrying ? "Obnovujem…" : "Obnoviť web znova"}
+            </Button>
+          )}
           <Button variant="ghost" asChild>
             <a href={guestHref(preview)} target="_blank" rel="noopener">
               <Icon name="external" data-icon="inline-start" />

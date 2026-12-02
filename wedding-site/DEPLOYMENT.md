@@ -142,7 +142,7 @@ Local checks: `npm test`, `npm run lint`, `npm run typecheck`, and `npm run test
 
 `wedding-site-admin` builds the same app with `ADMIN_ONLY=1`. `src/proxy.ts` then sends `/` to `/admin`, serves only `/admin`, Next.js assets, the drawings and the icon, and answers 404 to everything else. It uses the public Supabase role, so it shows the same invitations and answers as `www.baskamisko.sk/admin`, which keeps working. Invitation links and „Zobraziť web“ point to `www.baskamisko.sk`.
 
-Guest pages are static and each project caches its own. After a save or reset in „Obsah webu“, the admin project calls `POST https://www.baskamisko.sk/api/revalidate` with `REVALIDATE_SECRET`, so the public site rebuilds the programme, requests, FAQ, deadline and calendar file. If that call fails, the editor says so; saving again retries.
+Guest pages are static and each project caches its own. After a save or reset in „Obsah webu“, the admin project calls `POST https://www.baskamisko.sk/api/revalidate` with `REVALIDATE_SECRET`, so the public site rebuilds the programme, requests, FAQ, deadline and calendar file. If that call fails, the editor says so and offers „Obnoviť web znova“, which retries without saving.
 
 ### 5.1 Create the project, once
 

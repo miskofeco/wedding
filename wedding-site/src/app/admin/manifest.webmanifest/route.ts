@@ -24,7 +24,6 @@ export function GET() {
     start_url: "/admin",
     scope: "/admin",
     display: "standalone",
-    orientation: "portrait",
     background_color: INK,
     theme_color: INK,
     icons,

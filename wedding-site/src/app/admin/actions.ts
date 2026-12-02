@@ -461,7 +461,7 @@ const savedContent = (live: boolean, message?: string): ContentFormState => ({
   status: "saved",
   errors: {},
   ...(message ? { message } : {}),
-  ...(live ? {} : { warning: "Uložené, ale web pre hostí sa nepodarilo obnoviť. Skúste uložiť znova o chvíľu." }),
+  ...(live ? {} : { warning: "Uložené, ale web pre hostí sa nepodarilo obnoviť." }),
   at: stamp(),
 });
 
@@ -483,6 +483,13 @@ export async function saveSiteContent(_prev: ContentFormState, form: FormData): 
   if (!checked.ok) return { status: "invalid", errors: checked.errors, message: "Opravte zvýraznené polia.", at: stamp() };
   const saved = await saveContent(key, checked.value, version(form) || null);
   if (saved !== "saved") return fail(storeMessage[saved]);
+  return savedContent(await refreshGuestSite());
+}
+
+/** Asks the public site to refresh again after a failed attempt (admin project), without saving. */
+export async function retryGuestRefresh(_prev: ContentFormState): Promise<ContentFormState> {
+  void _prev;
+  await requireAdmin();
   return savedContent(await refreshGuestSite());
 }
 

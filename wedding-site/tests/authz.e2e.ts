@@ -92,7 +92,8 @@ async function get(path: string, headers: Record<string, string> = {}) {
 const loginPath = (location: string | null) => (location ? new URL(location, base).pathname : null);
 
 test("every admin page sends a visitor without a cookie to the login, and renders nothing", async () => {
-  const pages = routes().filter((r) => r.startsWith("/admin") && r !== "/admin/login" && !r.startsWith("/admin/export"));
+  // The manifest is public on purpose: the login screen installs as an app too.
+  const pages = routes().filter((r) => r.startsWith("/admin") && r !== "/admin/login" && !r.startsWith("/admin/export") && r !== "/admin/manifest.webmanifest");
   assert.ok(pages.length >= 6, `found ${pages.length} admin pages`);
   for (const page of pages.map(fill)) {
     const plain = await get(page);
