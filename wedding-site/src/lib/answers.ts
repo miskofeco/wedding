@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { db, dbConfigured, nowIso, type DatabaseRow } from "./db";
 import { postgresConfigured, updatedAtSql, validPostgresVersion } from "./postgres";
 import type { RsvpAnswer } from "./rsvp";
-import type { StoredAnswer } from "./records";
+import type { Standing, StoredAnswer } from "./records";
 import { sheetConfigured, sheetDelete, sheetUpsert } from "./sheet";
 
 export type StoreResult<T = true> = { ok: true; data: T } | { ok: false; error: "not_configured" | "not_found" | "conflict" | "failed" };
@@ -53,6 +53,8 @@ export function toAnswer(r: DatabaseRow): StoredAnswer {
     stay: r.stay === "yes" || r.stay === "no" ? r.stay : "",
     dietary: str(r.dietary),
     message: str(r.message),
+    excluded: list(r.excluded, String),
+    standing: r.standing === "keep" || r.standing === "replaced" ? r.standing : "",
   };
 }
 
@@ -166,6 +168,46 @@ export function setAnswerInvite(id: string, inviteId: string | null) {
       args: [inviteId, nowIso(), id],
     });
     return res.rowsAffected ? { ok: true, data: true } : { ok: false, error: "not_found" };
+  });
+}
+
+/**
+ * The couple's choice of who in an answer isn't counted („Nepočítať“): `name` is
+ * left out (`exclude`) or counted again. Read and written at one version, so two
+ * taps at once can't undo each other.
+ */
+export function setPersonCounted(id: string, name: string, exclude: boolean) {
+  return guarded("exclude", async () => {
+    const client = await db();
+    const { rows } = await client.execute({ sql: "SELECT * FROM answers WHERE id = ? AND deleted_at IS NULL", args: [id] });
+    if (!rows[0]) return { ok: false, error: "not_found" };
+    const a = toAnswer(rows[0]);
+    if (!a.party.includes(name)) return { ok: false, error: "conflict" };
+    const excluded = exclude ? [...new Set([...a.excluded, name])] : a.excluded.filter((n) => n !== name);
+    const res = await client.execute({
+      sql: `UPDATE answers SET excluded = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+            WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
+      args: [JSON.stringify(excluded), nowIso(), id, str(rows[0].updated_at)],
+    });
+    return res.rowsAffected ? { ok: true, data: true } : missed("answers", id);
+  });
+}
+
+/**
+ * Sets how answers stand against newer ones (records.ts `Standing`). „Vrátiť“ is
+ * "keep" on one answer; „Ponechať túto“ is "keep" on it and "replaced" on the others.
+ */
+export function setAnswerStanding(ids: string[], standing: Standing) {
+  return guarded("standing", async () => {
+    if (!ids.length) return { ok: true, data: true };
+    const res = await (await db()).batch(
+      ids.map((id) => ({
+        sql: `UPDATE answers SET standing = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1} WHERE id = ? AND deleted_at IS NULL`,
+        args: [standing, nowIso(), id],
+      })),
+      "write",
+    );
+    return res.every((r) => r.rowsAffected) ? { ok: true, data: true } : { ok: false, error: "not_found" };
   });
 }
 

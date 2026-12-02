@@ -1,0 +1,89 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dir = mkdtempSync(join(tmpdir(), "svadba-admin-actions-"));
+process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
+process.env.RSVP_SHEET_URL = "";
+process.env.ADMIN_PASSWORD = "a-test-password-long-enough";
+process.env.ADMIN_SESSION_SECRET = "a-test-secret-of-at-least-32-characters";
+const { countPerson, keepAnswer, settleReview } = await import("../src/app/admin/actions.ts");
+const { createAnswer, listAnswers } = await import("../src/lib/answers.ts");
+const { createInvites, listInvites } = await import("../src/lib/invites.ts");
+const { listSettled } = await import("../src/lib/settled.ts");
+const { initialAdminState } = await import("../src/lib/admin.ts");
+const { resolveGuests, reviewKey } = await import("../src/lib/records.ts");
+const { startSession } = await import("../src/lib/auth.ts");
+const { db } = await import("../src/lib/db.ts");
+
+test.after(async () => {
+  (await db()).close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const form = (fields: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.set(k, v);
+  return f;
+};
+const guests = async () => {
+  const [a, i] = await Promise.all([listAnswers(), listInvites()]);
+  assert.ok(a.ok && i.ok);
+  return { answers: a.data, g: resolveGuests(a.data, i.data, await listSettled()) };
+};
+const solo = (name: string, attending = true) => ({
+  name,
+  attending,
+  guests: attending ? 1 : 0,
+  party: attending ? [name] : [],
+  kids: attending ? [false] : [],
+  diets: attending ? [""] : [],
+  dietary: "",
+  stay: "" as const,
+  message: "",
+});
+
+test("the couple keeps one of two answers, settles a review and refuses a +1", async () => {
+  await startSession();
+  const made = await createInvites([
+    { household: "Akční", members: ["Klára Akčná", "Ivan Akčný"], expected: 2, side: "both", group: "", contact: "", note: "", potential: false, potentialMembers: [], potentialSlots: 0 },
+  ]);
+  assert.ok(made.ok);
+  const [inviteId] = made.data;
+  const yes = await createAnswer({ ...solo("Klára Akčná"), guests: 2, party: ["Klára Akčná", "Ivan Akčný"], kids: [false, false], diets: ["", ""] }, "web");
+  await new Promise((r) => setTimeout(r, 2));
+  const no = await createAnswer(solo("Klára Akčná", false), "web");
+  assert.ok(yes.ok && no.ok);
+  let { g } = await guests();
+  assert.deepEqual(g.superseded, { [yes.data]: no.data });
+
+  // „Ponechať túto“ on the older yes: the no is set aside, the yes counts.
+  assert.equal((await keepAnswer(initialAdminState, form({ id: yes.data, only: "1" }))).status, "saved");
+  ({ g } = await guests());
+  assert.deepEqual([g.superseded, g.invites[inviteId].coming], [{ [no.data]: "" }, 2]);
+
+  // „Označiť ako vyriešené“: stored at the stamp the server computes now.
+  const plusOne = await createAnswer({ ...solo("Ivan Akčný"), guests: 2, party: ["Ivan Akčný", "Tom Navyše"], kids: [false, false], diets: ["", ""] }, "web");
+  assert.ok(plusOne.ok);
+  ({ g } = await guests());
+  const dup = g.reviews.find((r) => r.kind === "duplicate");
+  assert.ok(dup);
+  assert.equal((await settleReview(initialAdminState, form({ key: reviewKey(dup) }))).status, "saved");
+  ({ g } = await guests());
+  assert.ok(!g.reviews.some((r) => r.kind === "duplicate") && g.settled.some((r) => r.kind === "duplicate"));
+  assert.equal((await settleReview(initialAdminState, form({ key: "c-not-a-review" }))).status, "error");
+  assert.equal((await settleReview(initialAdminState, form({ key: "x; DROP" }))).status, "error");
+
+  // „Nepočítať“ the +1, then count him again.
+  assert.ok(g.reviews.some((r) => r.kind === "extra"));
+  assert.equal((await countPerson(initialAdminState, form({ id: plusOne.data, name: "Tom Navyše", count: "0" }))).status, "saved");
+  ({ g } = await guests());
+  assert.deepEqual([g.reviews.some((r) => r.kind === "extra"), g.dropped.map((p) => p.name)], [false, ["Tom Navyše"]]);
+  // Excluding Tom changed the answer, so the settled duplicate is back to look at.
+  assert.ok(g.reviews.some((r) => r.kind === "duplicate"));
+  assert.equal((await countPerson(initialAdminState, form({ id: plusOne.data, name: "Tom Navyše", count: "1" }))).status, "saved");
+  ({ g } = await guests());
+  assert.ok(g.reviews.some((r) => r.kind === "extra"));
+});

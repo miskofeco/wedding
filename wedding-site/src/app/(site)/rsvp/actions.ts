@@ -58,7 +58,7 @@ export async function submitRsvp(_prev: RsvpState, form: FormData): Promise<Rsvp
   const { rsvp } = await getSiteContent();
   if (isPastDeadline(rsvp.deadline)) return { status: "closed", errors: {}, values: {} };
 
-  const parsed = parseRsvp(form);
+  const parsed = parseRsvp(form, { fullNames: true });
   const values = parsed.values;
 
   // Honeypot: real guests never see or fill this field. A bot is told its answer arrived, and nothing is stored.

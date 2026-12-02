@@ -75,6 +75,15 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE invites ADD COLUMN potential INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE invites ADD COLUMN potential_members TEXT NOT NULL DEFAULT '[]'",
   "ALTER TABLE invites ADD COLUMN potential_slots INTEGER NOT NULL DEFAULT 0",
+  // Who in an answer the couple doesn't count (JSON names), and how it stands against newer answers (records.ts `Standing`).
+  "ALTER TABLE answers ADD COLUMN excluded TEXT NOT NULL DEFAULT '[]'",
+  "ALTER TABLE answers ADD COLUMN standing TEXT NOT NULL DEFAULT ''",
+  // Reviews marked as settled (settled.ts): the review's key and the stamp of the answers it was settled at.
+  `CREATE TABLE IF NOT EXISTS settled (
+    key TEXT PRIMARY KEY,
+    stamp TEXT NOT NULL,
+    settled_at TEXT NOT NULL
+  )`,
 ];
 
 let client: Promise<Client> | null = null;

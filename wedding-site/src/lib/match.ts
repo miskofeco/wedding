@@ -135,6 +135,33 @@ export function personKey(name: string): string {
   return kept.map((w) => (w === "mladsi" ? "ml" : w === "starsi" ? "st" : w === "jr" ? "ml" : w === "sr" ? "st" : firstKey(w))).sort().join(" ");
 }
 
+/** A name full enough to tell who it is: a first name and a surname (see `personKey`). */
+export const isFullName = (name: string) => personKey(name) !== "";
+
+const hasGeneration = (name: string) => fold(name).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").some((w) => GENERATION.has(w));
+
+/**
+ * Whether two names in the answers to one invitation stand for the same person:
+ * the same `personKey`, or a one-word name („Filip“, „Filipko“) and a name with
+ * that first name („Filip Novák“). Only for names already known to belong to one
+ * household; across households a one-word name is nobody in particular.
+ */
+export function samePerson(a: string, b: string): boolean {
+  const ka = personKey(a);
+  const kb = personKey(b);
+  if (ka && kb) return ka === kb;
+  // „Ján ml.“ next to „Ján Novák“ may be father and son.
+  if (hasGeneration(a) || hasGeneration(b)) return false;
+  const wa = words(a);
+  const wb = words(b);
+  if (wa.length === 0 || wb.length === 0) return false;
+  if (wa.length > 1 && wb.length > 1) return false;
+  const [one, other] = wa.length === 1 ? [wa[0], wb] : [wb[0], wa];
+  const first = firstKey(one);
+  // The listed order („Filip Novák“), or a known first name last („Novák Filip“).
+  return first === firstKey(other[0]) || (other.length > 1 && NICK.has(other[other.length - 1]) && first === firstKey(other[other.length - 1]));
+}
+
 /**
  * The shared stem of a Slovak surname: „Nováková“, „Novákovci“ and „Novák“
  * are all „novak“; „Hrušková“ and „Hruška“ both „hrusk“.

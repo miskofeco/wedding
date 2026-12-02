@@ -4,6 +4,7 @@ import { listAnswers } from "@/lib/answers";
 import { requireAdmin } from "@/lib/auth";
 import { dbConfigured } from "@/lib/db";
 import { listInvites } from "@/lib/invites";
+import { listSettled } from "@/lib/settled";
 import { resolveGuests, stayUnits, summarize, type Guests, type Invite, type StayUnit, type StoredAnswer } from "@/lib/records";
 import { sheetConfigured } from "@/lib/sheet";
 
@@ -22,10 +23,10 @@ export interface Board {
 // reading (and sending) the guest list: the check is here, next to the data.
 export const loadBoard = cache(async (): Promise<Board> => {
   await requireAdmin();
-  const [a, i] = await Promise.all([listAnswers(), listInvites()]);
+  const [a, i, settled] = await Promise.all([listAnswers(), listInvites(), listSettled()]);
   const answers = a.ok ? a.data : [];
   const invites = i.ok ? i.data : [];
-  const guests = resolveGuests(answers, invites);
+  const guests = resolveGuests(answers, invites, settled);
   const viewUrl = process.env.RSVP_SHEET_VIEW_URL ?? "";
   const mirrorConfigured = sheetConfigured();
   return {
