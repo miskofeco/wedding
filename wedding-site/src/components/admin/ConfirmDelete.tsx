@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Icon } from "./Icon";
+import { InlineConfirm } from "./InlineConfirm";
 
 type State = { status: string; message?: string; at: number };
 
@@ -39,21 +40,17 @@ export function ConfirmDelete({
     );
   }
   return (
-    <form
+    <InlineConfirm
       action={run}
-      className="flex flex-wrap items-center gap-2 rounded-md bg-declined-soft py-1 pr-1 pl-3 text-xs font-medium"
-      role="group"
-      aria-label={`Vymazať ${what}`}
+      label={`Vymazať ${what}`}
+      question={`Naozaj vymazať ${what}?`}
+      confirm="Áno, vymazať"
+      busy="Mažem…"
+      pending={pending}
+      onCancel={() => setConfirming(false)}
+      footer={state.status === "error" && <FieldError className="basis-full">{state.message}</FieldError>}
     >
       <input type="hidden" name="id" value={id} />
-      <span>Naozaj vymazať {what}?</span>
-      <Button type="submit" className="bg-destructive text-primary-foreground hover:bg-destructive/90" disabled={pending}>
-        {pending ? "Mažem…" : "Áno, vymazať"}
-      </Button>
-      <Button type="button" variant="ghost" onClick={() => setConfirming(false)} disabled={pending}>
-        Nie
-      </Button>
-      {state.status === "error" && <FieldError className="basis-full">{state.message}</FieldError>}
-    </form>
+    </InlineConfirm>
   );
 }

@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { syncSheet } from "@/app/admin/actions";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { plural } from "./format";
 import { Icon } from "./Icon";
 
 /** The Google Sheet's state in the sidebar, with a button that copies waiting rows now. `compact` is the phone top bar. */
@@ -21,8 +22,8 @@ export function SyncButton({ configured, pending, url, compact }: { configured: 
         setNote("Spojenie zlyhalo, skúste to znova");
       }
     });
-  const dot = <span aria-hidden="true" className={cn("inline-block size-2 shrink-0 rounded-full", pending ? "bg-sidebar-ring" : "bg-[#8fbf6d]")} />;
-  const stateText = <span className="sr-only">{pending ? `${pending} zmien čaká` : "aktuálna"}</span>;
+  const dot = <span aria-hidden="true" className={cn("inline-block size-2 shrink-0 rounded-full", pending ? "bg-sidebar-ring" : "bg-coming")} />;
+  const stateText = <span className="sr-only">{pending ? `${pending} ${plural(pending, ["zmena čaká", "zmeny čakajú", "zmien čaká"])}` : "aktuálna"}</span>;
 
   if (!configured) {
     return compact ? null : (
@@ -70,7 +71,7 @@ export function SyncButton({ configured, pending, url, compact }: { configured: 
         {stateText}
       </p>
       {pending > 0 && (
-        <Button type="button" size="sm" className="w-fit bg-sidebar-ring text-primary hover:bg-sidebar-ring/85" disabled={busy} onClick={sync}>
+        <Button type="button" size="sm" variant="sidebar" className="w-fit" disabled={busy} onClick={sync}>
           <Icon name="sync" data-icon="inline-start" className={busy ? "adm-spin" : undefined} />
           {busy ? "Synchronizujem…" : `Synchronizovať (${pending})`}
         </Button>
