@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegen
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { ActionBar } from "./Drawer";
 import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
@@ -223,14 +224,14 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
           <FieldDescription>Ak sa meno nezhoduje s pozvánkou, priraďte ju tu.</FieldDescription>
         </Field>
 
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={pending}>
-            {pending ? "Ukladám…" : answer ? "Uložiť zmeny" : "Pridať odpoveď"}
-          </Button>
+        <ActionBar>
           <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
             Zrušiť
           </Button>
-        </div>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Ukladám…" : answer ? "Uložiť zmeny" : "Pridať odpoveď"}
+          </Button>
+        </ActionBar>
       </FieldGroup>
     </form>
   );

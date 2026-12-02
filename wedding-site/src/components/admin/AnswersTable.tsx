@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dash, Detail, DetailList, EmptyState, FilterChips, RowCard, RowCardFooter, RowCards, RowMeta, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
-import { Drawer } from "./Drawer";
+import { ActionBar, Drawer } from "./Drawer";
 import { formatShort, formatStamp, plural } from "./format";
 import { Icon } from "./Icon";
 import { Named } from "./Initials";
@@ -550,13 +550,15 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
               )}
               {current.updatedAt && current.updatedAt !== current.submittedAt && <Detail label="Upravené">{formatStamp(current.updatedAt)}</Detail>}
             </DetailList>
-            <div className="flex flex-wrap items-center gap-2">
+            <ActionBar>
+              <ActionBar.Danger>
+                <ConfirmDelete id={current.id} what={`odpoveď ${current.name}`} action={removeAnswer} initial={initialAdminState} onDone={close} />
+              </ActionBar.Danger>
               <Button type="button" onClick={() => setEditing(true)}>
                 <Icon name="edit" data-icon="inline-start" />
                 Upraviť
               </Button>
-              <ConfirmDelete id={current.id} what={`odpoveď ${current.name}`} action={removeAnswer} initial={initialAdminState} onDone={close} />
-            </div>
+            </ActionBar>
           </div>
         ) : null}
       </Drawer>

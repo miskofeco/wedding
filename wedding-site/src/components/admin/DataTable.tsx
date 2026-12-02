@@ -174,9 +174,9 @@ export function EmptyState({ title, children, action }: { title?: string; childr
   );
 }
 
-/** Label / value pairs in the side panel. */
+/** Label / value pairs in the detail dialog. */
 export function DetailList({ children }: { children: React.ReactNode }) {
-  return <dl className="flex flex-col divide-y divide-border border-y">{children}</dl>;
+  return <dl className="flex flex-col divide-y divide-border border-t first:border-t-0">{children}</dl>;
 }
 export function Detail({ label, children, className }: { label: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (

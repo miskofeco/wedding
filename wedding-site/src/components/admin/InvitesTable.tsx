@@ -15,7 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { Dash, Detail, DetailList, EmptyState, FilterChips, RowCard, RowCardFooter, RowCards, RowMeta, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
-import { Drawer } from "./Drawer";
+import { ActionBar, Drawer } from "./Drawer";
 import { ago, formatDay, formatShort, plural } from "./format";
 import { Icon } from "./Icon";
 import { Named } from "./Initials";
@@ -586,26 +586,28 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 {current.invite.remindedAt ? formatShort(current.invite.remindedAt) : <span className="text-muted-foreground">Nie</span>}
               </Detail>
             </DetailList>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={() => setMode("edit")}>
-                <Icon name="edit" data-icon="inline-start" />
-                Upraviť
-              </Button>
+            <ActionBar>
+              <ActionBar.Danger>
+                <ConfirmDelete
+                  id={current.invite.id}
+                  what={`pozvánku ${current.invite.household}`}
+                  action={removeInvite}
+                  initial={initialInviteState}
+                  onDone={close}
+                />
+              </ActionBar.Danger>
+              <MoveInvite key={current.invite.updatedAt} invite={current.invite} />
               {current.status === "waiting" && !current.invite.potential && (
                 <Button type="button" variant="outline" onClick={() => setMode("remind")}>
                   <Icon name="bell" data-icon="inline-start" />
                   Pripomenúť
                 </Button>
               )}
-              <MoveInvite key={current.invite.updatedAt} invite={current.invite} />
-              <ConfirmDelete
-                id={current.invite.id}
-                what={`pozvánku ${current.invite.household}`}
-                action={removeInvite}
-                initial={initialInviteState}
-                onDone={close}
-              />
-            </div>
+              <Button type="button" onClick={() => setMode("edit")}>
+                <Icon name="edit" data-icon="inline-start" />
+                Upraviť
+              </Button>
+            </ActionBar>
           </div>
         ) : null}
       </Drawer>

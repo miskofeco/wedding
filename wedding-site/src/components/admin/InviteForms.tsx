@@ -10,6 +10,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegen
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { ActionBar } from "./Drawer";
 import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
@@ -53,14 +54,14 @@ function GroupSelect({ id, groups, value }: { id: string; groups: string[]; valu
 
 function Actions({ pending, label, busy, onCancel }: { pending: boolean; label: string; busy: string; onCancel: () => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={pending}>
-        {pending ? busy : label}
-      </Button>
+    <ActionBar>
       <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
         Zrušiť
       </Button>
-    </div>
+      <Button type="submit" disabled={pending}>
+        {pending ? busy : label}
+      </Button>
+    </ActionBar>
   );
 }
 
