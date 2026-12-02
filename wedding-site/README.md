@@ -48,7 +48,7 @@ Only add a `mapUrl` you have opened and checked. The ceremony is in Skrabské's 
 
 ## RSVP, database and admin
 
-Supabase Postgres stores RSVP answers, the guest list („Pozvaní“), content edited in `/admin`, and rate-limit counters. Set `SUPABASE_DATABASE_URL` to the server-side connection URI for the site's own role. See [DEPLOYMENT.md](DEPLOYMENT.md#connect-both-sites-to-supabase) for connection and deployment. During development, when `SUPABASE_DATABASE_URL` is unset, the app uses the git-ignored `.data/svadba.db` file. Set `SITE_VARIANT=test` to exercise a separate Postgres test schema locally.
+Supabase Postgres stores RSVP answers, the guest list („Pozvaní“), content edited in `/admin`, and rate-limit counters. Set `SUPABASE_DATABASE_URL` to the server-side connection URI for the site's own role. See [DEPLOYMENT.md](DEPLOYMENT.md#connect-both-sites-to-supabase) for connection and deployment. During development, when `SUPABASE_DATABASE_URL` is unset, the app uses the git-ignored `.data/svadba.db` file. Set `SITE_VARIANT=test` to exercise a separate Postgres test schema locally. `npm run dev` skips the test site's password prompt; every build keeps it, so use `npm run test:preview` to check the prompt.
 
 In `/admin`, edits carry a record version so a stale edit prompts the user to reload. A guest's retry uses the same submission key to update the original reply. Use the admin CSV downloads to export records from Supabase.
 

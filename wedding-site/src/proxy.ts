@@ -24,7 +24,9 @@ const privateResponse = (response: NextResponse) => {
 export async function proxy(request: NextRequest) {
   const testSite = process.env.SITE_VARIANT === "test";
   const finish = (response: NextResponse) => (testSite ? privateResponse(response) : response);
-  if (testSite) {
+  // `next dev` skips the gate so local work against the test schema needs no login.
+  // Every build, local or on Vercel, runs with NODE_ENV=production and keeps it.
+  if (testSite && process.env.NODE_ENV !== "development") {
     const password = process.env.TEST_SITE_PASSWORD || "";
     if (password.length < 16) return finish(new NextResponse("Heslo testovacej stránky nie je nastavené.", { status: 503 }));
     if (!testSiteAuthorized(request.headers.get("authorization"), password)) {
