@@ -31,7 +31,7 @@ export async function Programme() {
                 <h3>
                   <Write text={tie(e.title)} />
                 </h3>
-                {/* Without a time, only a relative time is shown. */}
+                {/* Without a time, the relative time is shown, or „Čas upresníme“ until it is known. */}
                 {e.time ? (
                   <p className="ev__time">
                     <time dateTime={`${site.date}T${e.time}`}>
@@ -39,11 +39,9 @@ export async function Programme() {
                     </time>
                   </p>
                 ) : (
-                  e.relativeTime && (
-                    <p className="ev__time ev__time--pending">
-                      <Write text={tie(e.relativeTime)} mode="line" start={after(e.title)} />
-                    </p>
-                  )
+                  <p className="ev__time ev__time--pending">
+                    <Write text={tie(e.relativeTime ?? "Čas upresníme")} mode="line" start={after(e.title)} />
+                  </p>
                 )}
                 <p className="ev__place">
                   <Write mode="prose" text={tie(e.place)} start={after(e.title) + 180} />

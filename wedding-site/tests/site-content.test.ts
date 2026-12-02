@@ -97,3 +97,12 @@ test("text is trimmed and control characters are dropped", () => {
   const checked = checkFaq([{ question: "  Kedy\u0000 začíname?\n", answer: "Riadok\r\nďalší\u0007" }]);
   assert.deepEqual(checked, { ok: true, value: [{ question: "Kedy začíname?", answer: "Riadok\nďalší" }] });
 });
+
+test("a question keeps its id when it has one, and a malformed id is rejected", () => {
+  const ok = checkFaq([{ id: "oblecenie", question: "Upravená otázka?", answer: null }, { question: "Nová?", answer: null }]);
+  assert.deepEqual(ok, {
+    ok: true,
+    value: [{ id: "oblecenie", question: "Upravená otázka?", answer: null }, { question: "Nová?", answer: null }],
+  });
+  assert.ok(errors(checkFaq([{ id: "Zlé ID", question: "Otázka?", answer: null }]))["0.id"]);
+});

@@ -104,6 +104,8 @@ export interface Stay {
 }
 
 export interface Question {
+  /** Stable key for code that refers to one question (e.g. a link under its answer); the text is edited in /admin. */
+  id?: string;
   question: string;
   answer: Pending<string>;
 }

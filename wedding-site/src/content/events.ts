@@ -6,7 +6,7 @@ export const events: ProgrammeEvent[] = [
   {
     id: "sobas",
     title: "Sobáš",
-    time: null,
+    time: "15:00",
     place: "Kostol v Skrabskom",
     description: "Obrad, pri ktorom si povieme svoje áno.",
     drawing: "church",
@@ -27,7 +27,7 @@ export const events: ProgrammeEvent[] = [
     title: "Príhovor a prípitok",
     time: null,
     place: "Stodola Zlatník",
-    description: "Sľubujeme, že to nebude dlhé. Príhovor, prípitok a konečne jedlo",
+    description: "Sľubujeme, že to nebude dlhé. Príhovor, prípitok a konečne jedlo.",
     drawing: "champagne-toast",
     tint: ["butter", "peony"],
   },

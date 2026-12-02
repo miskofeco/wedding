@@ -1,14 +1,15 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { faq as defaultFaq } from "@/content";
 import { getSiteContent } from "@/lib/content";
 import { art } from "@/lib/art";
 import { tie } from "@/lib/format";
 import { Drawing } from "../Drawing";
 import { Write } from "../Write";
 
-// Answers that point to a section of the page, matched by the question's text (the answers themselves are edited in /admin).
+// Answers that point to a section of the page, matched by the question's `id` (its text is edited in /admin).
 const ANSWER_LINKS: Record<string, { href: string; label: string }> = {
-  "Čo si obliecť?": { href: "#farby", label: "Pozrieť farby" },
+  oblecenie: { href: "#farby", label: "Pozrieť farby" },
 };
 
 export async function Faq() {
@@ -31,19 +32,24 @@ export async function Faq() {
           </p>
         </div>
         <div className="faq__list" data-rv-stagger="50">
-          {faq.map((q) => (
-            <details className="rv rv--brush" key={q.question}>
-              <summary>{tie(q.question)}</summary>
-              <p>
-                <Write mode="prose" text={q.answer ? tie(q.answer) : "Odpoveď doplníme."} />
-              </p>
-              {ANSWER_LINKS[q.question] && (
-                <a className="link faq__link" href={ANSWER_LINKS[q.question].href}>
-                  {ANSWER_LINKS[q.question].label}
-                </a>
-              )}
-            </details>
-          ))}
+          {faq.map((q) => {
+            // FAQ saved in /admin before questions had ids: find the id by the default question's text.
+            const id = q.id ?? defaultFaq.find((d) => d.question === q.question)?.id;
+            const link = id ? ANSWER_LINKS[id] : undefined;
+            return (
+              <details className="rv rv--brush" key={q.question}>
+                <summary>{tie(q.question)}</summary>
+                <p>
+                  <Write mode="prose" text={q.answer ? tie(q.answer) : "Odpoveď doplníme."} />
+                </p>
+                {link && (
+                  <a className="link faq__link" href={link.href}>
+                    {link.label}
+                  </a>
+                )}
+              </details>
+            );
+          })}
         </div>
       </div>
     </section>
