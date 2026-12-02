@@ -9,6 +9,7 @@ import { isPastDeadline, parseRsvp, submissionKey, type RsvpState } from "@/lib/
 import { checkCode, type CodeCheck } from "@/lib/rsvp-code";
 import { grantRsvpAccess, hasRsvpAccess, rsvpAccessConfigured } from "@/lib/rsvp-access";
 import { syncAfterWrite } from "@/lib/mirror";
+import { logActivity } from "@/lib/activity";
 
 // A household sends one answer, maybe a retry or two; ten in ten minutes from one address is a script.
 const sends = createLimiter(10, 10 * 60 * 1000);
@@ -39,10 +40,16 @@ export async function unlockRsvp(_prev: GateState, form: FormData): Promise<Gate
     return { error: FAILED, code };
   }
   if (check === "unavailable") return { error: UNAVAILABLE, code };
+  // Not logged: once blocked, a script could write a line per request.
   if (check === "blocked") return { error: TOO_MANY, code };
-  if (check === "wrong") return { error: WRONG_CODE, code };
+  // Guests stay anonymous in the log: no code, no address. Wrong codes are capped per address (rsvp-code.ts).
+  if (check === "wrong") {
+    await logActivity("guest", "rsvp.wrong_code");
+    return { error: WRONG_CODE, code };
+  }
 
   await grantRsvpAccess();
+  await logActivity("guest", "rsvp.unlock");
   redirect("/rsvp");
 }
 
@@ -78,6 +85,7 @@ export async function submitRsvp(_prev: RsvpState, form: FormData): Promise<Rsvp
   if (!result.ok) {
     return { status: result.error === "not_configured" ? "unavailable" : "failed", errors: {}, values };
   }
+  await logActivity("guest", "rsvp.submit", result.data, parsed.answer.attending ? `áno · ${parsed.answer.guests}` : "nie");
   syncAfterWrite();
   return { status: "sent", errors: {}, values: { attending: values.attending } };
 }

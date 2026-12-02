@@ -14,6 +14,7 @@ const items: { href: string; label: string; short: string; icon: IconName }[] = 
   { href: "/admin/zoznam", label: "Hostia", short: "Hostia", icon: "people" },
   { href: "/admin/ubytovanie", label: "Ubytovanie", short: "Ubytovanie", icon: "bed" },
   { href: "/admin/obsah", label: "Obsah webu", short: "Web", icon: "content" },
+  { href: "/admin/aktivita", label: "Aktivita", short: "Aktivita", icon: "clock" },
 ];
 
 function useCurrent() {

@@ -28,7 +28,7 @@ test.after(async () => {
 });
 
 const now = Math.floor(Date.now() / 1000);
-jar.set("bm_admin", createToken(process.env.ADMIN_SESSION_SECRET!, process.env.ADMIN_PASSWORD!, now, now + 600));
+jar.set("bm_admin", createToken(process.env.ADMIN_SESSION_SECRET!, process.env.ADMIN_PASSWORD!, now, now + 600, "baska"));
 
 const form = (fields: Record<string, string | string[]>) => {
   const f = new FormData();

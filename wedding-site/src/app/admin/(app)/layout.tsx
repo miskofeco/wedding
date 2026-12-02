@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { site } from "@/content";
-import { requireAdmin } from "@/lib/auth";
+import { ADMIN_NAMES, requireAdmin } from "@/lib/auth";
 import { guestHref } from "@/lib/guest-url";
 import { daysUntil } from "@/lib/records";
 import { AdminNav, AdminTabBar, type NavBadges } from "@/components/admin/AdminNav";
 import { plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { SyncButton } from "@/components/admin/SyncButton";
+import { WhoDisc } from "@/components/admin/Who";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -27,7 +28,8 @@ export const metadata: Metadata = { title: { template: `%s · ${site.couple.mark
 
 /** The signed-in shell: an ink sidebar on desktop; on phones a top bar and a tab bar. */
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const user = await requireAdmin();
+  const signedIn = user === "baska" ? "Prihlásená" : "Prihlásený";
   const board = await loadBoard();
   const days = daysUntil(site.date);
   const when = days > 1 ? `o ${days} dní` : days === 1 ? "zajtra" : days === 0 ? "dnes" : "po svadbe";
@@ -58,6 +60,13 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
         </SidebarContent>
         <SidebarSeparator className="mx-0" />
         <SidebarFooter className="pb-4">
+          <div className="flex items-center gap-3 px-2 pb-1">
+            <WhoDisc actor={user} className="ring-2 ring-sidebar-border" />
+            <p className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-sm font-semibold text-sidebar-accent-foreground">{ADMIN_NAMES[user]}</span>
+              <span className="text-xs">{signedIn}</span>
+            </p>
+          </div>
           <SyncButton {...sheet} />
           <SidebarMenu>
             <SidebarMenuItem>
@@ -96,6 +105,12 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
             </span>
           </p>
           <div className="flex items-center">
+            <span className="mr-1 grid size-11 place-items-center" title={`${signedIn}: ${ADMIN_NAMES[user]}`}>
+              <WhoDisc actor={user} className="size-8" />
+              <span className="sr-only">
+                {signedIn}: {ADMIN_NAMES[user]}
+              </span>
+            </span>
             <SyncButton {...sheet} compact />
             <Button
               asChild

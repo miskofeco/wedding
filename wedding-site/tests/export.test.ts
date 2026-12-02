@@ -24,7 +24,7 @@ test.after(async () => {
 
 const signIn = () => {
   const now = Math.floor(Date.now() / 1000);
-  jar.set("bm_admin", createToken(process.env.ADMIN_SESSION_SECRET!, process.env.ADMIN_PASSWORD!, now, now + 60));
+  jar.set("bm_admin", createToken(process.env.ADMIN_SESSION_SECRET!, process.env.ADMIN_PASSWORD!, now, now + 60, "baska"));
 };
 const get = (kind: string) => GET(new Request(`http://localhost/admin/export/${kind}`), { params: Promise.resolve({ kind }) });
 

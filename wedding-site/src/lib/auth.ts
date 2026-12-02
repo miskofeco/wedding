@@ -1,4 +1,4 @@
-// Admin session: a username from ADMIN_USERS with one shared password (ADMIN_PASSWORD) and an HMAC-signed,
+// Admin session: a username (ADMIN_USERS, session.ts) with one shared password (ADMIN_PASSWORD) and an HMAC-signed,
 // HttpOnly cookie (ADMIN_SESSION_SECRET). Server-only.
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
@@ -9,7 +9,7 @@ import { createAttemptLimiter } from "./attempts";
 import { db, dbConfigured, nowIso } from "./db";
 import { createLimiter } from "./limit";
 import { sessionSecret, sha256 } from "./secrets";
-import { createToken, verifyToken } from "./session";
+import { ADMIN_NAMES, ADMIN_USERS, createToken, isAdminUser, verifyToken, type AdminUser } from "./session";
 import { logError } from "./log";
 
 const COOKIE = "bm_admin";
@@ -28,23 +28,24 @@ export function adminConfigured(): boolean {
   return adminPassword() !== null && sessionSecret() !== null;
 }
 
-/** Who may sign in. Not secret; the shared ADMIN_PASSWORD is the lock. */
-export const ADMIN_USERS = ["baska", "misko"];
+export { ADMIN_NAMES, ADMIN_USERS, type AdminUser };
 
-export function credentialsMatch(username: string, password: string): boolean {
+/** The user these credentials sign in, or null. */
+export function credentialsMatch(username: string, password: string): AdminUser | null {
   const expected = adminPassword();
-  if (!expected) return false;
+  if (!expected) return null;
   // Phones capitalise the first letter and may add a space.
-  const known = ADMIN_USERS.includes(username.trim().toLowerCase());
-  return timingSafeEqual(sha256(password), sha256(expected)) && known;
+  const user = username.trim().toLowerCase();
+  const passwordOk = timingSafeEqual(sha256(password), sha256(expected));
+  return passwordOk && isAdminUser(user) ? user : null;
 }
 
-export async function startSession(): Promise<void> {
+export async function startSession(user: AdminUser): Promise<void> {
   const secret = sessionSecret();
   const password = adminPassword();
   if (!secret || !password) throw new Error("ADMIN_PASSWORD or ADMIN_SESSION_SECRET is missing or too short");
   const now = Math.floor(Date.now() / 1000);
-  (await cookies()).set(COOKIE, createToken(secret, password, now, now + MAX_AGE_S), {
+  (await cookies()).set(COOKIE, createToken(secret, password, now, now + MAX_AGE_S, user), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
@@ -92,19 +93,27 @@ export async function revokeSessions(): Promise<boolean> {
   }
 }
 
-export async function isAdmin(): Promise<boolean> {
+/** Who is signed in on this request, or null. */
+export async function currentAdmin(): Promise<AdminUser | null> {
   const secret = sessionSecret();
   const password = adminPassword();
   const value = (await cookies()).get(COOKIE)?.value;
-  if (!secret || !password || !value) return false;
+  if (!secret || !password || !value) return null;
   const now = Date.now() / 1000;
   // The cut-off costs a query, so only for a token that is valid otherwise.
-  return verifyToken(value, secret, password, now) && verifyToken(value, secret, password, now, await sessionsAfter());
+  if (!verifyToken(value, secret, password, now)) return null;
+  return verifyToken(value, secret, password, now, await sessionsAfter());
 }
 
-/** Call at the top of every admin page and admin server action. */
-export async function requireAdmin(): Promise<void> {
-  if (!(await isAdmin())) redirect("/admin/login");
+export async function isAdmin(): Promise<boolean> {
+  return (await currentAdmin()) !== null;
+}
+
+/** Call at the top of every admin page and admin server action. Returns who is signed in. */
+export async function requireAdmin(): Promise<AdminUser> {
+  const user = await currentAdmin();
+  if (!user) redirect("/admin/login");
+  return user;
 }
 
 // Brakes on password guessing. `tries` counts every try per address in the

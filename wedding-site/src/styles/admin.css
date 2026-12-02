@@ -66,6 +66,9 @@
   --color-place-hlinne: var(--place-hlinne);
   --color-place-zlatnik: var(--place-zlatnik);
   --color-place-other: var(--place-other);
+  /* Who did it („Aktivita“, the signed-in chip): one palette colour per person, ink initials on it. */
+  --color-who-baska: var(--peony);
+  --color-who-misko: var(--blue);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

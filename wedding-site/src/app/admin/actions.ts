@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { adminConfigured, endSession, loginFailures, MIN_PASSWORD, credentialsMatch, requireAdmin, revokeSessions, startSession } from "@/lib/auth";
+import { adminConfigured, currentAdmin, endSession, loginFailures, MIN_PASSWORD, credentialsMatch, requireAdmin, revokeSessions, startSession } from "@/lib/auth";
 import { dbConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/limit";
 import { LIMITS, parseRsvp } from "@/lib/rsvp";
@@ -19,6 +19,7 @@ import { listLodging, writeLodging, type LodgingFields, type LodgingWrite } from
 import type { AdminFormState, ContentFormState, InviteFormState, LoginState } from "@/lib/admin";
 import { logError } from "@/lib/log";
 import { refreshGuestSite } from "@/lib/guest-refresh";
+import { logActivity } from "@/lib/activity";
 
 const storeMessage: Record<Extract<StoreResult, { ok: false }>["error"], string> = {
   not_configured: "Databáza nie je pripojená. Skontrolujte SUPABASE_DATABASE_URL (pozri README).",
@@ -58,14 +59,19 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
 
   const username = form.get("username");
   const password = form.get("password");
-  if (typeof username !== "string" || typeof password !== "string" || !credentialsMatch(username, password)) {
+  const user = typeof username === "string" && typeof password === "string" ? credentialsMatch(username, password) : null;
+  if (!user) {
     loginFailures.perIp.hit(ip);
+    const named = typeof username === "string" ? username.trim().toLowerCase() : "";
+    // Only a known name is kept: anything else typed there may be a password or a person's name.
+    await logActivity(named === "baska" || named === "misko" ? named : "unknown", "login.failed");
     await new Promise((r) => setTimeout(r, 600));
     return { error: "Nesprávne meno alebo heslo." };
   }
   loginFailures.perIp.clear(ip);
   await loginFailures.tries.clear(ip).catch(() => {}); // a stale count only expires with its window
-  await startSession();
+  await startSession(user);
+  await logActivity(user, "login");
   redirect("/admin");
 }
 
@@ -81,23 +87,26 @@ async function withinTries(ip: string): Promise<boolean> {
 }
 
 export async function logout(): Promise<void> {
+  const who = await currentAdmin();
+  if (who) await logActivity(who, "logout");
   await endSession();
   redirect("/admin/login");
 }
 
 /** For a lost phone or a borrowed computer: every other device has to sign in again; this one stays. */
 export async function signOutEverywhere(): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   if (!dbConfigured()) return fail(storeMessage.not_configured);
   if (!(await revokeSessions())) return fail(storeMessage.failed);
-  await startSession();
+  await startSession(who);
+  await logActivity(who, "sessions.revoke");
   return { status: "saved", errors: {}, message: "Ostatné zariadenia sú odhlásené.", at: stamp() };
 }
 
 // ---- answers ----
 
 export async function saveAnswer(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const parsed = parseRsvp(form);
   if (!parsed.ok) return { status: "invalid", errors: parsed.errors, at: stamp() };
 
@@ -105,23 +114,25 @@ export async function saveAnswer(_prev: AdminFormState, form: FormData): Promise
   const invite = id(form, "invite") || null;
   const result = answerId ? await updateAnswer(answerId, parsed.answer, invite, version(form)) : await createAnswer(parsed.answer, "admin", "", invite);
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, answerId ? "answer.update" : "answer.create", answerId || String(result.data));
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
 
 export async function removeAnswer(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const answerId = id(form);
   if (!answerId) return fail("Chýba ID odpovede.");
   const result = await deleteAnswer(answerId);
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, "answer.delete", answerId);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
 
 /** Adds, changes or (empty text) removes one guest's diet or allergy note, from the guests page. */
 export async function saveGuestDiet(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const answerId = id(form);
   const slot = Number(form.get("slot"));
   const raw = form.get("diet");
@@ -131,12 +142,13 @@ export async function saveGuestDiet(_prev: AdminFormState, form: FormData): Prom
   if (diet.length > LIMITS.diet) return fail(`Najviac ${LIMITS.diet} znakov.`);
   const result = await setGuestDiet(answerId, slot, diet, version(form));
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, "answer.diet", answerId, diet ? "" : "odstránená");
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
 
 export async function assignInvite(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const answerId = id(form);
   if (!answerId) return fail("Chýba ID odpovede.");
   const inviteId = id(form, "invite") || null;
@@ -148,6 +160,7 @@ export async function assignInvite(_prev: AdminFormState, form: FormData): Promi
   }
   const result = await setAnswerInvite(answerId, inviteId);
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, inviteId ? "answer.assign" : "answer.unassign", answerId);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -162,12 +175,13 @@ async function current() {
 
 /** „Nepočítať“ (`count=0`) one person in an answer, or count them again (`count=1`). */
 export async function countPerson(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const answerId = id(form);
   const name = form.get("name");
   if (!answerId || typeof name !== "string" || !name) return fail("Chýba meno.");
   const result = await setPersonCounted(answerId, name.slice(0, 200), form.get("count") === "0");
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, form.get("count") === "0" ? "answer.uncount" : "answer.count", answerId);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -177,7 +191,7 @@ export async function countPerson(_prev: AdminFormState, form: FormData): Promis
  * With `only=1`, „Ponechať túto“: this answer counts and the others on its invitation are set aside.
  */
 export async function keepAnswer(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const answerId = id(form);
   if (!answerId) return fail("Chýba ID odpovede.");
   let others: string[] = [];
@@ -191,6 +205,7 @@ export async function keepAnswer(_prev: AdminFormState, form: FormData): Promise
   const kept = await setAnswerStanding([answerId], "keep");
   const result = kept.ok ? await setAnswerStanding(others, "replaced") : kept;
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, form.get("only") === "1" ? "answer.keep_only" : "answer.keep", answerId);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -200,7 +215,7 @@ export async function keepAnswer(_prev: AdminFormState, form: FormData): Promise
  * stamp as the data stands now, so a review that changed meanwhile isn't settled blind.
  */
 export async function settleReview(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const key = form.get("key");
   if (typeof key !== "string" || key.length > SETTLED_LIMITS.key || !/^[a-z]{1,2}-[0-9a-f-]+$/.test(key))
     return fail("Neplatná požiadavka.");
@@ -214,6 +229,7 @@ export async function settleReview(_prev: AdminFormState, form: FormData): Promi
   }
   const result = await setSettled(key, mark);
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, mark === null ? "review.reopen" : "review.settle");
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -225,7 +241,7 @@ export async function settleReview(_prev: AdminFormState, form: FormData): Promi
  * gets that answer assigned to it in the same step.
  */
 export async function saveInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const parsed = parseInvite(form);
   if (!parsed.ok) return { status: "invalid", errors: parsed.errors, at: stamp() };
   const inviteId = id(form);
@@ -233,6 +249,7 @@ export async function saveInvite(_prev: InviteFormState, form: FormData): Promis
   if (!result.ok) return fail(storeMessage[result.error]);
   const answerId = !inviteId ? id(form, "assign") : "";
   const created = Array.isArray(result.data) ? result.data[0] : undefined;
+  await logActivity(who, inviteId ? "invite.update" : "invite.create", inviteId || created || "");
   if (answerId && created) {
     const linked = await setAnswerInvite(answerId, created);
     if (!linked.ok) {
@@ -250,7 +267,7 @@ export async function saveInvite(_prev: InviteFormState, form: FormData): Promis
  * With `confirm` they were in potential places without a name: those places become sure.
  */
 export async function addToInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const inviteId = id(form, "invite");
   if (!inviteId) return fail("Chýba ID pozvánky.");
   const names = form
@@ -279,12 +296,13 @@ export async function addToInvite(_prev: InviteFormState, form: FormData): Promi
     inv.updatedAt,
   );
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, "invite.add_people", inv.id, `+${added.length}`);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
 
 export async function addInvitesInBulk(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const text = form.get("lines");
   const side = form.get("side");
   const group = form.get("group");
@@ -303,33 +321,36 @@ export async function addInvitesInBulk(_prev: InviteFormState, form: FormData): 
     return { status: "invalid", errors: { household: skipped.length ? `Nič nové.${already}` : "Napíšte aspoň jednu domácnosť na riadok." }, at: stamp() };
   const result = await createInvites(items, true);
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, "invite.bulk", "", String(result.data.length));
   changed();
   return { status: "saved", errors: {}, message: `Pridané: ${result.data.length}.${already}`, at: stamp() };
 }
 
 export async function removeInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const inviteId = id(form);
   if (!inviteId) return fail("Chýba ID pozvánky.");
   const result = await deleteInvite(inviteId);
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, "invite.delete", inviteId);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
 
 export async function toggleReminded(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const inviteId = id(form);
   if (!inviteId) return fail("Chýba ID pozvánky.");
   const result = await markReminded(inviteId, form.get("reminded") === "yes");
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, form.get("reminded") === "yes" ? "invite.remind" : "invite.unremind", inviteId);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
 
 /** Moves an invitation to the potential ones (`potential=1`) or back to the active ones. */
 export async function moveInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const inviteId = id(form);
   if (!inviteId) return fail("Chýba ID pozvánky.");
   const potential = form.get("potential") === "1";
@@ -341,6 +362,7 @@ export async function moveInvite(_prev: InviteFormState, form: FormData): Promis
     if (inv && potentialPlaces(inv) >= inv.expected) result = await updateInvite(inv.id, { ...inv, potentialMembers: [], potentialSlots: 0 }, inv.updatedAt);
   }
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, potential ? "invite.potential" : "invite.active", inviteId);
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -361,7 +383,7 @@ const lodgingTarget = (v: FormDataEntryValue) =>
  * placeNote, payer). People are looked up again here, so a stale screen can't name someone else.
  */
 export async function saveLodging(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const op = form.get("op");
   if (op !== "set" && op !== "add" && op !== "remove") return fail("Neplatná požiadavka.");
   const targets = [...new Set(form.getAll("t").map(lodgingTarget).filter(Boolean))];
@@ -417,13 +439,16 @@ export async function saveLodging(_prev: AdminFormState, form: FormData): Promis
   if (!writes.length) return fail(storeMessage.not_found);
   const result = await writeLodging(writes);
   if (!result.ok) return fail(storeMessage[result.error]);
+  // One person: their answer (resolved to a name in the log); a household or more: how many.
+  const answer = targets.length === 1 && targets[0].startsWith("p:") ? targets[0].split(":")[1] : "";
+  await logActivity(who, op === "add" ? "lodging.add" : op === "remove" ? "lodging.remove" : "lodging.update", answer, targets.length > 1 ? String(targets.length) : "");
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
 
 /** Adds someone who isn't on the guest list (a band member, a relative who only sleeps over) by name. */
 export async function addLodgingGuest(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const name = line(form.get("name"), LODGING_LIMITS.name);
   if (name.length < 2) return { status: "invalid", errors: { name: "Napíšte meno." }, at: stamp() };
   const place = form.get("place") ?? "";
@@ -440,6 +465,7 @@ export async function addLodgingGuest(_prev: AdminFormState, form: FormData): Pr
     },
   ]);
   if (!result.ok) return fail(storeMessage[result.error]);
+  await logActivity(who, "lodging.guest");
   changed();
   return { status: "saved", errors: {}, at: stamp() };
 }
@@ -447,8 +473,9 @@ export async function addLodgingGuest(_prev: AdminFormState, form: FormData): Pr
 // ---- Sheet ----
 
 export async function syncSheet(): Promise<SyncResult> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const result = await syncPending();
+  await logActivity(who, "sheet.sync");
   revalidatePath("/admin", "layout");
   return result;
 }
@@ -468,7 +495,7 @@ const savedContent = (live: boolean, message?: string): ContentFormState => ({
 
 /** Saves one part of the site (programme, requests, FAQ, details) and rebuilds the guest pages. */
 export async function saveSiteContent(_prev: ContentFormState, form: FormData): Promise<ContentFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const key = form.get("key");
   const raw = form.get("value");
   if (!isKey(key) || typeof raw !== "string" || raw.length > 100_000) {
@@ -484,6 +511,7 @@ export async function saveSiteContent(_prev: ContentFormState, form: FormData): 
   if (!checked.ok) return { status: "invalid", errors: checked.errors, message: "Opravte zvýraznené polia.", at: stamp() };
   const saved = await saveContent(key, checked.value, version(form) || null);
   if (saved !== "saved") return fail(storeMessage[saved]);
+  await logActivity(who, "content.save", key);
   return savedContent(await refreshGuestSite());
 }
 
@@ -495,9 +523,10 @@ export async function retryGuestRefresh(_prev: ContentFormState): Promise<Conten
 }
 
 export async function resetSiteContent(_prev: ContentFormState, form: FormData): Promise<ContentFormState> {
-  await requireAdmin();
+  const who = await requireAdmin();
   const key = form.get("key");
   if (!isKey(key)) return fail("Neplatná požiadavka.");
   if (!(await resetContent(key))) return fail(storeMessage.failed);
+  await logActivity(who, "content.reset", key);
   return savedContent(await refreshGuestSite(), "reset");
 }

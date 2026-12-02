@@ -46,7 +46,7 @@ const solo = (name: string, attending = true) => ({
 });
 
 test("the couple keeps one of two answers, settles a review and refuses a +1", async () => {
-  await startSession();
+  await startSession("baska");
   const made = await createInvites([
     { household: "Akční", members: ["Klára Akčná", "Ivan Akčný"], expected: 2, side: "both", group: "", contact: "", note: "", potential: false, potentialMembers: [], potentialSlots: 0 },
   ]);
@@ -89,7 +89,7 @@ test("the couple keeps one of two answers, settles a review and refuses a +1", a
 });
 
 test("„Zapísať odpoveď“ keeps a child who answers for a household as a child", async () => {
-  await startSession();
+  await startSession("baska");
   const made = await createInvites([
     { household: "Detskí", members: ["Oto Detský", "Ela Detská", "Bibi Detská"], expected: 3, side: "bride", group: "", contact: "", note: "", potential: false, potentialMembers: [], potentialSlots: 0 },
   ]);
@@ -104,7 +104,7 @@ test("„Zapísať odpoveď“ keeps a child who answers for a household as a ch
 });
 
 test("a „nie“ noted „len na vedomie“ can be put back on the list", async () => {
-  await startSession();
+  await startSession("baska");
   const no = await createAnswer(solo("Cudzí Odmietajúci", false), "web");
   assert.ok(no.ok);
   let { g } = await guests();

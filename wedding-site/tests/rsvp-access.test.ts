@@ -18,5 +18,5 @@ test("an RSVP access token is never an admin session, nor the reverse", () => {
   const now = 1_800_000_000;
   const password = "an-admin-password";
   assert.ok(!verifyToken(createAccessToken(secret, password), secret, password, now));
-  assert.ok(!accessTokenValid(createToken(secret, password, now, now + 60), secret, password));
+  assert.ok(!accessTokenValid(createToken(secret, password, now, now + 60, "baska"), secret, password));
 });

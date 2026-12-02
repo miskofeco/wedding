@@ -103,6 +103,16 @@ const MIGRATIONS: string[] = [
     stamp TEXT NOT NULL,
     settled_at TEXT NOT NULL
   )`,
+  // What happened, by whom (activity.ts). No names, addresses or answers: only record ids, resolved when shown.
+  `CREATE TABLE IF NOT EXISTS activity (
+    id TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT ''
+  )`,
+  "CREATE INDEX IF NOT EXISTS activity_at ON activity(at)",
 ];
 
 let client: Promise<Client> | null = null;

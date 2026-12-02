@@ -26,10 +26,10 @@ const as = (value: string) => {
 
 test("„Odhlásiť všetky zariadenia“ signs out the other devices and keeps this one", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-05-01T10:00:00Z") });
-  await startSession();
+  await startSession("baska");
   const lostPhone = cookie();
   t.mock.timers.tick(60_000);
-  await startSession();
+  await startSession("baska");
   const laptop = cookie();
   as(lostPhone);
   assert.ok(await isAdmin());
@@ -38,7 +38,7 @@ test("„Odhlásiť všetky zariadenia“ signs out the other devices and keeps 
   t.mock.timers.tick(60_000);
   as(laptop);
   assert.ok(await revokeSessions());
-  await startSession();
+  await startSession("baska");
   const signedInAgain = cookie();
 
   as(signedInAgain);
@@ -50,7 +50,7 @@ test("„Odhlásiť všetky zariadenia“ signs out the other devices and keeps 
 
   // Later sign-ins work as usual.
   t.mock.timers.tick(5_000);
-  await startSession();
+  await startSession("baska");
   assert.ok(await isAdmin());
 });
 
