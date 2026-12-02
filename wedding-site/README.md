@@ -112,13 +112,17 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the complete Vercel and Websupport setup.
 - Git pushes don't deploy. Photos and masks aren't in git, so build and upload from this computer, with Node 24.
 
 ```bash
-npm run deploy:check  # validate both projects' settings without deploying
-npm run deploy        # build and deploy test, then public, from the same pushed commit
+npm run deploy:check  # validate all three projects' settings without deploying
+npm run deploy        # build and deploy the projects whose code changed (test, public, admin order)
+npm run deploy:all    # build and deploy all three from the same pushed commit
 npm run deploy:public # update only the public site
 npm run deploy:test   # update only the protected full site
+npm run deploy:admin  # update only admin.baskamisko.sk
 ```
 
-Site changes must be committed and pushed before deploying. Assets can be regenerated with `npm run photos`, `npm run fills`, or `npm run og` when needed. The script checks both projects before either deploy, selects project/team explicitly, and restores the original local Vercel settings afterwards. The two releases are sequential; a later failure doesn't roll back an earlier successful release.
+Site changes must be committed and pushed before deploying. Assets can be regenerated with `npm run photos`, `npm run fills`, `npm run og` or `npm run icons` when needed; git can't see them, so release with `deploy:all` afterwards. The script checks every selected project before any deploy, selects project/team explicitly, and restores the original local Vercel settings afterwards. The releases are sequential; a later failure doesn't roll back an earlier successful release, and the next `npm run deploy` picks up the ones still behind.
+
+`admin.baskamisko.sk` (`wedding-site-admin`, `ADMIN_ONLY=1`) serves only the admin on the public data and installs as a phone app; see [DEPLOYMENT.md](DEPLOYMENT.md#5-admin-app-at-adminbaskamiskosk).
 
 Set the test project's `SUPABASE_DATABASE_URL` with the `wedding_test_app` role for RSVP and admin testing. The test schema starts with its own data and content defaults.
 
@@ -128,7 +132,7 @@ The public site is launched (`comingSoon` is `false`). To bring back the holding
 
 ```
 src/app/            root layout (fonts, metadata), error pages; (site)/ public page and rsvp/; admin/ (app)/ pages, login, actions, export/ CSV
-src/proxy.ts        the strict Content Security Policy for /admin and the test site's password gate; runs on every path, so on the public site too every request, static assets included, passes through it
+src/proxy.ts        the strict Content Security Policy for /admin, the test site's password gate and the admin project's admin-only routing; runs on every path, so on the public site too every request, static assets included, passes through it
 src/components/     Nav, RouteTimeline (the road), RevealObserver, Tint, Drawing, RsvpForm, admin/, ui/ (shadcn/ui, admin only)
 src/lib/            db, postgres + supabase-connection (database), answers + invites (guest data), settled (settled reviews), match (name matching), records (resolving guests, totals, CSV), diet (diet marks and kitchen totals), lodging + lodging-store (accommodation), content + site-content (editable content), sheet and mirror (local sync), rsvp (validation), rsvp-code + rsvp-access (invitation code), auth + session + attempts (admin login), test-site-auth (test password gate), limit, csp, ics, art + mapArt, format, sun
 google-sheet/       Code.gs (Apps Script) and SETUP.md

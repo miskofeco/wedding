@@ -6,6 +6,8 @@ interface FormState<E extends string> {
   status: "idle" | "invalid" | "saved" | "error";
   errors: Partial<Record<E, string>>;
   message?: string;
+  /** A saved result that still needs attention, e.g. the guest site wasn't refreshed. */
+  warning?: string;
   /** Changes on every attempt so editors can react once per result. */
   at: number;
 }

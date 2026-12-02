@@ -13,10 +13,12 @@ const photos = [...read("src/content/photos.ts").matchAll(/from "@\/(assets\/[^"
 const fills = [...read("src/content/palette.ts").matchAll(/colour: "/g)].map((_, i) => `public/fills/gown-${i + 1}.png`);
 
 const share = ["src/app/opengraph-image.png"];
+// the admin's home-screen icons (src/app/admin/manifest.webmanifest, src/app/admin/layout.tsx)
+const icons = ["icon-192.png", "icon-512.png", "apple-touch-icon.png"].map((f) => `public/admin/${f}`);
 
-const missing = [...photos, ...fills, ...share].filter((file) => !existsSync(path.join(root, file)));
+const missing = [...photos, ...fills, ...share, ...icons].filter((file) => !existsSync(path.join(root, file)));
 if (missing.length > 0) {
   console.error(`Missing generated assets (they are not in git):\n${missing.map((f) => `  ${f}`).join("\n")}`);
-  console.error("Make them with `npm run photos`, `npm run fills` and `npm run og`, then build and deploy from this machine (`npm run deploy`).");
+  console.error("Make them with `npm run photos`, `npm run fills`, `npm run og` and `npm run icons`, then build and deploy from this machine (`npm run deploy`).");
   process.exit(1);
 }

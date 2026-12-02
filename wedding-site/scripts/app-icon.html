@@ -1,0 +1,45 @@
+<!doctype html>
+<!--
+  The admin's home-screen icon (1024 × 1024): the couple's mark from the admin header, B & M in
+  Fraunces, ivory on the sidebar's ink, the ampersand in italic butter, as in the site's .amp (a step heavier, so it holds at 60 px).
+  Opaque and full-bleed: iOS rounds the corners itself, and Android's maskable crop keeps the
+  centre circle (80 % of the width), so the mark stays well inside it.
+  `npm run icons` renders it to public/admin/ (apple-touch-icon.png, icon-192.png, icon-512.png).
+-->
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,400&display=block">
+<style>
+:root { --ink: #151412; --ink-lift: #24211d; --ivory: #f6f2ea; --butter: #e4c765; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1024px; height: 1024px; overflow: hidden; }
+body {
+  display: grid; place-items: center;
+  /* a soft lift from the top left, like light on paper; flat enough to read as one colour when small */
+  background: radial-gradient(120% 120% at 22% 12%, var(--ink-lift) 0%, var(--ink) 58%);
+  -webkit-font-smoothing: antialiased;
+}
+.mark {
+  display: flex; align-items: baseline;
+  font-family: Fraunces, serif; font-weight: 600; font-variation-settings: "opsz" 144;
+  font-size: 380px; line-height: 1; letter-spacing: -0.03em; color: var(--ivory);
+  /* optical centre: the capitals sit a touch high without the descender room */
+  transform: translateY(-10px);
+}
+.amp {
+  font-style: italic; font-weight: 400; color: var(--butter);
+  font-size: 300px; margin: 0 0.03em 0 0.07em;
+}
+</style>
+</head>
+<body data-ready="">
+<p class="mark" aria-label="B a M">B<span class="amp">&amp;</span>M</p>
+<script>
+document.fonts.ready.then(() => {
+  const ok = document.fonts.check('600 400px Fraunces') && document.fonts.check('italic 400 300px Fraunces');
+  document.body.dataset.ready = ok ? "ok" : "fonts missing";
+});
+</script>
+</body>
+</html>

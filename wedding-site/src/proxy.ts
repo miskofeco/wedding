@@ -21,9 +21,25 @@ const privateResponse = (response: NextResponse) => {
   return response;
 };
 
+// The admin project (ADMIN_ONLY, admin.baskamisko.sk) serves the admin and the files
+// its pages load, nothing of the invitation: / opens the admin, everything else is 404.
+// The manifest and home-screen icons live under /admin too (public/admin/); the
+// programme editor shows the drawings from /art/.
+const adminOnlyAllowed = (path: string) =>
+  path === "/admin" || path.startsWith("/admin/") || path.startsWith("/_next/") || path.startsWith("/art/") || path === "/icon.svg";
+
 export async function proxy(request: NextRequest) {
   const testSite = process.env.SITE_VARIANT === "test";
-  const finish = (response: NextResponse) => (testSite ? privateResponse(response) : response);
+  const adminOnly = process.env.ADMIN_ONLY === "1";
+  const finish = (response: NextResponse) => {
+    if (adminOnly) response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return testSite ? privateResponse(response) : response;
+  };
+  if (adminOnly) {
+    const path = request.nextUrl.pathname;
+    if (path === "/") return finish(NextResponse.redirect(new URL("/admin", request.url)));
+    if (!adminOnlyAllowed(path)) return finish(new NextResponse("Nenájdené.", { status: 404, headers: { "Cache-Control": "no-store" } }));
+  }
   // `next dev` skips the gate so local work against the test schema needs no login.
   // Every build, local or on Vercel, runs with NODE_ENV=production and keeps it.
   if (testSite && process.env.NODE_ENV !== "development") {

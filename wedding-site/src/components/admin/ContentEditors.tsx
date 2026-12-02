@@ -25,6 +25,7 @@ import { Field as UiField, FieldDescription, FieldError, FieldGroup, FieldLabel,
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatStamp } from "@/lib/format";
+import { guestHref } from "@/lib/guest-url";
 import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
 
@@ -282,6 +283,9 @@ function SaveBar({
   preview: string;
 }) {
   const [reset, resetAction, resetting] = useActionState(resetSiteContent, initialContentState);
+  // The newer of a save and a reset; the reset form is gone once the content is back to the defaults.
+  const latest = reset.at > state.at ? reset : state;
+  const warning = latest.status === "saved" ? latest.warning : undefined;
   return (
     <Card className="sticky bottom-20 z-10 gap-2 py-2.5 shadow-lg ring-1 ring-foreground/10 lg:bottom-4">
       <CardContent className="flex flex-col gap-1.5">
@@ -296,6 +300,8 @@ function SaveBar({
               <span className="font-semibold text-destructive">{state.errors._ ?? state.message}</span>
             ) : dirty ? (
               "Neuložené zmeny"
+            ) : warning ? (
+              <span className="font-semibold text-destructive">{warning}</span>
             ) : state.status === "saved" ? (
               "Uložené. Web sa obnoví pri ďalšej návšteve."
             ) : updatedAt ? (
@@ -305,7 +311,7 @@ function SaveBar({
             )}
           </p>
           <Button variant="ghost" asChild>
-            <a href={preview} target="_blank" rel="noopener">
+            <a href={guestHref(preview)} target="_blank" rel="noopener">
               <Icon name="external" data-icon="inline-start" />
               Pozrieť na webe
             </a>

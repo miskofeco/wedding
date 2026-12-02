@@ -1,11 +1,12 @@
-# Public site and private test site
+# Public site, private test site and admin app
 
 | Address | Vercel project | What visitors see |
 | --- | --- | --- |
-| `baskamisko.sk` → `www.baskamisko.sk` | `wedding-site` | The full public invitation and RSVP |
+| `baskamisko.sk` → `www.baskamisko.sk` | `wedding-site` | The full public invitation and RSVP (and `/admin`, still working) |
 | `test.baskamisko.sk` | `wedding-site-test` | A password prompt, then the full invitation |
+| `admin.baskamisko.sk` | `wedding-site-admin` | Only the admin, on the public data, installable as a phone app |
 
-Websupport manages DNS. Vercel hosts both sites and provides HTTPS. The two projects build the same source separately with their own Production settings. `npm run deploy` publishes both. Git pushes do not deploy; the photos and masks exist only on this computer.
+Websupport manages DNS. Vercel hosts all three and provides HTTPS. The projects build the same source separately with their own Production settings. `npm run deploy` publishes the ones whose code changed since their last release (section 4). Git pushes do not deploy; the photos and masks exist only on this computer.
 
 `wedding-site` is connected to the GitHub repository and its Root Directory is the repository root. That is why the repository root has its own `vercel.json` that turns off Git deployments, alongside the one in `wedding-site/`. Without it, every push to `main` starts a Git build that fails. Don't run `vercel link --repo`: a `.vercel/repo.json` in the repository root makes the CLI pull the public project's settings into the wrong folder, and `npm run deploy` stops with "Missing pulled settings for wedding-site".
 
@@ -39,6 +40,8 @@ Do not attach `test.baskamisko.sk` to the existing `wedding-site` project: that 
 | `ADMIN_PASSWORD` | Keep the existing value | A separate admin password, at least 12 characters |
 | `ADMIN_SESSION_SECRET` | Keep the existing value (it also signs the RSVP code cookie; without it nobody gets past the code prompt) | A separate random secret, at least 32 characters |
 | `SUPABASE_DATABASE_URL` | Secret for `wedding_public_app` | Secret for `wedding_test_app` |
+| `REVALIDATE_SECRET` | The same secret as in `wedding-site-admin` (section 5) | Leave unset |
+| `ADMIN_ONLY` | Never set | Never set |
 
 Enter secrets directly in Vercel. Never commit them or use a `NEXT_PUBLIC_` prefix for a password. You can generate a password or session secret with `openssl rand -base64 48`; store it in your password manager.
 
@@ -104,16 +107,27 @@ npm run deploy:check
 npm run deploy
 ```
 
-`deploy:check` pulls and checks both projects' Production settings without building or deploying. It reports missing project settings, including the Supabase secret, RSVP code, admin password, admin session secret and test password. The project names and team are in `deploy-targets.json`.
+| Command | What it releases |
+| --- | --- |
+| `npm run deploy` | Every project whose output changed since its last release from this computer |
+| `npm run deploy:all` | All three, changed or not |
+| `npm run deploy:public` / `deploy:test` / `deploy:admin` | Only that project |
+| `npm run deploy:check` | Nothing; checks all three projects' settings |
 
-`deploy` requires committed, pushed site changes. It checks both projects first, then builds and deploys the test site, followed by the public site, recording the same commit on both. Each build uses its own project's variables. It restores this computer's original Vercel settings afterwards. A local lock prevents overlapping deploy/check commands from mixing their build output. If an interrupted command leaves `.vercel/deploy.lock` behind, remove that empty folder after confirming no deploy is still running.
+`deploy:check` pulls and checks the Production settings without building or deploying. It reports missing project settings, including the Supabase secret, RSVP code, admin password, admin session secret, refresh secret, `ADMIN_ONLY` and test password. The project names and team are in `deploy-targets.json`.
 
-The releases are sequential. If the test release succeeds but the public release fails, the test site has the new version and the public site keeps its previous version. Fix the reported issue and rerun, or update one target:
+`deploy` requires committed, pushed site changes. It compares the pushed commit with the commit each project last received from this computer (recorded in the ignored `.vercel/deployed.json`):
 
-```bash
-npm run deploy:public
-npm run deploy:test
-```
+- Only tests, scripts, migrations and Markdown changed: nothing is deployed.
+- Only guest pages changed (`src/app/(site)/`, `pripravujeme/`, `svadba.ics/`, `api/`, the share image, masks): test and public. The admin project serves none of it.
+- Anything else, including `/admin`, `src/lib/`, styles and settings files: all three, since public and test serve `/admin` too.
+- A project with no record (the first run, a new computer): released.
+
+Git can't see the photos, masks, icons or Vercel environment variables. After changing those, run `npm run deploy:all` or the single-project command.
+
+The selected projects are checked first, then built and deployed in the order test, public, admin (public first, so the refresh endpoint the admin calls exists), recording the same commit on each. Each build uses its own project's variables. It restores this computer's original Vercel settings afterwards. A local lock prevents overlapping deploy/check commands from mixing their build output. If an interrupted command leaves `.vercel/deploy.lock` behind, remove that empty folder after confirming no deploy is still running.
+
+The releases are sequential. If a later release fails, the earlier ones keep the new version and the failed one keeps its previous version. Fix the reported issue and run `npm run deploy` again: it releases only the projects still behind.
 
 Afterwards, open a private browser window and verify:
 
@@ -123,6 +137,89 @@ Afterwards, open a private browser window and verify:
 - Submit a test RSVP and verify it appears only in the test admin and database.
 
 Local checks: `npm test`, `npm run lint`, `npm run typecheck`, and `npm run test:preview`. The last command builds both variants with throwaway settings and checks the password gate, pages, assets, form requests, admin login and public invitation access. It needs the local photos/masks and never connects to the real database or Sheet.
+
+## 5. Admin app at admin.baskamisko.sk
+
+`wedding-site-admin` builds the same app with `ADMIN_ONLY=1`. `src/proxy.ts` then sends `/` to `/admin`, serves only `/admin`, Next.js assets, the drawings and the icon, and answers 404 to everything else. It uses the public Supabase role, so it shows the same invitations and answers as `www.baskamisko.sk/admin`, which keeps working. Invitation links and „Zobraziť web“ point to `www.baskamisko.sk`.
+
+Guest pages are static and each project caches its own. After a save or reset in „Obsah webu“, the admin project calls `POST https://www.baskamisko.sk/api/revalidate` with `REVALIDATE_SECRET`, so the public site rebuilds the programme, requests, FAQ, deadline and calendar file. If that call fails, the editor says so; saving again retries.
+
+### 5.1 Create the project, once
+
+```bash
+cd /Users/miskofeco/Desktop/Svadba/wedding-site
+nvm use
+npx vercel@63.1.2 project create wedding-site-admin --scope team_ElwZ8rmeMatNgafWBZ8q3lLJ
+```
+
+In the Vercel dashboard, open **wedding-site-admin**:
+
+1. **Settings → Build and Deployment:** Framework Preset **Next.js**, Node.js Version **24.x**, Root Directory empty, no overrides. Don't connect the Git repository.
+2. **Settings → Environment Variables**, all for **Production** only:
+
+   | Variable | Value | Type |
+   | --- | --- | --- |
+   | `ADMIN_ONLY` | `1` | Config |
+   | `SITE_VARIANT` | `public` | Config |
+   | `NEXT_PUBLIC_SITE_URL` | `https://www.baskamisko.sk` (the guest site, used for invitation links) | Config |
+   | `SUPABASE_DATABASE_URL` | The same `wedding_public_app` URL as in `wedding-site` | Secret |
+   | `ADMIN_PASSWORD` | The admin password, at least 12 characters (the same as `wedding-site`'s is fine) | Secret |
+   | `ADMIN_SESSION_SECRET` | A **new** random secret, `openssl rand -base64 48` | Secret |
+   | `REVALIDATE_SECRET` | A new random secret, `openssl rand -base64 48`; the **same value** goes into `wedding-site` | Secret |
+   | `RSVP_SHEET_URL`, `RSVP_SHEET_SECRET`, `RSVP_SHEET_VIEW_URL` | Copy from `wedding-site` if you use the Google Sheet | Secret |
+
+   Leave `RSVP_CODE` and `TEST_SITE_PASSWORD` unset.
+3. Open **wedding-site** → **Settings → Environment Variables** and add `REVALIDATE_SECRET` (Production, Secret) with the same value. Never set `ADMIN_ONLY` there or in `wedding-site-test`: the deploy check refuses it, because it would replace the invitation with the admin.
+4. Optional: put the public database URL in `.vercel/build-admin.env` (`SUPABASE_DATABASE_URL="…"`, permissions `chmod 600`), like `build-public.env` in section 2. The admin pages read the database per request, so it isn't needed.
+
+### 5.2 Deploy, then add the domain
+
+```bash
+npm run deploy:check
+npm run deploy:public
+npm run deploy:admin
+```
+
+`deploy:public` brings the refresh endpoint and the secret to the public site; `deploy:admin` publishes the admin. Then, in **wedding-site-admin → Settings → Domains**:
+
+1. **Add Domain** → `admin.baskamisko.sk` → assigned to **Production**, no redirect.
+2. Vercel shows it as **Invalid Configuration** with a DNS record to add: type **CNAME**, name `admin`, and a value such as `xxxxxxxx.vercel-dns-017.com`. Copy that exact value.
+
+Don't add `admin.baskamisko.sk` to `wedding-site` or `wedding-site-test`.
+
+### 5.3 Add the CNAME at Websupport
+
+1. Sign in at [Websupport WebAdmin](https://admin.websupport.sk/), open **Služby → baskamisko.sk → DNS → CNAME**.
+2. **Vytvoriť nový záznam**:
+
+   | Field | Value |
+   | --- | --- |
+   | Pre adresu | `admin` (the completed name is `admin.baskamisko.sk`) |
+   | Hodnota | The exact CNAME target from Vercel, without `https://` or a trailing path |
+   | TTL | `600` |
+   | Poznámka | Optional, e.g. `Vercel admin` |
+
+3. Save. If any A, AAAA or CNAME record already exists for exactly `admin`, delete it. Leave `@`, `www`, `test` and the mail records alone.
+4. Back in Vercel → Domains, refresh until `admin.baskamisko.sk` shows **Valid Configuration** and a certificate. That usually takes minutes; Websupport allows up to two hours.
+
+### 5.4 Verify
+
+- `https://admin.baskamisko.sk` opens the admin login; `https://admin.baskamisko.sk/rsvp` is 404.
+- Sign in. The same answers and invitations appear as on `https://www.baskamisko.sk/admin`. Edit a guest on one, reload the other.
+- „Obsah webu“ → change a programme line → „Uložiť a zverejniť“ shows „Uložené…“, without the red refresh warning, and `https://www.baskamisko.sk/#program` shows the change on reload. Change it back.
+- „Zobraziť web“ and the invitation links open `www.baskamisko.sk`.
+- Sign out and in again from the installed app (below).
+
+### 5.5 Install on a phone
+
+The manifest (`/admin/manifest.webmanifest`) and the Apple touch icon are linked only from the admin pages, so the invitation itself never offers an install. There is no service worker: the admin works online only and keeps no guest data offline.
+
+- **iPhone:** open `https://admin.baskamisko.sk` in Safari → Share → **Add to Home Screen** → keep **Open as Web App** on → Add.
+- **Android:** open it in Chrome → menu ⋮ → **Install app** (or **Add to Home screen**).
+
+The installed app keeps its own cookies, so sign in once inside it. The login lasts a week, like in the browser. „Odhlásiť všetky zariadenia“ signs it out too.
+
+The icons are `public/admin/apple-touch-icon.png` (180 px), `icon-192.png` and `icon-512.png`. They aren't in git. `npm run icons` renders them from `scripts/app-icon.html`, the header's B & M in Fraunces, ivory on the sidebar ink with a butter ampersand. The build stops if they are missing. Phones cache home-screen icons: after a change, remove and re-add the app.
 
 ## Public invitation launch
 

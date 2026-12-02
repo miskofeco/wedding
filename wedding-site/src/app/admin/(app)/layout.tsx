@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { site } from "@/content";
 import { requireAdmin } from "@/lib/auth";
+import { guestHref } from "@/lib/guest-url";
 import { daysUntil } from "@/lib/records";
 import { AdminNav, AdminTabBar, type NavBadges } from "@/components/admin/AdminNav";
 import { plural } from "@/components/admin/format";
@@ -61,12 +62,12 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild>
-                <Link href="/" target="_blank">
+                <a href={guestHref("/")} target="_blank" rel="noopener">
                   <Icon name="globe" />
                   <span>
                     Zobraziť web<span className="sr-only"> (otvorí sa v novom okne)</span>
                   </span>
-                </Link>
+                </a>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
@@ -102,9 +103,9 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
               variant="ghost"
               className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
-              <Link href="/" target="_blank" aria-label="Zobraziť web (otvorí sa v novom okne)">
+              <a href={guestHref("/")} target="_blank" rel="noopener" aria-label="Zobraziť web (otvorí sa v novom okne)">
                 <Icon name="globe" />
-              </Link>
+              </a>
             </Button>
             <form action={logout}>
               <Button
