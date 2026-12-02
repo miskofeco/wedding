@@ -15,10 +15,30 @@ import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
 
+/**
+ * A form's unsaved edits, for its Drawer's `keep`. The returned `edit` marks the draft as
+ * edited (call it from a form-level onChange and from buttons that change the draft without a
+ * field: add a row, a stepper); `onDirty(false)` follows a save and the form closing, so the
+ * Drawer never stays locked with nothing left to lose. Pass a stable `onDirty` (a state setter).
+ */
+export function useDraft(onDirty?: (dirty: boolean) => void) {
+  const edited = useRef(false);
+  useEffect(() => () => onDirty?.(false), [onDirty]);
+  return {
+    edit: () => {
+      if (edited.current) return;
+      edited.current = true;
+      onDirty?.(true);
+    },
+    saved: () => onDirty?.(false),
+  };
+}
+
 /** `keepNotes`: a save that comes back with a message (saved, but something to tell) stays open to show it. */
-function useSave(action: (p: InviteFormState, f: FormData) => Promise<InviteFormState>, onDone: () => void, keepNotes = false) {
+function useSave(action: (p: InviteFormState, f: FormData) => Promise<InviteFormState>, onDone: () => void, keepNotes = false, onSaved?: () => void) {
   return useActionState(async (prev: InviteFormState, form: FormData) => {
     const r = await guard(() => action(prev, form));
+    if (r.status === "saved") onSaved?.();
     if (r.status === "saved" && !(keepNotes && r.message)) onDone();
     return r;
   }, initialInviteState);
@@ -79,11 +99,13 @@ const potentialOptions = [
  * row (or moves to it); removing a row moves focus to its neighbour. „Možno“
  * marks a person as potential: posted as `potentialMember` with their name.
  */
-function MemberRows({ initial, maybe, error, onCount }: {
+function MemberRows({ initial, maybe, error, onCount, onEdit }: {
   initial: string[];
   maybe: string[];
   error?: string;
   onCount: (named: number, potential: number) => void;
+  /** Rows added, removed or marked „Možno“ change the draft without a change event. */
+  onEdit: () => void;
 }) {
   const [rows, setRows] = useState(() => (initial.length ? initial : [""]).map((n) => row(n, maybe.includes(n))));
   const list = useRef<HTMLOListElement>(null);
@@ -98,6 +120,7 @@ function MemberRows({ initial, maybe, error, onCount }: {
     focusAt.current = null;
   }, [rows]);
   const update = (next: ReturnType<typeof row>[]) => {
+    onEdit();
     setRows(next);
     const named = next.filter((r) => r.value.trim());
     onCount(named.length, named.filter((r) => r.maybe).length);
@@ -127,6 +150,8 @@ function MemberRows({ initial, maybe, error, onCount }: {
               aria-label={`${i + 1}. meno`}
               placeholder={i === 0 ? "napríklad Ján Novák" : "Meno a priezvisko"}
               autoComplete="off"
+              autoCapitalize="words"
+              enterKeyHint="next"
               maxLength={INVITE_LIMITS.household}
               value={r.value}
               aria-invalid={error ? true : undefined}
@@ -292,8 +317,22 @@ function PlacesField({ p, named, maybeNamed, value, onChange, slots, onSlots, er
  * Add or edit one invitation. `fromAnswer` starts a new one with that answer's
  * people, and saving assigns the answer to it.
  */
-export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: Invite; fromAnswer?: StoredAnswer; groups: string[]; onDone: () => void }) {
-  const [state, action, pending] = useSave(saveInvite, onDone, true);
+export function InviteEditor({
+  invite,
+  fromAnswer,
+  groups,
+  onDone,
+  onDirty,
+}: {
+  invite?: Invite;
+  fromAnswer?: StoredAnswer;
+  groups: string[];
+  onDone: () => void;
+  /** Unsaved edits, for the Drawer's `keep`; see `useDraft`. */
+  onDirty?: (dirty: boolean) => void;
+}) {
+  const draft = useDraft(onDirty);
+  const [state, action, pending] = useSave(saveInvite, onDone, true, draft.saved);
   const p = invite ? `i-${invite.id}` : fromAnswer ? `i-from-${fromAnswer.id}` : "i-new";
   const startNames = invite?.members ?? (fromAnswer ? (fromAnswer.attending && fromAnswer.party.length ? fromAnswer.party : [fromAnswer.name]) : []);
   const [named, setNamed] = useState(startNames.length);
@@ -316,7 +355,7 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
     );
 
   return (
-    <form action={action} noValidate>
+    <form action={action} noValidate onChange={draft.edit}>
       <input type="hidden" name="id" value={invite?.id ?? ""} />
       <input type="hidden" name="updatedAt" value={invite?.updatedAt ?? ""} />
       {fromAnswer && <input type="hidden" name="assign" value={fromAnswer.id} />}
@@ -335,6 +374,8 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
             required
             maxLength={INVITE_LIMITS.household}
             placeholder="napríklad Novákovci"
+            autoComplete="off"
+            autoCapitalize="words"
             defaultValue={invite?.household ?? fromAnswer?.name}
             {...invalid("household")}
           />
@@ -353,15 +394,16 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
           maybe={invite?.potentialMembers ?? []}
           error={state.errors.members}
           onCount={(n, m) => (setNamed(n), setMaybeNamed(m))}
+          onEdit={draft.edit}
         />
         <PlacesField
           p={p}
           named={named}
           maybeNamed={maybeNamed}
           value={places}
-          onChange={setPlaces}
+          onChange={(v) => (draft.edit(), setPlaces(v))}
           slots={slots}
-          onSlots={setSlots}
+          onSlots={(v) => (draft.edit(), setSlots(v))}
           error={err("expected")}
           slotsError={err("potentialSlots")}
           invalid={invalid("expected")}
@@ -374,7 +416,16 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
         </Field>
         <Field>
           <FieldLabel htmlFor={`${p}-contact`}>Telefón alebo e-mail</FieldLabel>
-          <Input id={`${p}-contact`} name="contact" maxLength={INVITE_LIMITS.contact} autoComplete="off" defaultValue={invite?.contact} />
+          <Input
+            id={`${p}-contact`}
+            name="contact"
+            maxLength={INVITE_LIMITS.contact}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            defaultValue={invite?.contact}
+          />
           <FieldDescription>Na pripomienku cez SMS alebo e-mail.</FieldDescription>
         </Field>
         <Field>
@@ -388,10 +439,11 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
 }
 
 /** Paste a list: one household per line. */
-export function BulkInvites({ groups, onDone }: { groups: string[]; onDone: () => void }) {
-  const [state, action, pending] = useSave(addInvitesInBulk, onDone);
+export function BulkInvites({ groups, onDone, onDirty }: { groups: string[]; onDone: () => void; onDirty?: (dirty: boolean) => void }) {
+  const draft = useDraft(onDirty);
+  const [state, action, pending] = useSave(addInvitesInBulk, onDone, false, draft.saved);
   return (
-    <form action={action} noValidate>
+    <form action={action} noValidate onChange={draft.edit}>
       <FieldGroup>
         {state.status === "error" && <Notice>{state.message}</Notice>}
         <Field data-invalid={state.errors.household ? true : undefined}>

@@ -1,62 +1,131 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Table } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Icon } from "./Icon";
 import { Initials, type InitialsTone } from "./Initials";
+import { pillTrack, useSlidingPill } from "./Segmented";
 
-/** The row above a table: search, filters, then the page's buttons pushed right. */
-export function Toolbar({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2">{children}</div>;
+/**
+ * On a phone held upright the bar sticks under the top bar, on the page's own tone and
+ * bleeding to the screen edges, so search and filters stay in reach down a long list.
+ * Not in landscape or wider: there the screen is too short to give up the height.
+ */
+const stickyBar = cn(
+  "phone:sticky phone:top-[calc(var(--adm-topbar-h)+var(--adm-safe-top))] phone:z-20 phone:-my-2 phone:bg-background/95 phone:py-2 phone:backdrop-blur-sm",
+  "phone:-mr-[max(1rem,var(--adm-safe-right))] phone:-ml-[max(1rem,var(--adm-safe-left))] phone:pr-[max(1rem,var(--adm-safe-right))] phone:pl-[max(1rem,var(--adm-safe-left))]",
+);
+
+/** The row above a table: search, filters, then the page's buttons pushed right. `sticky`: see `stickyBar`. */
+export function Toolbar({ sticky, children }: { sticky?: boolean; children: React.ReactNode }) {
+  return <div className={cn("flex flex-wrap items-center gap-2", sticky && stickyBar)}>{children}</div>;
 }
-export function ToolbarEnd({ children }: { children: React.ReactNode }) {
-  return <div className="flex w-full flex-wrap gap-2 md:ml-auto md:w-auto max-md:*:last:flex-1">{children}</div>;
+export function ToolbarEnd({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn("flex w-full flex-wrap gap-2 md:ml-auto md:w-auto max-md:*:last:flex-1", className)}>{children}</div>;
 }
 
-export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+export function SearchBox({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  className?: string;
+}) {
+  const input = useRef<HTMLInputElement>(null);
   return (
-    <InputGroup className="w-full bg-card md:w-72">
+    <InputGroup className={cn("w-full bg-card md:w-72", className)}>
       <InputGroupAddon>
         <Icon name="search" />
       </InputGroupAddon>
-      <InputGroupInput type="search" aria-label="Hľadať" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+      <InputGroupInput
+        ref={input}
+        type="search"
+        enterKeyHint="search"
+        aria-label="Hľadať"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        // The list filters as you type; Enter only puts the keyboard away so the results show.
+        onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+        // Our own clear button below replaces the browser's, so there's one, the same everywhere.
+        className="[&::-webkit-search-cancel-button]:appearance-none"
+      />
+      {value && (
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            size="icon-xs"
+            aria-label="Vymazať hľadanie"
+            className="text-muted-foreground"
+            onClick={() => {
+              onChange("");
+              input.current?.focus();
+            }}
+          >
+            <Icon name="close" />
+          </InputGroupButton>
+        </InputGroupAddon>
+      )}
     </InputGroup>
   );
 }
 
-/** One-of filters with a count each. Swipes sideways on phones instead of wrapping into rows. */
+/**
+ * One-of filters with a count each. One row that swipes sideways on phones instead of wrapping,
+ * snapping to a chip, with the active one scrolled into view on arrival (a deep link like
+ * ?filter=bez can pick a chip far right). The „on“ pill slides between chips.
+ */
 export function FilterChips<F extends string>({
   label,
   value,
   onChange,
   options,
+  className,
 }: {
   label: string;
   value: F;
   onChange: (v: F) => void;
   options: { id: F; label: string; count: number; alert?: boolean }[];
+  className?: string;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useSlidingPill(ref, "[data-state=on]", value);
+  useEffect(() => {
+    const row = ref.current;
+    const on = row?.querySelector<HTMLElement>("[data-state=on]");
+    // scrollLeft, not scrollIntoView, which would also scroll the page.
+    if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }, []);
   return (
     <ToggleGroup
+      ref={ref}
       type="single"
       spacing={0.5}
       aria-label={label}
       value={value}
       // A single toggle group lets the active item be switched off; a filter always has one on.
       onValueChange={(v) => v && onChange(v as F)}
-      className="max-w-full overflow-x-auto rounded-md bg-muted p-0.5 [scrollbar-width:none] max-md:w-full"
+      className={cn(
+        "group/chips max-w-full snap-x snap-proximity scroll-px-0.5 overflow-x-auto rounded-md bg-muted p-0.5 [scrollbar-width:none] max-md:w-full [&::-webkit-scrollbar]:hidden",
+        pillTrack,
+        className,
+      )}
     >
       {options.map((o) => (
         <ToggleGroupItem
           key={o.id}
           value={o.id}
           // Same size and inset as Segmented: 24px items in a 2px-padded track, so it lines up with 28px fields.
-          className="h-6! shrink-0 gap-1.5 rounded-sm! px-2.5! text-muted-foreground hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+          className="relative h-6! shrink-0 snap-start gap-1.5 rounded-sm! px-2.5! text-muted-foreground hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs group-data-pill/chips:data-[state=on]:bg-transparent group-data-pill/chips:data-[state=on]:shadow-none"
         >
           {o.label}
           {o.alert ? (
@@ -88,8 +157,15 @@ export function TableCard({ children, className, flush }: { children: React.Reac
  * folding table cells into a label grid. Pair it with `<TableCard className="max-md:hidden">`.
  */
 export function RowCards({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  // The cards rise in once, on arrival. Dropped after the last one has risen, so rows a filter
+  // or a search brings back later just appear instead of replaying the entrance on every keystroke.
+  const [arriving, setArriving] = useState(true);
   return (
-    <ul aria-label={label} className={cn("flex flex-col gap-2 md:hidden print:hidden", className)}>
+    <ul
+      aria-label={label}
+      className={cn("flex flex-col gap-2 md:hidden print:hidden", arriving && "adm-rise", className)}
+      onAnimationEnd={(e) => arriving && e.target === e.currentTarget.lastElementChild && setArriving(false)}
+    >
       {children}
     </ul>
   );
@@ -120,7 +196,7 @@ export function RowCard({
   return (
     <li
       className={cn(
-        "relative flex flex-col rounded-lg bg-card ring-1 ring-foreground/8 transition-colors has-[[data-row-open]:active]:bg-muted/50",
+        "adm-press-row relative flex flex-col rounded-lg bg-card ring-1 ring-foreground/8 has-[[data-row-open]:active]:bg-muted/50",
         className,
       )}
     >
@@ -182,7 +258,7 @@ export function Detail({ label, children, className }: { label: React.ReactNode;
   return (
     <div className="grid gap-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className={cn("min-w-0 text-xs/relaxed", className)}>{children}</dd>
+      <dd className={cn("min-w-0 text-xs/relaxed phone:text-sm/relaxed", className)}>{children}</dd>
     </div>
   );
 }
@@ -192,5 +268,5 @@ export const Dash = () => <span className="text-muted-foreground">–</span>;
 
 /** A second, quieter line under a cell's value. */
 export function Sub({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn("mt-0.5 block text-[0.6875rem] font-normal text-muted-foreground", className)}>{children}</span>;
+  return <span className={cn("mt-0.5 block text-[0.6875rem] font-normal text-muted-foreground phone:text-xs", className)}>{children}</span>;
 }

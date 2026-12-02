@@ -1,6 +1,8 @@
 "use client";
 
+import { useId } from "react";
 import { cn } from "cn";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { TableHead } from "@/components/ui/table";
 import { Icon } from "./Icon";
 
@@ -42,5 +44,51 @@ export function SortHeader<K extends string>({
         <Icon name={active ? (sort.dir === "asc" ? "up" : "down") : "sort"} className={active ? undefined : "opacity-50"} />
       </button>
     </TableHead>
+  );
+}
+
+/**
+ * Phones only: the table's sort as one select, since the column headers that sort it are
+ * hidden with the table there. Shares the sort state with `SortHeader`. The line also says
+ * how many rows the filters left (`children`).
+ */
+export function SortSelect<K extends string>({
+  sort,
+  onSort,
+  options,
+  children,
+}: {
+  sort: Sort<K>;
+  onSort: (s: Sort<K>) => void;
+  options: { key: K; dir: Sort<K>["dir"]; label: string }[];
+  children?: React.ReactNode;
+}) {
+  const id = useId();
+  const value = `${sort.key}:${sort.dir}`;
+  return (
+    <div className="hidden items-center justify-between gap-3 phone:flex">
+      <p className="min-w-0 text-xs text-muted-foreground tabular-nums">{children}</p>
+      <div className="flex shrink-0 items-center gap-2">
+        <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+          Zoradiť
+        </label>
+        <NativeSelect
+          id={id}
+          value={value}
+          onChange={(e) => {
+            const [key, dir] = e.target.value.split(":") as [K, Sort<K>["dir"]];
+            onSort({ key, dir });
+          }}
+        >
+          {/* A sort picked on a wide screen that the list doesn't name still shows as chosen. */}
+          {!options.some((o) => `${o.key}:${o.dir}` === value) && <NativeSelectOption value={value}>Vlastné</NativeSelectOption>}
+          {options.map((o) => (
+            <NativeSelectOption key={`${o.key}:${o.dir}`} value={`${o.key}:${o.dir}`}>
+              {o.label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
+    </div>
   );
 }

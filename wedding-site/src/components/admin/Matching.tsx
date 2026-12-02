@@ -5,7 +5,7 @@
 // could not settle alone.
 import { startTransition, useActionState, useId, useMemo, useRef, useState } from "react";
 import { addToInvite, assignInvite } from "@/app/admin/actions";
-import { initialAdminState, initialInviteState } from "@/lib/admin";
+import { initialAdminState, initialInviteState, type AdminFormState, type InviteFormState } from "@/lib/admin";
 import { canSettle, fold, reviewKey, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,18 +13,23 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "cn";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Drawer } from "./Drawer";
 import { CountPerson, SettleReview } from "./Outcomes";
 import { MoveInvite } from "./Potential";
 import { ago, ofPlaces, plural, things } from "./format";
 import { Icon } from "./Icon";
-import { Panel } from "./PageHead";
+import { IconTile, Panel } from "./PageHead";
+import { toast } from "./Toast";
 import { describeReview, FLAG, MATCH_LABEL } from "./review";
 
 const people = (n: number) => `${n} ${plural(n, ["osoba", "osoby", "osôb"])}`;
 
 /**
  * Any invitation for an answer, searched by household or name. Choosing one
- * assigns it at once; the page refreshes with the new counts.
+ * assigns it at once; the page refreshes with the new counts. A popover with the
+ * keyboard on wide screens; on phones a sheet over the current one, with roomy rows
+ * and no keyboard until the search field is tapped, since the list itself is often enough.
  */
 export function InvitePicker({
   answerId,
@@ -42,10 +47,16 @@ export function InvitePicker({
   label?: string;
   variant?: "outline" | "ghost" | "secondary";
 }) {
+  const phone = useIsMobile();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [state, dispatch, pending] = useActionState(assignInvite, initialAdminState);
+  const [state, dispatch, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
+    const r = await assignInvite(prev, form);
+    const household = invites.find((i) => i.id === form.get("invite"))?.household;
+    if (r.status === "saved") toast(household ? `Priradené k pozvánke ${household}` : "Priradené");
+    return r;
+  }, initialAdminState);
   const listId = useId();
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -57,6 +68,13 @@ export function InvitePicker({
       .slice(0, 50);
   }, [invites, query]);
 
+  const show = (o: boolean) => {
+    setOpen(o);
+    if (o) {
+      setQuery("");
+      setActive(0);
+    }
+  };
   const choose = (inv: Invite) => {
     const form = new FormData();
     form.set("id", answerId);
@@ -71,60 +89,91 @@ export function InvitePicker({
     listRef.current?.querySelector<HTMLElement>(`[data-index="${next}"]`)?.scrollIntoView({ block: "nearest" });
   };
 
+  const trigger = (
+    // asChild hands the button the trigger's data-slot, so the phone's 44px rule needs saying here.
+    <Button type="button" variant={variant} className="max-md:min-h-11" disabled={pending} aria-busy={pending || undefined} onClick={phone ? () => show(true) : undefined}>
+      <Icon name="link" data-icon="inline-start" />
+      {pending ? "Ukladám…" : label}
+    </Button>
+  );
+  const fact = (inv: Invite) => {
+    const st = guests.invites[inv.id];
+    return inv.id === current ? <Badge variant="info">teraz</Badge> : st?.status === "waiting" ? people(inv.expected) : `${st?.coming ?? 0}/${inv.expected}`;
+  };
+
   return (
     <span className="inline-flex flex-col gap-1">
-      {/* Modal: inside the drawer the Sheet's scroll lock would otherwise swallow the list's wheel and touch scrolling. */}
-      <Popover
-        modal
-        open={open}
-        onOpenChange={(o) => {
-          setOpen(o);
-          if (o) {
-            setQuery("");
-            setActive(0);
-          }
-        }}
-      >
-        <PopoverTrigger asChild>
-          {/* asChild hands the button the trigger's data-slot, so the phone's 44px rule needs saying here. */}
-          <Button type="button" variant={variant} className="max-md:min-h-11" disabled={pending} aria-busy={pending || undefined}>
-            <Icon name="link" data-icon="inline-start" />
-            {pending ? "Ukladám…" : label}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 gap-0 p-0">
-          <div className="border-b p-2">
-            <Input
-              autoFocus
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={found[active] ? `${listId}-${active}` : undefined}
-              aria-label="Hľadať pozvánku"
-              placeholder="Hľadať domácnosť alebo meno…"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setActive(0);
-              }}
-              onKeyDown={(e) => {
-                const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-                if (step) {
-                  e.preventDefault();
-                  move(step);
-                } else if (e.key === "Enter" && found[active]) {
-                  e.preventDefault();
-                  choose(found[active]);
-                }
-              }}
-            />
-          </div>
-          <ul ref={listRef} id={listId} role="listbox" aria-label="Pozvánky" className="max-h-72 overflow-y-auto overscroll-contain p-1">
-            {found.length === 0 && <li className="px-3 py-6 text-center text-xs text-muted-foreground">Nič sa nenašlo.</li>}
-            {found.map((inv, i) => {
-              const st = guests.invites[inv.id];
-              return (
+      {phone ? (
+        <>
+          {trigger}
+          <Drawer open={open} onClose={() => setOpen(false)} title="Vybrať pozvánku">
+            <div className="flex flex-col gap-3">
+              <Input
+                type="search"
+                enterKeyHint="search"
+                aria-label="Hľadať pozvánku"
+                placeholder="Hľadať domácnosť alebo meno…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+              />
+              <ul aria-label="Pozvánky" className="-mx-2 flex flex-col">
+                {found.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Nič sa nenašlo.</li>}
+                {found.map((inv) => (
+                  <li key={inv.id}>
+                    <button
+                      type="button"
+                      onClick={() => choose(inv)}
+                      aria-current={inv.id === current || undefined}
+                      className="adm-press-row flex min-h-12 w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left active:bg-muted"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{inv.household}</span>
+                        {inv.members.length > 0 && <span className="block truncate text-xs text-muted-foreground">{inv.members.join(", ")}</span>}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fact(inv)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Drawer>
+        </>
+      ) : (
+        // Modal: inside the drawer the Sheet's scroll lock would otherwise swallow the list's wheel and touch scrolling.
+        <Popover modal open={open} onOpenChange={show}>
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverContent align="start" className="w-80 gap-0 p-0">
+            <div className="border-b p-2">
+              <Input
+                autoFocus
+                role="combobox"
+                aria-expanded="true"
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={found[active] ? `${listId}-${active}` : undefined}
+                aria-label="Hľadať pozvánku"
+                placeholder="Hľadať domácnosť alebo meno…"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActive(0);
+                }}
+                onKeyDown={(e) => {
+                  const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+                  if (step) {
+                    e.preventDefault();
+                    move(step);
+                  } else if (e.key === "Enter" && found[active]) {
+                    e.preventDefault();
+                    choose(found[active]);
+                  }
+                }}
+              />
+            </div>
+            <ul ref={listRef} id={listId} role="listbox" aria-label="Pozvánky" className="max-h-72 overflow-y-auto overscroll-contain p-1">
+              {found.length === 0 && <li className="px-3 py-6 text-center text-xs text-muted-foreground">Nič sa nenašlo.</li>}
+              {found.map((inv, i) => (
                 <li
                   key={inv.id}
                   id={`${listId}-${i}`}
@@ -133,30 +182,19 @@ export function InvitePicker({
                   aria-selected={i === active}
                   onMouseMove={() => setActive(i)}
                   onClick={() => choose(inv)}
-                  className={cn(
-                    "flex cursor-pointer items-start justify-between gap-3 rounded-md px-2.5 py-2 text-xs",
-                    i === active && "bg-muted",
-                  )}
+                  className={cn("flex cursor-pointer items-start justify-between gap-3 rounded-md px-2.5 py-2 text-xs", i === active && "bg-muted")}
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{inv.household}</span>
                     {inv.members.length > 0 && <span className="block truncate text-muted-foreground">{inv.members.join(", ")}</span>}
                   </span>
-                  <span className="shrink-0 text-muted-foreground tabular-nums">
-                    {inv.id === current ? (
-                      <Badge variant="info">teraz</Badge>
-                    ) : st?.status === "waiting" ? (
-                      people(inv.expected)
-                    ) : (
-                      `${st?.coming ?? 0}/${inv.expected}`
-                    )}
-                  </span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">{fact(inv)}</span>
                 </li>
-              );
-            })}
-          </ul>
-        </PopoverContent>
-      </Popover>
+              ))}
+            </ul>
+          </PopoverContent>
+        </Popover>
+      )}
       {state.status === "error" && <FieldError>{state.message}</FieldError>}
     </span>
   );
@@ -184,7 +222,11 @@ export function AddToInvite({
   hint?: string;
   variant?: "default" | "outline" | "ghost";
 }) {
-  const [state, action, pending] = useActionState(addToInvite, initialInviteState);
+  const [state, action, pending] = useActionState(async (prev: InviteFormState, form: FormData) => {
+    const r = await addToInvite(prev, form);
+    if (r.status === "saved") toast(confirm ? "Potvrdené" : names.length > 1 ? `Pridaní na pozvánku (${names.length})` : `${names[0]} je na pozvánke`);
+    return r;
+  }, initialInviteState);
   return (
     <form action={action} className="inline-flex flex-col items-start gap-1" onClick={(e) => e.stopPropagation()}>
       <input type="hidden" name="invite" value={inviteId} />
@@ -271,32 +313,31 @@ export function ReviewQueue({
     return out.sort((a, b) => rank(a) - rank(b));
   })();
   const [all, setAll] = useState(false);
+  const [sheet, setSheet] = useState(false);
 
+  // Everything settled: close the sheet now, or it would reopen by itself with the next item.
+  if (cards.length === 0 && sheet) setSheet(false);
   if (cards.length === 0) return null;
   const main = cards.filter((c) => c.kind !== "other");
-  const shown = all ? main : main.slice(0, PREVIEW);
   const others = cards.filter((c) => c.kind === "other");
+  const description =
+    "Mená, ktoré sa nedali priradiť s istotou, ľudia, s ktorými pozvánka nepočíta, zatiaľ nepozvaní či potenciálni hostia, ktorí odpovedali, a čo len vy viete posúdiť. Po vyriešení odtiaľto zmiznú.";
 
-  return (
-    <Panel
-      id="na-potvrdenie"
-      anchor="potvrdit"
-      icon="userQuestion"
-      title={
-        <>
-          Na potvrdenie <Badge variant="review" className="tabular-nums">{things(cards.length)}</Badge>
-        </>
-      }
-      description="Mená, ktoré sa nedali priradiť s istotou, ľudia, s ktorými pozvánka nepočíta, zatiaľ nepozvaní či potenciálni hostia, ktorí odpovedali, a čo len vy viete posúdiť. Po vyriešení odtiaľto zmiznú."
-    >
-      <div className="grid gap-3 px-(--card-spacing) pb-(--card-spacing) lg:grid-cols-2">
+  // `inSheet`: the phone's sheet, all cards at once (it scrolls by itself), and opening an
+  // answer or a new invitation closes it first, since those open a sheet of their own.
+  const body = (inSheet: boolean) => {
+    const shown = all || inSheet ? main : main.slice(0, PREVIEW);
+    const open = (id: string) => (setSheet(false), onOpenAnswer(id));
+    const fresh = (a: StoredAnswer) => (setSheet(false), onNewInvite(a));
+    return (
+      <div className={cn("grid gap-3", !inSheet && "px-(--card-spacing) pb-(--card-spacing) lg:grid-cols-2")}>
         {shown.map((c) =>
           c.kind === "link" ? (
-            <LinkCard key={c.review.answerId} card={c} invites={invites} inviteById={inviteById} guests={guests} onOpen={onOpenAnswer} onNewInvite={onNewInvite} />
+            <LinkCard key={c.review.answerId} card={c} invites={invites} inviteById={inviteById} guests={guests} onOpen={open} onNewInvite={fresh} />
           ) : c.kind === "extra" ? (
-            <ExtraCard key={c.invite.id} card={c} answerById={answerById} inviteById={inviteById} onOpen={onOpenAnswer} />
+            <ExtraCard key={c.invite.id} card={c} answerById={answerById} inviteById={inviteById} onOpen={open} />
           ) : c.kind === "potential" ? (
-            <PotentialCard key={`${c.review.kind}-${c.invite.id}`} card={c} answerById={answerById} onOpen={onOpenAnswer} />
+            <PotentialCard key={`${c.review.kind}-${c.invite.id}`} card={c} answerById={answerById} onOpen={open} />
           ) : null,
         )}
         {main.length > shown.length && (
@@ -317,7 +358,7 @@ export function ReviewQueue({
                     </span>
                     <span className="mt-1 block text-muted-foreground">{t.detail}</span>
                   </span>
-                  <div className="flex flex-wrap items-start gap-1">
+                  <div className="flex flex-wrap items-start gap-1 max-md:gap-2 touch:gap-2">
                     {canSettle(c.review, answerById) && <SettleReview reviewKey={reviewKey(c.review)} hint={t.title} />}
                     <Button variant="ghost" size="sm" asChild>
                       <a href={t.href}>
@@ -332,7 +373,43 @@ export function ReviewQueue({
           </ul>
         )}
       </div>
-    </Panel>
+    );
+  };
+
+  return (
+    <>
+      <Panel
+        id="na-potvrdenie"
+        anchor="potvrdit"
+        icon="userQuestion"
+        className="phone:hidden"
+        title={
+          <>
+            Na potvrdenie <Badge variant="review" className="tabular-nums">{things(cards.length)}</Badge>
+          </>
+        }
+        description={description}
+      >
+        {body(false)}
+      </Panel>
+      {/* Phones: the queue would push the answers ~1000px down, so it waits behind one row and opens as a sheet. */}
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setSheet(true)}
+        className="adm-press-row hidden min-h-13 w-full items-center gap-3 rounded-lg bg-card px-3.5 text-left ring-1 ring-foreground/8 active:bg-muted/50 phone:flex"
+      >
+        <IconTile name="userQuestion" />
+        <span className="min-w-0 flex-1 text-sm font-semibold">Na potvrdenie</span>
+        <Badge variant="review" className="tabular-nums">
+          {things(cards.length)}
+        </Badge>
+        <Icon name="chevron" className="size-4 text-muted-foreground" />
+      </button>
+      <Drawer open={sheet} onClose={() => setSheet(false)} title="Na potvrdenie" sub={description}>
+        {body(true)}
+      </Drawer>
+    </>
   );
 }
 
@@ -362,7 +439,7 @@ function LinkCard({
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">
-            <button type="button" className="text-left hover:underline" onClick={() => onOpen(a.id)}>
+            <button type="button" className="text-left hover:underline touch:flex touch:min-h-11 touch:items-center" onClick={() => onOpen(a.id)}>
               {a.name}
             </button>
           </h3>
@@ -422,7 +499,12 @@ function LinkCard({
 }
 
 function AssignButton({ answerId, inviteId, primary, household }: { answerId: string; inviteId: string; primary: boolean; household: string }) {
-  const [state, action, pending] = useActionState(assignInvite, initialAdminState);
+  const [state, action, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
+    const r = await assignInvite(prev, form);
+    // The card leaves the list once saved, so say where the answer went.
+    if (r.status === "saved") toast(`Priradené k pozvánke ${household}`);
+    return r;
+  }, initialAdminState);
   return (
     <form action={action} className="inline-flex flex-col items-end gap-1">
       <input type="hidden" name="id" value={answerId} />
@@ -454,7 +536,7 @@ function ExtraCard({
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">
-            <a href={`/admin/pozvani?id=${invite.id}`} className="hover:underline">
+            <a href={`/admin/pozvani?id=${invite.id}`} className="hover:underline touch:flex touch:min-h-11 touch:items-center">
               {invite.household}
             </a>
           </h3>
@@ -474,13 +556,13 @@ function ExtraCard({
                 <strong className="block font-semibold">{p.name}</strong>
                 <span className="block text-muted-foreground">
                   z odpovede{" "}
-                  <button type="button" className="underline underline-offset-2" onClick={() => onOpen(p.answerId)}>
+                  <button type="button" className="underline underline-offset-2 touch:inline-flex touch:min-h-11 touch:items-center" onClick={() => onOpen(p.answerId)}>
                     {from?.name ?? "?"}
                   </button>
                   {p.alsoOn && ` · je aj na pozvánke ${inviteById.get(p.alsoOn)?.household ?? "?"}`}
                 </span>
               </span>
-              <div className="flex flex-wrap items-start gap-1">
+              <div className="flex flex-wrap items-start gap-1 max-md:gap-2 touch:gap-2">
                 {/* Named on another invitation: adding them here would put them on two. */}
                 {!p.alsoOn && (
                   <AddToInvite inviteId={invite.id} names={[p.name]} grow label="Pridať na pozvánku" hint={`${p.name} na pozvánku ${invite.household}`} />
@@ -520,7 +602,7 @@ function PotentialCard({
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">
-            <a href={`/admin/pozvani?id=${invite.id}`} className="hover:underline">
+            <a href={`/admin/pozvani?id=${invite.id}`} className="hover:underline touch:flex touch:min-h-11 touch:items-center">
               {invite.household}
             </a>
           </h3>
@@ -542,7 +624,7 @@ function PotentialCard({
           return (
             <span key={id}>
               {i > 0 && ", "}
-              <button type="button" className="underline underline-offset-2" onClick={() => onOpen(id)}>
+              <button type="button" className="underline underline-offset-2 touch:inline-flex touch:min-h-11 touch:items-center" onClick={() => onOpen(id)}>
                 {a?.name ?? "?"}
               </button>
               {a && !a.attending && " (nepríde)"}
@@ -570,7 +652,7 @@ function PotentialCard({
           {review.people.map((p, i) => (
             <li key={`${p.answerId}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-3 py-2 ring-1 ring-border">
               <strong className="min-w-0 text-xs font-semibold">{p.name}</strong>
-              <div className="flex flex-wrap items-start gap-1">
+              <div className="flex flex-wrap items-start gap-1 max-md:gap-2 touch:gap-2">
                 <AddToInvite
                   inviteId={invite.id}
                   names={[p.name]}

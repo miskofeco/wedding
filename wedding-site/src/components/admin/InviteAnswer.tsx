@@ -14,7 +14,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionBar } from "./Drawer";
 import { guard } from "./guard";
+import { nextField } from "./AnswerEditor";
 import { Icon } from "./Icon";
+import { useDraft } from "./InviteForms";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
 
@@ -27,13 +29,19 @@ interface Row {
 }
 const row = (name = "", coming = true): Row => ({ key: ++seq, name, coming, kid: false });
 
-export function InviteAnswer({ invite, onDone }: { invite: Invite; onDone: () => void }) {
+export function InviteAnswer({ invite, onDone, onDirty }: { invite: Invite; onDone: () => void; onDirty?: (dirty: boolean) => void }) {
+  const draft = useDraft(onDirty);
   const [state, action, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
     const result = await guard(() => saveAnswer(prev, form));
-    if (result.status === "saved") onDone();
+    if (result.status === "saved") {
+      draft.saved();
+      onDone();
+    }
     return result;
   }, initialAdminState);
-  const [rows, setRows] = useState<Row[]>(() => (invite.members.length ? invite.members : [invite.household]).slice(0, LIMITS.guestsMax).map((n) => row(n)));
+  const [rows, setDraftRows] = useState<Row[]>(() => (invite.members.length ? invite.members : [invite.household]).slice(0, LIMITS.guestsMax).map((n) => row(n)));
+  // Every change to the rows is an edit, the buttons that set them all included.
+  const setRows: typeof setDraftRows = (next) => (draft.edit(), setDraftRows(next));
   const set = (i: number, patch: Partial<Row>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   // Everyone saying yes goes on the answer, the first of them answering; with nobody, the first name says no.
@@ -43,7 +51,7 @@ export function InviteAnswer({ invite, onDone }: { invite: Invite; onDone: () =>
   const p = `ia-${invite.id}`;
 
   return (
-    <form action={action} noValidate>
+    <form action={action} noValidate onChange={draft.edit}>
       <input type="hidden" name="invite" value={invite.id} />
       <input type="hidden" name="name" value={respondent?.name.trim() ?? ""} />
       <input type="hidden" name="attending" value={coming.length ? "yes" : "no"} />
@@ -64,7 +72,7 @@ export function InviteAnswer({ invite, onDone }: { invite: Invite; onDone: () =>
             <FieldLegend variant="label" className="mb-0">
               Kto príde
             </FieldLegend>
-            <span className="flex flex-wrap gap-1">
+            <span className="flex flex-wrap gap-1 max-md:gap-2 touch:gap-2">
               <Button type="button" size="sm" variant="ghost" onClick={() => setRows((all) => all.map((r) => ({ ...r, coming: true })))}>
                 Všetci áno
               </Button>
@@ -86,10 +94,13 @@ export function InviteAnswer({ invite, onDone }: { invite: Invite; onDone: () =>
                       <Input
                         id={`${p}-${r.key}`}
                         autoComplete="off"
+                        autoCapitalize="words"
+                        enterKeyHint="next"
                         maxLength={LIMITS.name}
                         placeholder="Meno a priezvisko"
                         value={r.name}
                         onChange={(e) => set(i, { name: e.target.value })}
+                        onKeyDown={nextField}
                       />
                     </Field>
                     {i >= invite.members.length && i > 0 && (

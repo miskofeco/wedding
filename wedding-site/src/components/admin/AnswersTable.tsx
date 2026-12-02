@@ -21,7 +21,7 @@ import { Icon } from "./Icon";
 import { Named } from "./Initials";
 import { Notice } from "./PageHead";
 import { describeReview, FLAG, MATCH_LABEL } from "./review";
-import { SortHeader, type Sort } from "./SortHeader";
+import { SortHeader, SortSelect, type Sort } from "./SortHeader";
 
 type Filter = "all" | "review" | "yes" | "no" | "diet" | "kids" | "stay" | "note" | "unlinked";
 type Key = "name" | "guests" | "submitted";
@@ -37,6 +37,14 @@ interface Props {
 
 const kidsOf = (a: StoredAnswer) => a.kids.filter(Boolean).length;
 const STAY_LABEL = { yes: "Áno, nezáväzne", no: "Nie", "": "Neodpovedali" } as const;
+const SORTS: { key: Key; dir: Sort<Key>["dir"]; label: string }[] = [
+  { key: "submitted", dir: "desc", label: "Najnovšie" },
+  { key: "submitted", dir: "asc", label: "Najstaršie" },
+  { key: "name", dir: "asc", label: "Meno A – Ž" },
+  { key: "name", dir: "desc", label: "Meno Ž – A" },
+  { key: "guests", dir: "desc", label: "Najviac hostí" },
+  { key: "guests", dir: "asc", label: "Najmenej hostí" },
+];
 
 export function AnswersTable({ answers, invites, guests, initialOpen, initialFilter = "all" }: Props) {
   const [query, setQuery] = useState("");
@@ -46,6 +54,8 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
   const [editing, setEditing] = useState(initialOpen === "new");
   /** An answer whose new invitation is being written in the drawer. */
   const [newInviteFor, setNewInviteFor] = useState<StoredAnswer | null>(null);
+  /** A form in the drawer has unsaved edits: a stray tap or swipe mustn't close it. */
+  const [dirty, setDirty] = useState(false);
   const inviteById = useMemo(() => new Map(invites.map((i) => [i.id, i])), [invites]);
   const answerById = useMemo(() => new Map(answers.map((a) => [a.id, a])), [answers]);
   const { inviteOf, how, suggestions, counted, superseded } = guests;
@@ -100,6 +110,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
 
   const current = open && open !== "new" ? answerById.get(open) : undefined;
   const close = () => {
+    setDirty(false);
     setOpen(null);
     setEditing(false);
     setNewInviteFor(null);
@@ -118,29 +129,44 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
   return (
     <>
       <ReviewQueue answers={answers} invites={invites} guests={guests} onOpenAnswer={openAnswer} onNewInvite={startInvite} />
-      <Toolbar>
-        <SearchBox placeholder="Hľadať meno, stravu, odkaz…" value={query} onChange={setQuery} />
+      {/* Phones: search with the two buttons on one line, the chips swiping on the next, both kept under the top bar. */}
+      <Toolbar sticky>
+        <SearchBox placeholder="Hľadať meno, stravu, odkaz…" value={query} onChange={setQuery} className="max-md:w-auto max-md:min-w-0 max-md:flex-1" />
         <FilterChips
           label="Filter"
           value={activeFilter}
           onChange={setFilter}
+          className="max-md:order-last"
           options={filters.map((f) => ({ id: f.id, label: f.label, count: answers.filter(f.test).length, alert: f.id === "review" }))}
         />
-        <ToolbarEnd>
-          <Button variant="outline" asChild>
+        <ToolbarEnd className="max-md:w-auto max-md:flex-nowrap">
+          <Button variant="outline" asChild className="max-md:hidden">
             <a href="/admin/export/odpovede" download>
               <Icon name="download" data-icon="inline-start" />
               CSV
             </a>
           </Button>
+          <Button variant="outline" size="icon" asChild className="md:hidden print:hidden">
+            <a href="/admin/export/odpovede" download aria-label="Stiahnuť odpovede ako CSV">
+              <Icon name="download" />
+            </a>
+          </Button>
           <Button type="button" onClick={() => (setOpen("new"), setEditing(true))}>
             <Icon name="plus" data-icon="inline-start" />
-            Pridať odpoveď
+            Pridať<span className="max-md:sr-only"> odpoveď</span>
           </Button>
         </ToolbarEnd>
       </Toolbar>
+      {answers.length > 0 && (
+        <SortSelect sort={sort} onSort={setSort} options={SORTS}>
+          {visible.length === answers.length
+            ? `${answers.length} ${plural(answers.length, ["odpoveď", "odpovede", "odpovedí"])}`
+            : `${visible.length} z ${answers.length}`}
+        </SortSelect>
+      )}
 
-      <TableCard className="max-md:hidden">
+      {/* phone:, not max-md:, so the table still prints: paper is narrower than md. */}
+      <TableCard className="phone:hidden">
         <TableCaption className="sr-only">
           Odpovede hostí, {visible.length} z {answers.length}
         </TableCaption>
@@ -249,7 +275,13 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                         <Sub className="mt-0">
                           Možno {bestInvite.household} · {MATCH_LABEL[best.kind]}
                         </Sub>
-                        <AssignInvite answerId={a.id} inviteId={bestInvite.id} label="Priradiť" hint={`k pozvánke ${bestInvite.household}`} />
+                        <AssignInvite
+                          answerId={a.id}
+                          inviteId={bestInvite.id}
+                          label="Priradiť"
+                          hint={`k pozvánke ${bestInvite.household}`}
+                          done={`Priradené k pozvánke ${bestInvite.household}`}
+                        />
                       </span>
                     ) : (
                       <span className="font-semibold text-destructive">Nepriradená</span>
@@ -311,7 +343,15 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                 bestInvite &&
                 best && (
                   <RowCardFooter
-                    action={<AssignInvite answerId={a.id} inviteId={bestInvite.id} label="Priradiť" hint={`k pozvánke ${bestInvite.household}`} />}
+                    action={
+                      <AssignInvite
+                        answerId={a.id}
+                        inviteId={bestInvite.id}
+                        label="Priradiť"
+                        hint={`k pozvánke ${bestInvite.household}`}
+                        done={`Priradené k pozvánke ${bestInvite.household}`}
+                      />
+                    }
                   >
                     Možno <span className="font-medium text-foreground">{bestInvite.household}</span> · {MATCH_LABEL[best.kind]}
                   </RowCardFooter>
@@ -423,6 +463,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
       <Drawer
         open={open !== null && (open === "new" || current !== undefined)}
         onClose={close}
+        keep={dirty}
         title={open === "new" ? "Nová odpoveď" : newInviteFor ? "Nová pozvánka" : (current?.name ?? "")}
         sub={
           open === "new"
@@ -432,207 +473,225 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
               : current && `${current.source === "admin" ? "Pridané ručne" : "Z webu"} · ${formatStamp(current.submittedAt)}`
         }
       >
-        {newInviteFor ? (
-          <InviteEditor key={newInviteFor.id} fromAnswer={newInviteFor} groups={groups} onDone={() => setNewInviteFor(null)} />
-        ) : open === "new" ? (
-          <AnswerEditor invites={invites} onDone={close} />
-        ) : current && editing ? (
-          <AnswerEditor answer={current} invites={invites} inviteId={inviteOf[current.id]} onDone={() => setEditing(false)} />
-        ) : current ? (
-          <div className="flex flex-col gap-5">
-            {current.id in superseded && (
-              <Notice tone="info">
-                {superseded[current.id] ? (
-                  <>
-                    <strong>Nahradená novšou.</strong> Od toho istého hosťa prišla na tú istú pozvánku novšia odpoveď (
-                    {ago(answerById.get(superseded[current.id])?.submittedAt ?? "")}). Z tejto už nerátame nikoho.
-                  </>
-                ) : (
-                  <>
-                    <strong>Odložená.</strong> Pri pozvánke ste ponechali inú odpoveď. Z tejto nerátame nikoho.
-                  </>
-                )}{" "}
-                Ak má platiť aj táto, vráťte ju.
-                <div className="mt-2 flex">
-                  <KeepAnswer answerId={current.id} hint={current.name} />
-                </div>
-              </Notice>
-            )}
-            {(reviewsOf.get(current.id) ?? []).map((r) => {
-              const t = describeReview(r, answerById, inviteById);
-              return (
-                <Notice key={t.key} tone="review">
-                  <strong>{FLAG[r.kind]}.</strong> {t.detail}
-                  {r.kind === "duplicate" &&
-                    r.answerIds.length > 1 &&
-                    (r.answerIds[0] === current.id ? " Táto je novšia, rátame ju." : " Táto je staršia, z nej nerátame tých, ktorí sú v novšej.")}
-                  {canSettle(r, answerById) && (
-                    <div className="mt-2 flex">
-                      <SettleReview
-                        reviewKey={reviewKey(r)}
-                        label={r.kind === "unlinked" ? "Nie je na zozname, len na vedomie" : undefined}
-                        hint={current.name}
-                      />
-                    </div>
-                  )}
-                </Notice>
-              );
-            })}
-            {(settledOf.get(current.id) ?? []).map((r) => (
-              <div key={reviewKey(r)} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                <Icon name="checkCircle" className="size-4 text-coming" />
-                {r.kind === "unlinked" ? "Len na vedomie: nie je na zozname" : `Vyriešené: ${FLAG[r.kind]}`}
-                <SettleReview reviewKey={reviewKey(r)} undo hint={`${FLAG[r.kind]}, ${current.name}`} />
-              </div>
-            ))}
-            <DetailList>
-              <Detail label="Účasť">
-                <Badge variant={current.attending ? "coming" : "declined"}>{current.attending ? "Príde" : "Nepríde"}</Badge>
-              </Detail>
-              {current.attending && (
-                <Detail
-                  label={
+        {/* Keyed by what the drawer shows, so switching to a form (and back) fades instead of jumping. */}
+        <div key={newInviteFor ? "invite" : open === "new" ? "new" : editing ? "edit" : "view"} className="adm-fade">
+          {newInviteFor ? (
+            <InviteEditor key={newInviteFor.id} fromAnswer={newInviteFor} groups={groups} onDone={() => setNewInviteFor(null)} onDirty={setDirty} />
+          ) : open === "new" ? (
+            <AnswerEditor invites={invites} onDone={close} onDirty={setDirty} />
+          ) : current && editing ? (
+            <AnswerEditor answer={current} invites={invites} inviteId={inviteOf[current.id]} onDone={() => setEditing(false)} onDirty={setDirty} />
+          ) : current ? (
+            <div className="flex flex-col gap-5">
+              {current.id in superseded && (
+                <Notice tone="info">
+                  {superseded[current.id] ? (
                     <>
-                      Hostia ({current.guests}
-                      {kidsOf(current) > 0 && `, z toho ${kidsOf(current)} ${plural(kidsOf(current), ["dieťa", "deti", "detí"])}`})
+                      <strong>Nahradená novšou.</strong> Od toho istého hosťa prišla na tú istú pozvánku novšia odpoveď (
+                      {ago(answerById.get(superseded[current.id])?.submittedAt ?? "")}). Z tejto už nerátame nikoho.
                     </>
-                  }
-                >
-                  <ol className="flex flex-col divide-y divide-border">
-                    {current.party.map((n, i) => {
-                      const diet = current.diets[i] || (i === 0 && !current.diets.some(Boolean) ? current.dietary : "");
-                      const person = peopleOf.get(current.id)?.find((x) => x.name === n);
-                      const linkedTo = inviteOf[current.id];
-                      const left = person?.dropped === "excluded";
-                      return (
-                        <li key={i} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
-                          <span className="flex flex-wrap items-center gap-1.5 font-semibold">
-                            {left ? <s className="text-muted-foreground">{n}</s> : n}
-                            {current.kids[i] && <Badge variant="info">dieťa</Badge>}
-                            {person && <FitBadge person={person} invites={inviteById} />}
-                          </span>
-                          {diet ? (
-                            <span className="flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
-                              {looksLikeAllergy(diet) && <Badge variant="declined">alergén</Badge>}
-                              {diet}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">bez obmedzení</span>
-                          )}
-                          {person?.pending && linkedTo && (
-                            <span className="flex flex-wrap items-center gap-2 py-1">
-                              <span className="text-xs text-muted-foreground">
-                                {person.pending === "invite"
-                                  ? "Zatiaľ nepozvaný hosť. Zaráta sa, keď pozvánku presuniete medzi aktívne."
-                                  : "Na potenciálnom mieste pozvánky, bez mena. Zaráta sa po potvrdení."}
-                              </span>
-                              {person.pending === "place" && (
-                                <AddToInvite inviteId={linkedTo} names={[n]} grow={false} confirm label="Potvrdiť" hint={n} variant="default" />
-                              )}
-                            </span>
-                          )}
-                          {person && !person.pending && !person.dropped && linkedTo && (person.fit === "extra" || person.fit === "slot") && (
-                            <span className="flex flex-wrap items-center gap-2 py-1">
-                              <span className="text-xs text-muted-foreground">
-                                {person.fit === "extra" ? "Pozvánka s týmto hosťom nepočíta." : "Na voľnom mieste pozvánky, bez mena."}
-                              </span>
-                              <AddToInvite
-                                inviteId={linkedTo}
-                                names={[n]}
-                                grow={person.fit === "extra"}
-                                label={person.fit === "extra" ? "Pridať na pozvánku" : "Doplniť meno na pozvánku"}
-                                hint={n}
-                                variant={person.fit === "extra" ? "outline" : "ghost"}
-                              />
-                            </span>
-                          )}
-                          {/* Not replaced: a replaced answer counts nobody anyway. */}
-                          {person && person.dropped !== "elsewhere" && !(current.id in superseded) && (
-                            <div className="flex">
-                              <CountPerson answerId={current.id} name={n} counted={!left} />
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </Detail>
-              )}
-              {current.attending && (
-                <Detail label="Záujem o penzión">
-                  {current.stay ? STAY_LABEL[current.stay] : <span className="text-muted-foreground">{STAY_LABEL[""]}</span>}
-                </Detail>
-              )}
-              <Detail label="Odkaz" className="whitespace-pre-line [overflow-wrap:anywhere]">
-                {current.message || <span className="text-muted-foreground">Bez odkazu</span>}
-              </Detail>
-              {invites.length > 0 && (
-                <Detail label="Pozvánka">
-                  {inviteOf[current.id] ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        {inviteById.get(inviteOf[current.id])?.household}{" "}
-                        <span className="text-muted-foreground">({how[current.id] === "manual" ? "priradená ručne" : "podľa mena"})</span>
-                      </span>
-                      {how[current.id] === "manual" && <AssignInvite answerId={current.id} inviteId={null} label="Zrušiť priradenie" quiet />}
-                    </div>
                   ) : (
-                    <span className="text-muted-foreground">Nepriradená</span>
-                  )}
-                  {!inviteOf[current.id] && (suggestions[current.id]?.length ?? 0) > 0 && (
-                    <ul className="mt-2.5 flex flex-col gap-1.5" aria-label="Možné pozvánky">
-                      {suggestions[current.id].map((s) => {
-                        const inv = inviteById.get(s.inviteId);
-                        if (!inv) return null;
+                    <>
+                      <strong>Odložená.</strong> Pri pozvánke ste ponechali inú odpoveď. Z tejto nerátame nikoho.
+                    </>
+                  )}{" "}
+                  Ak má platiť aj táto, vráťte ju.
+                  <div className="mt-2 flex">
+                    <KeepAnswer answerId={current.id} hint={current.name} />
+                  </div>
+                </Notice>
+              )}
+              {(reviewsOf.get(current.id) ?? []).map((r) => {
+                const t = describeReview(r, answerById, inviteById);
+                return (
+                  <Notice key={t.key} tone="review">
+                    <strong>{FLAG[r.kind]}.</strong> {t.detail}
+                    {r.kind === "duplicate" &&
+                      r.answerIds.length > 1 &&
+                      (r.answerIds[0] === current.id ? " Táto je novšia, rátame ju." : " Táto je staršia, z nej nerátame tých, ktorí sú v novšej.")}
+                    {canSettle(r, answerById) && (
+                      <div className="mt-2 flex">
+                        <SettleReview
+                          reviewKey={reviewKey(r)}
+                          label={r.kind === "unlinked" ? "Nie je na zozname, len na vedomie" : undefined}
+                          hint={current.name}
+                        />
+                      </div>
+                    )}
+                  </Notice>
+                );
+              })}
+              {(settledOf.get(current.id) ?? []).map((r) => (
+                <div key={reviewKey(r)} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <Icon name="checkCircle" className="size-4 text-coming" />
+                  {r.kind === "unlinked" ? "Len na vedomie: nie je na zozname" : `Vyriešené: ${FLAG[r.kind]}`}
+                  <SettleReview reviewKey={reviewKey(r)} undo hint={`${FLAG[r.kind]}, ${current.name}`} />
+                </div>
+              ))}
+              <DetailList>
+                <Detail label="Účasť">
+                  <Badge variant={current.attending ? "coming" : "declined"}>{current.attending ? "Príde" : "Nepríde"}</Badge>
+                </Detail>
+                {current.attending && (
+                  <Detail
+                    label={
+                      <>
+                        Hostia ({current.guests}
+                        {kidsOf(current) > 0 && `, z toho ${kidsOf(current)} ${plural(kidsOf(current), ["dieťa", "deti", "detí"])}`})
+                      </>
+                    }
+                  >
+                    <ol className="flex flex-col divide-y divide-border">
+                      {current.party.map((n, i) => {
+                        const diet = current.diets[i] || (i === 0 && !current.diets.some(Boolean) ? current.dietary : "");
+                        const person = peopleOf.get(current.id)?.find((x) => x.name === n);
+                        const linkedTo = inviteOf[current.id];
+                        const left = person?.dropped === "excluded";
                         return (
-                          <li
-                            key={s.inviteId}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-highlight px-3 py-2 ring-1 ring-border"
-                          >
-                            <span className="min-w-0">
-                              <strong className="font-semibold">{inv.household}</strong>
-                              <Sub>
-                                {MATCH_LABEL[s.kind]}: {s.typed} ≈ {s.listed}
-                                {guests.invites[s.inviteId]?.status === "waiting" ? " · zatiaľ bez odpovede" : " · už má odpoveď"}
-                              </Sub>
+                          <li key={i} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
+                            <span className="flex flex-wrap items-center gap-1.5 font-semibold">
+                              {left ? <s className="text-muted-foreground">{n}</s> : n}
+                              {current.kids[i] && <Badge variant="info">dieťa</Badge>}
+                              {person && <FitBadge person={person} invites={inviteById} />}
                             </span>
-                            <AssignInvite answerId={current.id} inviteId={inv.id} label="Priradiť" hint={`k pozvánke ${inv.household}`} />
+                            {diet ? (
+                              <span className="flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
+                                {looksLikeAllergy(diet) && <Badge variant="declined">alergén</Badge>}
+                                {diet}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">bez obmedzení</span>
+                            )}
+                            {person?.pending && linkedTo && (
+                              <span className="flex flex-wrap items-center gap-2 py-1">
+                                <span className="text-xs text-muted-foreground">
+                                  {person.pending === "invite"
+                                    ? "Zatiaľ nepozvaný hosť. Zaráta sa, keď pozvánku presuniete medzi aktívne."
+                                    : "Na potenciálnom mieste pozvánky, bez mena. Zaráta sa po potvrdení."}
+                                </span>
+                                {person.pending === "place" && (
+                                  <AddToInvite inviteId={linkedTo} names={[n]} grow={false} confirm label="Potvrdiť" hint={n} variant="default" />
+                                )}
+                              </span>
+                            )}
+                            {person && !person.pending && !person.dropped && linkedTo && (person.fit === "extra" || person.fit === "slot") && (
+                              <span className="flex flex-wrap items-center gap-2 py-1">
+                                <span className="text-xs text-muted-foreground">
+                                  {person.fit === "extra" ? "Pozvánka s týmto hosťom nepočíta." : "Na voľnom mieste pozvánky, bez mena."}
+                                </span>
+                                <AddToInvite
+                                  inviteId={linkedTo}
+                                  names={[n]}
+                                  grow={person.fit === "extra"}
+                                  label={person.fit === "extra" ? "Pridať na pozvánku" : "Doplniť meno na pozvánku"}
+                                  hint={n}
+                                  variant={person.fit === "extra" ? "outline" : "ghost"}
+                                />
+                              </span>
+                            )}
+                            {/* Not replaced: a replaced answer counts nobody anyway. */}
+                            {person && person.dropped !== "elsewhere" && !(current.id in superseded) && (
+                              <div className="flex">
+                                <CountPerson answerId={current.id} name={n} counted={!left} />
+                              </div>
+                            )}
                           </li>
                         );
                       })}
-                    </ul>
-                  )}
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <InvitePicker
-                      answerId={current.id}
-                      invites={invites}
-                      guests={guests}
-                      current={inviteOf[current.id]}
-                      label={inviteOf[current.id] ? "Zmeniť pozvánku" : "Vybrať pozvánku"}
-                      variant={inviteOf[current.id] ? "ghost" : "outline"}
-                    />
-                    {!inviteOf[current.id] && (
-                      <Button type="button" variant="ghost" onClick={() => startInvite(current)}>
-                        <Icon name="mailAdd" data-icon="inline-start" />
-                        Nová pozvánka
-                      </Button>
-                    )}
-                  </div>
+                    </ol>
+                  </Detail>
+                )}
+                {current.attending && (
+                  <Detail label="Záujem o penzión">
+                    {current.stay ? STAY_LABEL[current.stay] : <span className="text-muted-foreground">{STAY_LABEL[""]}</span>}
+                  </Detail>
+                )}
+                <Detail label="Odkaz" className="whitespace-pre-line [overflow-wrap:anywhere]">
+                  {current.message || <span className="text-muted-foreground">Bez odkazu</span>}
                 </Detail>
-              )}
-              {current.updatedAt && current.updatedAt !== current.submittedAt && <Detail label="Upravené">{formatStamp(current.updatedAt)}</Detail>}
-            </DetailList>
-            <ActionBar>
-              <ActionBar.Danger>
-                <ConfirmDelete id={current.id} what={`odpoveď ${current.name}`} action={removeAnswer} initial={initialAdminState} onDone={close} />
-              </ActionBar.Danger>
-              <Button type="button" onClick={() => setEditing(true)}>
-                <Icon name="edit" data-icon="inline-start" />
-                Upraviť
-              </Button>
-            </ActionBar>
-          </div>
-        ) : null}
+                {invites.length > 0 && (
+                  <Detail label="Pozvánka">
+                    {inviteOf[current.id] ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          {inviteById.get(inviteOf[current.id])?.household}{" "}
+                          <span className="text-muted-foreground">({how[current.id] === "manual" ? "priradená ručne" : "podľa mena"})</span>
+                        </span>
+                        {how[current.id] === "manual" && <AssignInvite answerId={current.id} inviteId={null} label="Zrušiť priradenie" quiet />}
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">Nepriradená</span>
+                    )}
+                    {!inviteOf[current.id] && (suggestions[current.id]?.length ?? 0) > 0 && (
+                      <ul className="mt-2.5 flex flex-col gap-1.5" aria-label="Možné pozvánky">
+                        {suggestions[current.id].map((s) => {
+                          const inv = inviteById.get(s.inviteId);
+                          if (!inv) return null;
+                          return (
+                            <li
+                              key={s.inviteId}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-highlight px-3 py-2 ring-1 ring-border"
+                            >
+                              <span className="min-w-0">
+                                <strong className="font-semibold">{inv.household}</strong>
+                                <Sub>
+                                  {MATCH_LABEL[s.kind]}: {s.typed} ≈ {s.listed}
+                                  {guests.invites[s.inviteId]?.status === "waiting" ? " · zatiaľ bez odpovede" : " · už má odpoveď"}
+                                </Sub>
+                              </span>
+                              <AssignInvite
+                                answerId={current.id}
+                                inviteId={inv.id}
+                                label="Priradiť"
+                                hint={`k pozvánke ${inv.household}`}
+                                done={`Priradené k pozvánke ${inv.household}`}
+                              />
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      <InvitePicker
+                        answerId={current.id}
+                        invites={invites}
+                        guests={guests}
+                        current={inviteOf[current.id]}
+                        label={inviteOf[current.id] ? "Zmeniť pozvánku" : "Vybrať pozvánku"}
+                        variant={inviteOf[current.id] ? "ghost" : "outline"}
+                      />
+                      {!inviteOf[current.id] && (
+                        <Button type="button" variant="ghost" onClick={() => startInvite(current)}>
+                          <Icon name="mailAdd" data-icon="inline-start" />
+                          Nová pozvánka
+                        </Button>
+                      )}
+                    </div>
+                  </Detail>
+                )}
+                {current.updatedAt && current.updatedAt !== current.submittedAt && <Detail label="Upravené">{formatStamp(current.updatedAt)}</Detail>}
+                {/* The list shows this only as a dot with a hover title; here it's said in words. */}
+                {current.sheetPending && (
+                  <Detail label="Tabuľka Google">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span aria-hidden="true" className="size-2 rounded-full bg-waiting" />
+                      Čaká na zápis
+                    </span>
+                  </Detail>
+                )}
+              </DetailList>
+              <ActionBar>
+                <ActionBar.Danger>
+                  <ConfirmDelete id={current.id} what={`odpoveď ${current.name}`} action={removeAnswer} initial={initialAdminState} onDone={close} />
+                </ActionBar.Danger>
+                <Button type="button" onClick={() => setEditing(true)}>
+                  <Icon name="edit" data-icon="inline-start" />
+                  Upraviť
+                </Button>
+              </ActionBar>
+            </div>
+          ) : null}
+        </div>
       </Drawer>
     </>
   );

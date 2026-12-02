@@ -14,6 +14,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { ActionBar } from "./Drawer";
 import { Icon } from "./Icon";
+import { useDraft } from "./InviteForms";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
 
@@ -23,6 +24,8 @@ interface Props {
   /** The invite this answer is linked to now (by hand or by name). */
   inviteId?: string | null;
   onDone: () => void;
+  /** Unsaved edits, for the Drawer's `keep`; see `useDraft`. */
+  onDirty?: (dirty: boolean) => void;
 }
 
 let rowSeq = 0;
@@ -34,11 +37,25 @@ interface GuestRow {
 }
 const guestRow = (name = "", kid = false, diet = ""): GuestRow => ({ key: ++rowSeq, name, kid, diet });
 
+/** Enter in a short field moves on to the next field (the next guest's name) instead of saving the whole form. */
+export function nextField(e: React.KeyboardEvent<HTMLInputElement>) {
+  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+  e.preventDefault();
+  const fields = [...(e.currentTarget.form?.elements ?? [])].filter(
+    (f): f is HTMLElement => f instanceof HTMLElement && f.matches("input:not([type=hidden], [type=radio], :disabled), select, textarea"),
+  );
+  fields[fields.indexOf(e.currentTarget) + 1]?.focus();
+}
+
 /** Edit an answer, or add one received by phone or in person. */
-export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
+export function AnswerEditor({ answer, invites, inviteId, onDone, onDirty }: Props) {
+  const draft = useDraft(onDirty);
   const [state, action, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
     const result = await guard(() => saveAnswer(prev, form));
-    if (result.status === "saved") onDone();
+    if (result.status === "saved") {
+      draft.saved();
+      onDone();
+    }
     return result;
   }, initialAdminState);
   const p = answer ? `e-${answer.id}` : "new";
@@ -57,6 +74,7 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   const bad = (f: keyof AdminFormState["errors"]) => (state.errors[f] ? true : undefined);
 
   const set = (i: number, patch: Partial<GuestRow>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // Adding or removing a guest changes the draft without a change event.
   // The row to focus once the list has rendered (a new row, or the neighbour of a removed one).
   const focusAt = useRef<number | null>(null);
   const focusName = (i: number) => {
@@ -69,10 +87,12 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   }, [rows]);
   const add = () => {
     if (rows.length >= LIMITS.guestsMax) return;
+    draft.edit();
     setRows((all) => [...all, guestRow()]);
     focusName(rows.length);
   };
   const remove = (i: number) => {
+    draft.edit();
     setRows((all) => all.filter((_, j) => j !== i));
     focusName(i - 1);
   };
@@ -80,7 +100,7 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   const kids = rows.filter((r) => r.kid).length;
 
   return (
-    <form action={action} noValidate>
+    <form action={action} noValidate onChange={draft.edit}>
       <input type="hidden" name="id" value={answer?.id ?? ""} />
       <input type="hidden" name="updatedAt" value={answer?.updatedAt ?? ""} />
       <input type="hidden" name="guests" value={attending ? rows.length : ""} />
@@ -132,12 +152,15 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
                         name={i === 0 ? "name" : "party"}
                         required
                         autoComplete="off"
+                        autoCapitalize="words"
+                        enterKeyHint="next"
                         maxLength={LIMITS.name}
                         placeholder={i === 0 ? "napríklad Ján Novák" : "Meno a priezvisko"}
                         value={r.name}
                         onChange={(e) => set(i, { name: e.target.value })}
                         onKeyDown={(e) => {
-                          if (e.key !== "Enter" || e.nativeEvent.isComposing || !attending) return;
+                          if (!attending) return nextField(e);
+                          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
                           e.preventDefault();
                           if (i < rows.length - 1) list.current?.querySelectorAll<HTMLInputElement>("[data-guest-name]")[i + 1]?.focus();
                           else if (r.name.trim()) add();
@@ -170,10 +193,12 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
                         id={`${p}-${dietField}`}
                         name={dietField}
                         autoComplete="off"
+                        enterKeyHint="next"
                         maxLength={LIMITS.diet}
                         placeholder="Strava, alergie (nepovinné)"
                         value={r.diet}
                         onChange={(e) => set(i, { diet: e.target.value })}
+                        onKeyDown={nextField}
                         {...invalid(dietField)}
                       />
                     </div>
