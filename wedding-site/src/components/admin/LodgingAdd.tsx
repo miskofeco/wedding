@@ -7,6 +7,7 @@ import { LODGING_LIMITS, PLACE_LABEL, PLACES, type Place } from "@/lib/lodging";
 import { fold } from "@/lib/records";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Drawer } from "./Drawer";
@@ -124,15 +125,7 @@ function FromGuests({ candidates, onDone }: { candidates: Candidate[]; onDone: (
               <legend className="sr-only">{g.name}</legend>
               {g.items.length > 1 && (
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-[0.8125rem] font-semibold hover:bg-muted/70 md:min-h-9">
-                  <input
-                    type="checkbox"
-                    className="size-4.5"
-                    checked={all}
-                    ref={(el) => {
-                      if (el) el.indeterminate = some;
-                    }}
-                    onChange={(e) => toggle(keys, e.target.checked)}
-                  />
+                  <Checkbox className="size-4.5" checked={all ? true : some ? "indeterminate" : false} onCheckedChange={(v) => toggle(keys, v === true)} />
                   {g.name}
                   <span className="text-xs font-normal text-muted-foreground">celá domácnosť · {g.items.length}</span>
                 </label>
@@ -143,7 +136,7 @@ function FromGuests({ candidates, onDone }: { candidates: Candidate[]; onDone: (
                   className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-[0.8125rem] hover:bg-muted/70 data-[nested=true]:pl-8 md:min-h-9"
                   data-nested={g.items.length > 1}
                 >
-                  <input type="checkbox" className="size-4.5" checked={picked.has(c.key)} onChange={(e) => toggle([c.key], e.target.checked)} />
+                  <Checkbox className="size-4.5" checked={picked.has(c.key)} onCheckedChange={(v) => toggle([c.key], v === true)} />
                   <span className={g.items.length > 1 ? undefined : "font-semibold"}>{c.name}</span>
                   {c.kid && <Badge variant="info">dieťa</Badge>}
                 </label>
