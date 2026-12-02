@@ -10,6 +10,7 @@ const fakes = {
   "next/headers": new URL("./fakes/next-headers.ts", import.meta.url).href,
   "next/navigation": new URL("./fakes/next-navigation.ts", import.meta.url).href,
   "next/server": new URL("./fakes/next-server.ts", import.meta.url).href,
+  "next/cache": new URL("./fakes/next-cache.ts", import.meta.url).href,
 };
 const image = /\.(jpe?g|png|webp|avif)$/;
 

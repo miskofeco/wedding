@@ -323,6 +323,7 @@ export async function saveLodging(_prev: AdminFormState, form: FormData): Promis
   const matched = matchRows(people, l.data);
   const person = new Map(people.map((p) => [personKey(p), p]));
   const row = new Map(l.data.map((r) => [r.id, r]));
+  const current = new Set([...matched.values()].map((r) => r.id));
 
   const writes: LodgingWrite[] = [];
   for (const t of targets) {
@@ -338,8 +339,10 @@ export async function saveLodging(_prev: AdminFormState, form: FormData): Promis
     } else {
       const r = row.get(t);
       if (!r) continue;
-      // Someone typed in by name has no RSVP to fall back on: removing them deletes the row.
-      writes.push(op === "remove" && !r.answerId ? { kind: "delete", id: r.id } : { kind: "update", id: r.id, fields });
+      // Removing someone typed in by name, or a decision about someone no longer coming, deletes
+      // the row: a kept „removed“ row would hide that guest if they later answer again.
+      const gone = op === "remove" && (!r.answerId || !current.has(r.id));
+      writes.push(gone ? { kind: "delete", id: r.id } : { kind: "update", id: r.id, fields });
     }
   }
   if (!writes.length) return fail(storeMessage.not_found);

@@ -228,8 +228,10 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
   })();
 
   const openKey = (k: string) => `${groupBy}:${k}`;
-  // A search opens every group it finds someone in, so a match is never hidden.
-  const isOpen = (k: string) => groupBy === "none" || q !== "" || expanded.has(openKey(k));
+  // A search or a filter opens every group it finds someone in, so a match is never hidden
+  // (the overview's „Bez miesta“ link lands on the people, not on closed headings).
+  const narrowed = q !== "" || filter !== "all";
+  const isOpen = (k: string) => groupBy === "none" || narrowed || expanded.has(openKey(k));
   const allOpen = groups.every((g) => isOpen(g.key));
   const toggle = (k: string) =>
     setExpanded((s) => {
@@ -282,7 +284,7 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
         </Toolbar>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <FilterChips label="Filtrovať ubytovaných" value={filter} onChange={setFilter} options={chips} />
-          {groupBy !== "none" && groups.length > 0 && q === "" && (
+          {groupBy !== "none" && groups.length > 0 && !narrowed && (
             <Button type="button" variant="ghost" size="sm" onClick={() => setAll(!allOpen)} className="adm-press text-muted-foreground max-md:min-h-11">
               <Icon name="unfold" data-icon="inline-start" />
               {allOpen ? "Zbaliť všetky" : "Rozbaliť všetky"}
@@ -357,7 +359,7 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
                             type="button"
                             aria-expanded={open}
                             onClick={() => toggle(g.key)}
-                            disabled={q !== ""}
+                            disabled={narrowed}
                             className="adm-press -ml-1.5 flex min-h-9 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent max-md:min-h-11"
                           >
                             <Icon
@@ -381,7 +383,7 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
                           </button>
                           {/* A household's controls: the same choice for everyone in it at once, open or not. */}
                           {groupBy === "household" && (many || !open) && (
-                            <span className="adm-noprint flex w-full flex-wrap items-center gap-2 md:w-auto">
+                            <span className={cn("adm-noprint flex w-full flex-wrap items-center gap-2 md:w-auto", !open && "max-md:hidden")}>
                               <span className={cn("text-xs text-muted-foreground max-md:w-full", !many && "invisible max-md:hidden")}>Všetkým:</span>
                               <PlaceSelect
                                 key={`gp-${g.key}-${place ?? "mixed"}-${reset}`}
