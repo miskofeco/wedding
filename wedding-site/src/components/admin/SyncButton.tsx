@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { syncSheet } from "@/app/admin/actions";
 import { cn } from "cn";
@@ -12,6 +12,12 @@ import { Icon } from "./Icon";
 export function SyncButton({ configured, pending, url, compact }: { configured: boolean; pending: number; url: string | null; compact?: boolean }) {
   const [busy, start] = useTransition();
   const [note, setNote] = useState<string | null>(null);
+  // On phones the result shows as a toast above the tab bar for a few seconds.
+  useEffect(() => {
+    if (!compact || !note) return;
+    const t = setTimeout(() => setNote(null), 4000);
+    return () => clearTimeout(t);
+  }, [compact, note]);
   const sync = () =>
     start(async () => {
       try {
@@ -35,25 +41,29 @@ export function SyncButton({ configured, pending, url, compact }: { configured: 
   }
 
   if (compact) {
-    return pending > 0 ? (
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        className="relative text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-        disabled={busy}
-        onClick={sync}
-        aria-label={`Synchronizovať tabuľku Google (${pending})`}
-      >
-        <Icon name="sync" className={busy ? "adm-spin" : undefined} />
-        <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-sidebar-ring" />
-        {note && (
-          <span className="sr-only" role="status">
-            {note}
-          </span>
+    return (
+      <>
+        {pending > 0 && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="relative text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            disabled={busy}
+            onClick={sync}
+            aria-label={`Synchronizovať tabuľku Google (${pending})`}
+          >
+            <Icon name="sync" className={busy ? "adm-spin" : undefined} />
+            <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-sidebar-ring" />
+          </Button>
         )}
-      </Button>
-    ) : null;
+        {note && (
+          <p role="status" className="adm-toast">
+            {note}
+          </p>
+        )}
+      </>
+    );
   }
 
   return (

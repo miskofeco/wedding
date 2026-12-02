@@ -10,6 +10,12 @@
 @source "../components/admin";
 @source "../components/ui";
 
+/* Phone-only rules that must not leak onto paper (an A4 page is ~700px wide, so
+   `max-md:` alone also matches print). Use `phone:` for layout that only phones get. */
+@custom-variant phone (@media screen and (width < 48rem));
+/* Any touch screen, phones in landscape included. */
+@custom-variant touch (@media (pointer: coarse));
+
 @theme inline {
   --font-sans: var(--font-text);
   --font-heading: var(--font-display);
@@ -127,6 +133,28 @@
   --place-hlinne: #3e6ca8; /* the Topľa valley, dove blue deepened */
   --place-zlatnik: #c47a2a; /* the barn's wood */
   --place-other: #a44d70;
+
+  /* ---- phone app chrome ----
+     The top bar and tab bar heights without their safe-area padding; everything
+     that must clear them (page padding, anchors, toasts, sheets) adds the inset. */
+  --adm-topbar-h: 3.5rem;
+  --adm-tabbar-h: 3.75rem;
+  --adm-safe-top: env(safe-area-inset-top, 0px);
+  --adm-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --adm-safe-left: env(safe-area-inset-left, 0px);
+  --adm-safe-right: env(safe-area-inset-right, 0px);
+  /* The open on-screen keyboard (AdminChrome sets it from visualViewport; 0 when closed). */
+  --adm-kb: 0px;
+
+  /* ---- motion tokens: one rhythm for the whole admin ----
+     Arrivals decelerate, exits accelerate and run shorter. */
+  --adm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --adm-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --adm-ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --adm-dur-tap: 120ms;
+  --adm-dur-state: 200ms;
+  --adm-dur-enter: 280ms;
+  --adm-dur-exit: 180ms;
 }
 
 /* The guest site's base.css loads on every page and is unlayered, so it would beat
@@ -135,6 +163,9 @@
 /* Installed as an app: whatever iOS paints outside the page (past an overscroll, around the
    home indicator) takes the ink of the top bar and tab bar instead of the page background. */
 @media (display-mode: standalone) { html { background: var(--sidebar); } }
+/* Anchors (#kuchyna, #uninvited-h) land below the sticky phone top bar, not the guest nav's 68px. */
+html:has(.adm) { scroll-padding-top: calc(var(--adm-topbar-h) + var(--adm-safe-top) + 12px); scroll-padding-bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 12px); }
+@media (min-width: 64rem) { html:has(.adm) { scroll-padding-top: 24px; scroll-padding-bottom: 24px; } }
 html body { margin: revert-layer; background: revert-layer; color: revert-layer; font: revert-layer; line-height: revert-layer; }
 html :is(h1, h2, h3) { font: revert-layer; letter-spacing: revert-layer; line-height: revert-layer; margin: revert-layer; text-wrap: revert-layer; }
 html :is(img, svg) { display: revert-layer; max-width: revert-layer; }
@@ -150,6 +181,14 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm { scrollbar-color: var(--input) transparent; accent-color: var(--coming); }
   /* Links, summaries and plain buttons without a ring of their own. */
   a:focus-visible, button:not([data-slot]):focus-visible { @apply rounded-sm outline-2 outline-offset-2 outline-ring; }
+
+  /* Touch: our own pressed states replace iOS's grey tap flash, a double tap never
+     zooms, and a long press on the app's chrome doesn't open the link preview. */
+  :is(.adm, .adm-login, [data-slot="dialog-content"], [data-slot="sheet-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"]) {
+    -webkit-tap-highlight-color: transparent;
+    & :is(a, button, summary, label, select, [role="button"], [role="tab"], [role="menuitem"], [data-slot="input"], [data-slot="textarea"]) { touch-action: manipulation; }
+  }
+  :is(.adm-tabbar, .adm-mobilebar, .adm-press, [data-slot="button"]) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
 
 /* ---- pieces shadcn has no component for ---- */
@@ -176,15 +215,77 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm-bar > span { transform-origin: left center; animation: adm-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 50ms); }
   @keyframes adm-grow { from { transform: scaleX(0); } }
 
-  /* Arriving on a page: a short settle, so a tab change reads as a change of place. */
-  .adm-page { animation: adm-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-  @keyframes adm-enter { from { opacity: 0.4; transform: translateY(6px); } }
+  /* Arriving on a page: a short settle, so a tab change reads as a change of place.
+     It follows a skeleton most of the time, so it only fades and lifts 4px: the
+     skeleton already held the layout. */
+  .adm-page { animation: adm-enter var(--adm-dur-enter) var(--adm-ease-out) both; }
+  @keyframes adm-enter { from { opacity: 0; transform: translateY(4px); } }
+
+  /* A list arriving: its first rows rise one after another, the rest come with the eighth.
+     Put `adm-rise` on the list; each child takes its place from the order. */
+  .adm-rise > * { animation: adm-rise 320ms var(--adm-ease-out) both; }
+  .adm-rise > :nth-child(2) { animation-delay: 30ms; }
+  .adm-rise > :nth-child(3) { animation-delay: 60ms; }
+  .adm-rise > :nth-child(4) { animation-delay: 90ms; }
+  .adm-rise > :nth-child(5) { animation-delay: 120ms; }
+  .adm-rise > :nth-child(6) { animation-delay: 150ms; }
+  .adm-rise > :nth-child(7) { animation-delay: 180ms; }
+  .adm-rise > :nth-child(n + 8) { animation-delay: 210ms; }
+  @keyframes adm-rise { from { opacity: 0; transform: translateY(8px); } }
+
+  /* A count that changed: the badge pops once (it's keyed by its number). */
+  .adm-pop { animation: adm-pop 260ms var(--adm-ease-spring) both; }
+  @keyframes adm-pop { from { transform: scale(0.6); opacity: 0; } }
+
+  /* Something that arrives late (a badge, the sync dot) fades in instead of popping in. */
+  .adm-fade { animation: adm-fade var(--adm-dur-state) var(--adm-ease-out) both; }
+  @keyframes adm-fade { from { opacity: 0; } }
+
+  /* Skeletons: calm placeholders in the paper tone that breathe, shown only if loading
+     takes longer than a blink (the 120ms delay stops a flash on a fast connection). */
+  .adm-skel { animation: adm-fade 200ms var(--adm-ease-out) 120ms both; }
+  .adm-bone { display: block; border-radius: var(--radius-sm); background: var(--muted); animation: adm-breathe 1.6s ease-in-out infinite; }
+  .adm-bone--ink { background: var(--sidebar-accent); }
+  @keyframes adm-breathe { 50% { opacity: 0.55; } }
+
+  /* Tapping a tab whose page isn't ready yet: its pill glows softly until it is. */
+  .adm-tab-pending { animation: adm-breathe 1s ease-in-out infinite; }
+
+  /* The active tab's pill grows out of its icon when the tab becomes active. */
+  [aria-current="page"] > .adm-tab-pill, [data-current] > .adm-tab-pill { animation: adm-pill var(--adm-dur-enter) var(--adm-ease-spring) both; }
+  @keyframes adm-pill { from { transform: scaleX(0.55); opacity: 0.4; } }
+
+  /* A short message above the tab bar (sync result, refresh). */
+  .adm-toast {
+    position: fixed; z-index: 40; left: 50%; bottom: calc(var(--adm-tabbar-h) + var(--adm-safe-bottom) + 0.75rem);
+    translate: -50% 0; max-width: calc(100vw - 2rem); padding: 0.625rem 1rem; border-radius: 999px;
+    background: var(--foreground); color: var(--background); font-size: 0.8125rem; font-weight: 500;
+    box-shadow: 0 8px 24px -8px rgb(17 17 17 / 0.35);
+    animation: adm-toast var(--adm-dur-enter) var(--adm-ease-out) both;
+  }
+  @media (min-width: 64rem) { .adm-toast { bottom: 1.5rem; } }
+  @keyframes adm-toast { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
+
+  /* Collapsible content opening: grid rows 0fr → 1fr (iOS has no interpolate-size yet). */
+  .adm-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--adm-dur-state) var(--adm-ease-out); }
+  .adm-collapse[data-state="closed"], .adm-collapse[hidden] { grid-template-rows: 0fr; }
+  .adm-collapse > * { min-height: 0; overflow: hidden; }
+
+  /* The sheet's grabber: a pill to swipe it down (phones only). */
+  .adm-grabber { position: absolute; top: 0; left: 0; right: 0; z-index: 1; display: grid; place-items: center; height: 1.25rem; touch-action: none; cursor: grab; }
+  .adm-grabber::before { content: ""; width: 2.25rem; height: 0.3125rem; border-radius: 999px; background: var(--input); }
 
   /* Press feedback on every button and tappable row. */
   :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], .adm-press) { transition-property: color, background-color, box-shadow, transform; transition-duration: 160ms; }
   :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], .adm-press):active:not(:disabled) { transform: scale(0.97); }
+  /* A tappable card or row: a quicker, smaller press and a darker tone. */
+  .adm-press-row { transition: transform var(--adm-dur-tap) var(--adm-ease-out), background-color var(--adm-dur-state) ease; }
+  .adm-press-row:active { transform: scale(0.985); }
 
 }
+
+/* The on-screen keyboard is open: the tab bar would float above it and cover the field. */
+html[data-kb] .adm-tabbar { display: none; }
 
 /* Adult / child pick, shared with the guest form, drawn here like a small toggle group.
    Unlayered: the guest site's own .kidpick rules are unlayered too, so these must outrank them. */
@@ -199,20 +300,28 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 /* iOS Safari can zoom when a field's text is smaller than 16px.
    Include the standalone login, portaled sheets and wide touch screens. */
 @media (width < 48rem), (any-pointer: coarse) {
-  :is(.adm-login, .adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) {
+  :is(.adm-login, .adm, [data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"]) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) {
     font-size: max(16px, 1rem);
   }
   .adm-login :is([data-slot="input"], [data-slot="button"]) { min-height: 44px; }
 }
 
-/* ---- phones ---- */
-@media screen and (max-width: 767px) {
-  /* 44px taps. Mira is sized for a mouse. */
-  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"], .adm-seg__opt, .kidpick__opt),
+/* ---- touch: phones, and any touch screen (an iPhone in landscape is 812–932px wide) ---- */
+@media (max-width: 767px), (pointer: coarse) {
+  /* 44px taps. Mira is sized for a mouse. Popovers and menus are portaled outside .adm, so they're named too. */
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="popover-content"]) :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"], .adm-seg__opt, .kidpick__opt),
   .adm [data-slot="input-group"] { min-height: 44px; }
-  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"][data-size^="icon"] { min-width: 44px; }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="popover-content"]) [data-slot="button"][data-size^="icon"] { min-width: 44px; }
+  [data-slot="dropdown-menu-item"] { min-height: 44px; }
+  /* Checkboxes keep their 16px look and get a 44px hit area around them. */
+  :is(.adm, [data-slot="dialog-content"], [data-slot="popover-content"]) [data-slot="checkbox"] { position: relative; }
+  :is(.adm, [data-slot="dialog-content"], [data-slot="popover-content"]) [data-slot="checkbox"]::after { content: ""; position: absolute; inset: -14px; }
   /* The taller tap area would push a card's corner link below its title line; centre it on that line instead. */
   .adm [data-slot="card-action"]:has(> [data-slot="button"]) { margin-block: calc((1.25rem - 44px) / 2); }
+}
+
+/* ---- phones ---- */
+@media screen and (max-width: 767px) {
   /* Tables become cards: one row = one card, labels from data-label. */
   .adm-table [data-slot="table-container"] { overflow: visible; }
   .adm-table table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -222,6 +331,8 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   /* Inside a titled card the row cards sit on the paper tone instead of white on white. */
   [data-slot="card"] .adm-table { padding-inline: 12px; }
   [data-slot="card"] .adm-table tbody tr { background: var(--background); box-shadow: none; }
+  /* A row that needs care (an allergy) keeps its tint as a card. */
+  .adm-table tbody tr[data-alert], [data-slot="card"] .adm-table tbody tr[data-alert] { background: color-mix(in srgb, var(--declined-soft) 55%, var(--background)); }
   .adm-table :is(th, td) { padding: 0; border: 0; min-width: 0; white-space: normal; text-align: left; }
   .adm-table tbody th { grid-column: 1 / -1; font-size: 0.875rem; }
   .adm-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 0.6875rem; font-weight: 600; color: var(--muted-foreground); }
@@ -232,15 +343,20 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm-table tbody tr[data-group] td:not([data-label]) { display: block; padding: 0 !important; }
 }
 
+/* Reduced motion: nothing travels or scales; colour and opacity changes that confirm
+   an action stay, so a tap still visibly does something. */
 @media (prefers-reduced-motion: reduce) {
-  .adm-spin, .adm-bar > span, .adm-page { animation: none; }
-  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], .adm-press):active { transform: none; }
-  :is([data-slot="sheet-content"], [data-slot="dialog-content"]), [data-slot="sheet-overlay"], [data-slot="dialog-overlay"] { animation-duration: 1ms !important; }
+  .adm-spin, .adm-bar > span, .adm-page, .adm-rise > *, .adm-pop, .adm-tab-pending, .adm-bone, [aria-current="page"] > .adm-tab-pill, [data-current] > .adm-tab-pill { animation: none; }
+  .adm-toast { animation-name: adm-fade; }
+  .adm-collapse { transition: none; }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], .adm-press, .adm-press-row):active { transform: none; }
+  :is([data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="tooltip-content"]), [data-slot="sheet-overlay"], [data-slot="dialog-overlay"] { animation-duration: 1ms !important; }
+  .adm [data-slot="progress-indicator"] { transition: none !important; }
 }
 
 /* ---- print: the people and kitchen lists on paper ---- */
 @media print {
-  .adm-noprint, [data-slot="sidebar"], .adm-mobilebar, .adm-tabbar, [data-slot="alert"] { display: none !important; }
+  .adm-noprint, [data-slot="sidebar"], .adm-mobilebar, .adm-tabbar, .adm-toast, [data-slot="alert"] { display: none !important; }
   .adm, .adm main { display: block; background: none; padding: 0; max-width: none; }
   .adm [data-slot="card"] { box-shadow: none; padding-left: 0; padding-right: 0; break-inside: auto; }
   .adm [data-slot="card"] > * { padding-left: 0; padding-right: 0; }

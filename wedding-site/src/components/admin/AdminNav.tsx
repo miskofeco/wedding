@@ -1,32 +1,38 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Suspense, use, useState } from "react";
+import Link, { useLinkStatus } from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "cn";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Icon, type IconName } from "./Icon";
+import { useReducedMotion } from "./motion";
 
-const items: { href: string; label: string; short: string; icon: IconName }[] = [
+// „Web“ opens its first part directly: /admin/obsah only redirects there, a round trip for nothing.
+const items: { href: string; match?: string; label: string; short: string; icon: IconName }[] = [
   { href: "/admin", label: "Prehľad", short: "Prehľad", icon: "overview" },
   { href: "/admin/odpovede", label: "Odpovede", short: "Odpovede", icon: "answers" },
   { href: "/admin/pozvani", label: "Pozvaní", short: "Pozvaní", icon: "invites" },
   { href: "/admin/zoznam", label: "Hostia", short: "Hostia", icon: "people" },
   { href: "/admin/ubytovanie", label: "Ubytovanie", short: "Ubytovanie", icon: "bed" },
-  { href: "/admin/obsah", label: "Obsah webu", short: "Web", icon: "content" },
+  { href: "/admin/obsah/program", match: "/admin/obsah", label: "Obsah webu", short: "Web", icon: "content" },
   { href: "/admin/aktivita", label: "Aktivita", short: "Aktivita", icon: "clock" },
 ];
 
 function useCurrent() {
   const path = usePathname();
-  return (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
+  return (it: (typeof items)[number]) => (it.href === "/admin" ? path === "/admin" : path.startsWith(it.match ?? it.href));
 }
 
 /** A count next to a nav item, with the unit screen readers say after it („17 odpovedí“). */
 export type NavBadges = Record<string, { n: number; unit: string }>;
 
+/** The counts arrive after the shell has painted (they need the whole guest list). */
+export type NavBadgesPromise = Promise<NavBadges>;
+
 /** Section links in the desktop sidebar. */
-export function AdminNav({ badges }: { badges: NavBadges }) {
+export function AdminNav({ badges }: { badges: NavBadgesPromise }) {
   const current = useCurrent();
   return (
     <SidebarGroup>
@@ -37,20 +43,17 @@ export function AdminNav({ badges }: { badges: NavBadges }) {
               <SidebarMenuItem key={it.href}>
                 <SidebarMenuButton
                   asChild
-                  isActive={current(it.href)}
+                  isActive={current(it)}
                   className="h-10 gap-2.5 px-3 text-[0.8125rem] transition-colors duration-150 data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-accent-foreground data-active:[&>svg]:text-sidebar-ring"
                 >
-                  <Link href={it.href} aria-current={current(it.href) ? "page" : undefined}>
+                  <Link href={it.href} aria-current={current(it) ? "page" : undefined}>
                     <Icon name={it.icon} />
                     <span>{it.label}</span>
                   </Link>
                 </SidebarMenuButton>
-                {badges[it.href]?.n ? (
-                  <SidebarMenuBadge className="rounded-full peer-data-[size=default]/menu-button:top-2.5 bg-sidebar-accent px-1.5 text-sidebar-accent-foreground tabular-nums peer-data-active/menu-button:bg-sidebar-ring peer-data-active/menu-button:text-primary">
-                    {badges[it.href].n}
-                    <span className="sr-only"> {badges[it.href].unit}</span>
-                  </SidebarMenuBadge>
-                ) : null}
+                <Suspense fallback={null}>
+                  <SidebarCount badges={badges} href={it.href} />
+                </Suspense>
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
@@ -60,81 +63,156 @@ export function AdminNav({ badges }: { badges: NavBadges }) {
   );
 }
 
-/** Tabs shown directly in the phone tab bar; the rest sit behind „Viac“. */
-const TABS = 3;
-
-const tabCls = (on: boolean) =>
-  cn(
-    "group/tab relative flex min-h-13 w-full flex-col items-center justify-center gap-1 rounded-md px-0.5 text-[0.6875rem] font-medium text-sidebar-foreground transition-colors duration-150 hover:text-sidebar-accent-foreground focus-visible:outline-sidebar-ring",
-    on && "font-semibold text-sidebar-accent-foreground",
+function SidebarCount({ badges, href }: { badges: NavBadgesPromise; href: string }) {
+  const b = use(badges)[href];
+  if (!b?.n) return null;
+  return (
+    <SidebarMenuBadge className="adm-fade rounded-full peer-data-[size=default]/menu-button:top-2.5 bg-sidebar-accent px-1.5 text-sidebar-accent-foreground tabular-nums peer-data-active/menu-button:bg-sidebar-ring peer-data-active/menu-button:text-primary">
+      {b.n}
+      <span className="sr-only"> {b.unit}</span>
+    </SidebarMenuBadge>
   );
+}
 
-function TabIcon({ name, on }: { name: IconName; on: boolean }) {
+/**
+ * Tabs shown directly in the phone tab bar; the rest sit behind „Viac“. Four plus
+ * „Viac“ is the most a phone bar holds with readable labels (HIG: five or fewer).
+ */
+const TABS = 4;
+
+const tabCls =
+  "group/tab relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[0.6875rem] leading-tight font-medium text-sidebar-foreground transition-colors duration-150 hover:text-sidebar-accent-foreground focus-visible:outline-sidebar-ring aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground data-current:font-semibold data-current:text-sidebar-accent-foreground";
+
+/** The pill behind a tab's icon: butter on the open section, a soft breath while its page loads. */
+function TabPill({ name }: { name: IconName }) {
+  const { pending } = useLinkStatus();
   return (
     <span
       className={cn(
-        "adm-press grid h-7 w-12 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover/tab:bg-sidebar-accent",
-        on && "bg-sidebar-ring text-primary group-hover/tab:bg-sidebar-ring",
+        "adm-press adm-tab-pill grid h-8 w-14 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover/tab:bg-sidebar-accent",
+        "group-aria-[current=page]/tab:bg-sidebar-ring group-aria-[current=page]/tab:text-primary group-data-current/tab:bg-sidebar-ring group-data-current/tab:text-primary",
+        pending && "adm-tab-pending bg-sidebar-accent",
       )}
     >
-      <Icon name={name} />
+      <Icon name={name} size={22} />
     </span>
   );
 }
 
-/** The main sections as a bottom tab bar on phones and tablets; the others open from „Viac“. */
-export function AdminTabBar({ badges }: { badges: NavBadges }) {
+function TabCount({ badges, href }: { badges: NavBadgesPromise; href: string }) {
+  const b = use(badges)[href];
+  if (!b?.n) return null;
+  return (
+    // Keyed by the number, so a new answer pops the badge once.
+    <span
+      key={b.n}
+      className="adm-pop absolute top-0 left-[calc(50%+0.625rem)] min-w-5 rounded-full bg-sidebar-primary px-1 text-center text-[0.6875rem] leading-5 font-semibold text-primary tabular-nums ring-2 ring-sidebar"
+    >
+      {b.n}
+      <span className="sr-only"> {b.unit}</span>
+    </span>
+  );
+}
+
+/**
+ * The main sections as a bottom tab bar on phones and tablets. Tapping the open tab
+ * again scrolls to the top and fetches fresh data, as native tab bars do. „Viac“
+ * opens a bottom sheet with the other sections and the account.
+ */
+export function AdminTabBar({ badges, account }: { badges: NavBadgesPromise; account: React.ReactNode }) {
   const current = useCurrent();
+  const router = useRouter();
+  const reduced = useReducedMotion();
+  const [moreOpen, setMoreOpen] = useState(false);
   const more = items.slice(TABS);
-  const inMore = more.find((it) => current(it.href));
+  const inMore = more.find((it) => current(it));
+
+  const again = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    router.refresh();
+  };
+
   return (
     <nav
       aria-label="Sekcie"
-      className="adm-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-sidebar-border bg-sidebar px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] lg:hidden"
+      className="adm-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-sidebar-border bg-sidebar pt-1 pr-[max(0.375rem,var(--adm-safe-right))] pb-[max(0.375rem,var(--adm-safe-bottom))] pl-[max(0.375rem,var(--adm-safe-left))] lg:hidden"
     >
-      <ul className="grid auto-cols-fr grid-flow-col gap-1">
+      <ul className="mx-auto grid max-w-xl auto-cols-fr grid-flow-col gap-1">
         {items.slice(0, TABS).map((it) => {
-          const on = current(it.href);
+          const on = current(it);
           return (
             <li key={it.href}>
-              <Link href={it.href} aria-current={on ? "page" : undefined} className={tabCls(on)}>
-                <TabIcon name={it.icon} on={on} />
+              <Link href={it.href} aria-current={on ? "page" : undefined} className={tabCls} onClick={on ? again : undefined}>
+                <TabPill name={it.icon} />
                 {it.short}
-                {badges[it.href]?.n ? (
-                  <span className="absolute top-0.5 left-[calc(50%+0.625rem)] min-w-4.5 rounded-full bg-sidebar-primary px-1 text-center text-[0.625rem] leading-4 font-semibold text-primary ring-2 ring-sidebar">
-                    {badges[it.href].n}
-                    <span className="sr-only"> {badges[it.href].unit}</span>
-                  </span>
-                ) : null}
+                <Suspense fallback={null}>
+                  <TabCount badges={badges} href={it.href} />
+                </Suspense>
               </Link>
             </li>
           );
         })}
         <li>
-          <DropdownMenu>
-            <DropdownMenuTrigger className={tabCls(!!inMore)}>
+          <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
+            <DialogTrigger className={tabCls} data-current={inMore ? "" : undefined}>
               {/* On one of its pages the tab names that page, so the bar still says where you are. */}
-              <TabIcon name={inMore?.icon ?? "menu"} on={!!inMore} />
+              <span
+                className={cn(
+                  "adm-press adm-tab-pill grid h-8 w-14 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover/tab:bg-sidebar-accent",
+                  inMore && "bg-sidebar-ring text-primary group-hover/tab:bg-sidebar-ring",
+                )}
+              >
+                <Icon name={inMore?.icon ?? "menu"} size={22} />
+              </span>
               {inMore?.short ?? "Viac"}
               {inMore && <span className="sr-only">, ďalšie sekcie</span>}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="end" sideOffset={8} className="w-52">
-              {more.map((it) => {
-                const on = current(it.href);
-                return (
-                  <DropdownMenuItem key={it.href} asChild className={cn("min-h-11 gap-2.5 text-[0.8125rem]", on && "font-semibold")}>
-                    <Link href={it.href} aria-current={on ? "page" : undefined}>
-                      <Icon name={it.icon} className="size-5!" />
-                      {it.label}
-                      {on && <Icon name="check" className="ml-auto" />}
-                    </Link>
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </DialogTrigger>
+            <DialogContent className="md:max-w-md">
+              <div className="flex flex-col gap-1 px-5 pt-6 pb-[max(1.25rem,var(--adm-safe-bottom))] md:px-6 md:pt-6 md:pb-6">
+                <DialogTitle className="font-heading text-xl font-semibold tracking-tight">Viac</DialogTitle>
+                <DialogDescription className="sr-only">Ďalšie sekcie a účet</DialogDescription>
+                <ul className="adm-rise mt-3 flex flex-col overflow-hidden rounded-xl bg-background">
+                  {more.map((it) => {
+                    const on = current(it);
+                    return (
+                      <li key={it.href} className="border-b border-border/70 last:border-0">
+                        <Link
+                          href={it.href}
+                          aria-current={on ? "page" : undefined}
+                          onClick={() => setMoreOpen(false)}
+                          className="adm-press-row flex min-h-13 items-center gap-3 px-4 text-[0.9375rem] font-medium active:bg-muted aria-[current=page]:font-semibold"
+                        >
+                          <span aria-hidden="true" className={cn("grid size-8 place-items-center rounded-lg bg-card text-muted-foreground", on && "bg-sidebar-ring text-primary")}>
+                            <Icon name={it.icon} size={18} />
+                          </span>
+                          <span className="flex-1">{it.label}</span>
+                          <Suspense fallback={null}>
+                            <MoreCount badges={badges} href={it.href} />
+                          </Suspense>
+                          <Icon name={on ? "check" : "chevron"} size={18} className="text-muted-foreground" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {account}
+              </div>
+            </DialogContent>
+          </Dialog>
         </li>
       </ul>
     </nav>
+  );
+}
+
+function MoreCount({ badges, href }: { badges: NavBadgesPromise; href: string }) {
+  const b = use(badges)[href];
+  if (!b?.n) return null;
+  return (
+    <span className="rounded-full bg-muted px-2 text-xs leading-6 font-semibold tabular-nums">
+      {b.n}
+      <span className="sr-only"> {b.unit}</span>
+    </span>
   );
 }

@@ -11,15 +11,20 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, Dia
  * control that opened it. Focus starts on the title, not the first field, so a
  * phone doesn't open its keyboard and nothing shows a ring the person didn't ask
  * for. Put the panel's buttons in an `ActionBar` as its last child: it sticks to
- * the bottom edge while the content scrolls.
+ * the bottom edge while the content scrolls. On phones it has a grabber and closes
+ * with a swipe down. Pass `keep` while a form inside has unsaved changes: a stray
+ * tap above the sheet, a swipe or Escape then leaves it open, and only the X (or the
+ * form's own Zrušiť) closes it, so a draft is never thrown away by accident.
  */
 export function Drawer({
   open,
   onClose,
   title,
   sub,
+  keep,
   children,
 }: {
+  keep?: boolean;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -30,6 +35,9 @@ export function Drawer({
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
+        data-locked={keep ? "" : undefined}
+        onInteractOutside={(e) => keep && e.preventDefault()}
+        onEscapeKeyDown={(e) => keep && e.preventDefault()}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           titleRef.current?.focus({ preventScroll: true });
@@ -46,7 +54,7 @@ export function Drawer({
           </DialogTitle>
           {sub && <DialogDescription className="text-[0.8125rem]">{sub}</DialogDescription>}
         </DialogHeader>
-        <DialogBody className="pt-5 pb-6">{children}</DialogBody>
+        <DialogBody className="pt-5">{children}</DialogBody>
       </DialogContent>
     </Dialog>
   );

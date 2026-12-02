@@ -27,16 +27,21 @@ export function Notice({ tone = "warn", className, children }: { tone?: "warn" |
   );
 }
 
+/**
+ * The page column: the same width and rhythm on every page, clear of the landscape
+ * notch at the sides and of the tab bar (plus the home indicator) at the bottom.
+ * Shared with the loading skeletons, so a skeleton and its page line up exactly.
+ */
+export const pageColumn = (narrow?: boolean) =>
+  cn(
+    "mx-auto flex w-full flex-col gap-4 pt-6 pr-[max(1rem,var(--adm-safe-right))] pb-[calc(var(--adm-tabbar-h)+var(--adm-safe-bottom)+2.5rem)] pl-[max(1rem,var(--adm-safe-left))] md:gap-5 md:pt-10 md:pr-[max(2rem,var(--adm-safe-right))] md:pl-[max(2rem,var(--adm-safe-left))] lg:pb-16",
+    narrow ? "max-w-5xl" : "max-w-7xl",
+  );
+
 /** The page body: one column of cards, the same width and rhythm on every page. */
 export function Page({ narrow, className, children }: { narrow?: boolean; className?: string; children: React.ReactNode }) {
   return (
-    <main
-      className={cn(
-        "adm-page mx-auto flex w-full flex-col gap-4 px-4 pt-6 pb-32 md:gap-5 md:px-8 md:pt-10 lg:pb-16",
-        narrow ? "max-w-5xl" : "max-w-7xl",
-        className,
-      )}
-    >
+    <main className={cn("adm-page", pageColumn(narrow), className)}>
       {children}
     </main>
   );
