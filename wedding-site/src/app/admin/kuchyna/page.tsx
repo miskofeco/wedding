@@ -196,7 +196,10 @@ export default async function KitchenReport() {
                             <h3 id={`r-${sec.id}`} className={cn("flex items-center gap-[1.5mm] text-[9pt] font-semibold phone:flex-wrap phone:text-sm", sec.id === "alert" && "text-destructive")}>
                               {sec.id === "alert" && <Icon name="warning" size={14} />}
                               {sec.title} <span className="font-normal text-muted-foreground tabular-nums">· {sec.rows.length}</span>
-                              {sec.note && <span className="font-normal text-muted-foreground phone:basis-full phone:text-xs">· {sec.note}</span>}
+                              {sec.note && <span className="font-normal text-muted-foreground phone:basis-full phone:text-xs">
+                                <span className="phone:hidden">· </span>
+                                {sec.note}
+                              </span>}
                             </h3>
                           </th>
                         </tr>
