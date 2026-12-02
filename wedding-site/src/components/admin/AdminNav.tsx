@@ -10,7 +10,7 @@ const items: { href: string; label: string; short: string; icon: IconName }[] = 
   { href: "/admin", label: "Prehľad", short: "Prehľad", icon: "overview" },
   { href: "/admin/odpovede", label: "Odpovede", short: "Odpovede", icon: "answers" },
   { href: "/admin/pozvani", label: "Pozvaní", short: "Pozvaní", icon: "invites" },
-  { href: "/admin/zoznam", label: "Hostia a kuchyňa", short: "Hostia", icon: "people" },
+  { href: "/admin/zoznam", label: "Hostia", short: "Hostia", icon: "people" },
   { href: "/admin/obsah", label: "Obsah webu", short: "Web", icon: "content" },
 ];
 
