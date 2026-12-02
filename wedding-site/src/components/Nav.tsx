@@ -3,6 +3,8 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { art } from "@/lib/art";
+import { Tint } from "./Tint";
 
 const sections = [
   { id: "program", label: "Program" },
@@ -126,6 +128,7 @@ export function Nav({ mark }: { mark: string }) {
           style={{ "--i": sections.length } as CSSProperties}
           onClick={() => setOpen(false)}
         >
+          <Tint className="menu-panel__seal" src={art("sealed-envelope", "black")} c="butter" c2="apricot" eager reveal={false} />
           Potvrdiť účasť
         </Link>
       </div>

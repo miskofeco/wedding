@@ -27,6 +27,10 @@
   font: 600 1.0625rem/1 var(--font-text);
 }
 .menu-panel .menu-panel__cta[aria-current="page"] { --c: var(--ivory); }
+/* a small sealed envelope beside the label, tinted like the page's drawings; it spills past the pill's edge like a sticker */
+.menu-panel__seal { flex: none; width: 54px; margin: -16px -2px -14px -10px; rotate: -10deg; pointer-events: none; }
+.menu-panel__seal::before { left: 14%; top: 20%; width: 70%; height: 66%; }
+.menu-panel__seal::after { left: 2%; bottom: 8%; width: 32%; height: 26%; }
 @media (max-width: 760px) {
   .nav__links, .nav__cta { display: none; }
   .nav__menu { display: inline-flex; }
