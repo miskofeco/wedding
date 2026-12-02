@@ -4,7 +4,7 @@ import { site } from "@/content";
 import { MENU_LABEL, readDiet, type Menu } from "@/lib/diet";
 import { formatDay, plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
-import { Dash, TableCard } from "@/components/admin/DataTable";
+import { TableCard } from "@/components/admin/DataTable";
 import { DietEditor } from "@/components/admin/DietEditor";
 import { DietMarks, MENU_ICON } from "@/components/admin/DietMarks";
 import { DiningOverview } from "@/components/admin/DiningOverview";
@@ -26,8 +26,8 @@ const sk = (a: string, b: string) => a.localeCompare(b, "sk");
 const MENU_ORDER: Record<Menu, number> = { vegan: 0, vegetarian: 1, standard: 2 };
 
 /**
- * Everyone coming, one row per person (each person once), the kitchen list per
- * person, and the guesthouse interest: for the venue, the caterer and the seating plan.
+ * Everyone coming, one row per person (each person once), and the kitchen list per
+ * person: for the venue, the caterer and the seating plan. Accommodation has its own page.
  */
 export default async function PeoplePage() {
   const board = await loadBoard();
@@ -44,8 +44,6 @@ export default async function PeoplePage() {
         sk(a.name, b.name),
     );
   const allergies = kitchen.filter((p) => p.diet.alert).length;
-  const stay = board.stay.filter((u) => u.stay !== "no").sort((a, b) => (a.stay === b.stay ? sk(a.label, b.label) : a.stay === "yes" ? -1 : 1));
-  const stayYes = stay.filter((u) => u.stay === "yes");
   const withInvites = board.invites.length > 0;
   const versions = Object.fromEntries(board.answers.map((a) => [a.id, a.updatedAt]));
 
@@ -73,14 +71,13 @@ export default async function PeoplePage() {
 
       <Card className="py-3" role="region" aria-label="Súhrn">
         <CardContent>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
             {[
               { n: s.guests, icon: "people", label: plural(s.guests, ["hosť", "hostia", "hostí"]) },
               { n: s.adults, icon: "adult", label: plural(s.adults, ["dospelý", "dospelí", "dospelých"]) },
               { n: s.kids, icon: "child", label: plural(s.kids, ["dieťa", "deti", "detí"]) },
               { n: s.diets, icon: "leaf", label: "so stravou alebo alergiou" },
               { n: allergies, icon: "warning", label: "s alergiou alebo intoleranciou" },
-              { n: s.stayPeople, icon: "bed", label: "so záujmom o penzión" },
             ].map((f) => (
               <div key={f.label} className="flex items-center gap-3">
                 <IconTile name={f.icon as IconName} className="size-9 rounded-[10px]" />
@@ -181,67 +178,6 @@ export default async function PeoplePage() {
         <CardFooter>
           <p className="text-xs text-muted-foreground">Označenia sú odhad podľa slov v poznámke. Kuchyni ide vždy celý text, najjednoduchšie cez „PDF pre kuchyňu“.</p>
         </CardFooter>
-      </Panel>
-
-      <Panel
-        id="stay-h"
-        anchor="penzion"
-        className="scroll-mt-4"
-        icon="bed"
-        title="Záujem o penzión"
-        description={
-          <>
-            {stayYes.length} {plural(stayYes.length, ["domácnosť", "domácnosti", "domácností"])} so záujmom, spolu {s.stayPeople}{" "}
-            {plural(s.stayPeople, ["človek", "ľudia", "ľudí"])}. Nezáväzné, overte si to s hosťami.
-          </>
-        }
-      >
-        {stay.length === 0 ? (
-          <CardContent>
-            <EmptyLine>Zatiaľ nikto neprejavil záujem.</EmptyLine>
-          </CardContent>
-        ) : (
-          <TableCard flush>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead scope="col">Domácnosť</TableHead>
-                <TableHead scope="col">Záujem</TableHead>
-                <TableHead scope="col" className="text-right">
-                  Ľudí
-                </TableHead>
-                <TableHead scope="col">Mená</TableHead>
-                {withInvites && <TableHead scope="col">Kontakt</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {stay.map((u) => (
-                <TableRow key={u.key}>
-                  <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
-                    <Named name={u.label} tone={u.stay === "yes" ? "coming" : "waiting"}>
-                      <Link href={`/admin/odpovede?id=${u.answerId}`} className="hover:underline">
-                        {u.label}
-                      </Link>
-                    </Named>
-                  </TableHead>
-                  <TableCell data-label="Záujem">
-                    {u.stay === "yes" ? <Badge variant="coming">Áno</Badge> : <Badge variant="waiting">Neodpovedali</Badge>}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums" data-label="Ľudí">
-                    {u.people}
-                  </TableCell>
-                  <TableCell data-label="Mená" data-wide="" className="whitespace-normal">
-                    {u.names.join(", ")}
-                  </TableCell>
-                  {withInvites && (
-                    <TableCell data-label="Kontakt" data-empty={!u.contact || undefined}>
-                      {u.contact || <Dash />}
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </TableCard>
-        )}
       </Panel>
     </Page>
   );

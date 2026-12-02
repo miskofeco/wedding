@@ -36,7 +36,7 @@ export function ExportMenu() {
           {[
             { href: "/admin/export/hostia", label: "Všetci hostia", icon: "people" as const },
             { href: "/admin/export/kuchyna", label: "Pre kuchyňu", icon: "cutlery" as const },
-            { href: "/admin/export/penzion", label: "Záujem o penzión", icon: "bed" as const },
+            { href: "/admin/export/ubytovanie", label: "Ubytovanie", icon: "bed" as const },
           ].map((x) => (
             <DropdownMenuItem key={x.href} asChild className="max-md:min-h-11">
               <a href={x.href} download>
