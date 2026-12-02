@@ -102,6 +102,8 @@ test("a first release validates all three projects, builds with isolated setting
   assert.equal(new Set(deploys.map((c) => c.args.find((a) => a.startsWith("commit=")))).size, 1);
   assert.ok(deploys.every((c) => c.args.includes("--prod") && c.args.includes("--prebuilt")));
   assert.deepEqual(result.recorded.sort(), ["admin", "public", "test"]);
+  const scope = JSON.parse(readFileSync(new URL("../deploy-targets.json", import.meta.url), "utf8")).scope;
+  assert.ok(result.calls.every((c) => c.args[c.args.indexOf("--scope") + 1] === scope), "every CLI call names the team");
 });
 
 test("a release skips projects whose output didn't change since their last release", () => {

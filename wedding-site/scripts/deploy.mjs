@@ -35,6 +35,7 @@ const targets = Object.fromEntries(ALL.map((name) => {
   if (!t?.project || !t?.url) stop(`deploy-targets.json has no project and url for ${name}.`);
   return [name, { ...t, variant: t.variant ?? name, siteUrl: t.siteUrl ?? t.url, adminOnly: t.adminOnly === true }];
 }));
+if (!/^team_\w+$/.test(config.scope ?? "")) stop("deploy-targets.json needs the Vercel team id as scope (team_…).");
 if (new Set(ALL.map((name) => targets[name].project)).size !== ALL.length) stop("public, test and admin must be different Vercel projects.");
 if (targets.admin.variant !== "public" || !targets.admin.adminOnly) stop("the admin target must use the public variant with adminOnly.");
 
@@ -98,7 +99,7 @@ try { mkdirSync(lock); } catch {
 }
 
 function vercel(project, args, { env = process.env } = {}) {
-  const result = spawnSync("npx", ["--yes", VERCEL, ...args, "--project", project, "--scope", targets.scope, "--non-interactive"], {
+  const result = spawnSync("npx", ["--yes", VERCEL, ...args, "--project", project, "--scope", config.scope, "--non-interactive"], {
     cwd: root, env, stdio: "inherit",
   });
   if (result.error || result.status !== 0) throw new Error(`Vercel ${args[0]} failed for ${project}. See wedding-site/DEPLOYMENT.md for setup.`);
