@@ -10,7 +10,8 @@ export const places: Record<Place["id"], Place> = {
     name: "Kostol Obetovania Pána",
     address: "Skrabské 150, 094 33 Skrabské",
     time: "15:00",
-    mapUrl: "https://www.google.com/maps/search/?api=1&query=Kostol+Obetovania+P%C3%A1na%2C+Skrabsk%C3%A9+150%2C+094+33+Skrabsk%C3%A9",
+    // Google lists the church as „Chrám Očisťovania Panny Márie“; a search by our name landed on the parish house.
+    mapUrl: "https://share.google/hyHGaPGWRU5QbTGRg",
     at: [49.00772, 21.57673],
   },
   venue: {
