@@ -10,14 +10,15 @@ import { Icon, type IconName } from "./Icon";
 import { useReducedMotion } from "./motion";
 
 // „Web“ opens its first part directly: /admin/obsah only redirects there, a round trip for nothing.
-const items: { href: string; match?: string; label: string; short: string; icon: IconName }[] = [
+// `menu`: on desktop it lives in the account menu at the sidebar's foot (AccountMenu), not in this list.
+const items: { href: string; match?: string; label: string; short: string; icon: IconName; menu?: boolean }[] = [
   { href: "/admin", label: "Prehľad", short: "Prehľad", icon: "overview" },
   { href: "/admin/odpovede", label: "Odpovede", short: "Odpovede", icon: "answers" },
   { href: "/admin/pozvani", label: "Pozvaní", short: "Pozvaní", icon: "invites" },
   { href: "/admin/zoznam", label: "Hostia", short: "Hostia", icon: "people" },
   { href: "/admin/ubytovanie", label: "Ubytovanie", short: "Ubytovanie", icon: "bed" },
   { href: "/admin/obsah/program", match: "/admin/obsah", label: "Obsah webu", short: "Web", icon: "content" },
-  { href: "/admin/aktivita", label: "Aktivita", short: "Aktivita", icon: "clock" },
+  { href: "/admin/aktivita", label: "Aktivita", short: "Aktivita", icon: "clock", menu: true },
 ];
 
 function useCurrent() {
@@ -39,7 +40,7 @@ export function AdminNav({ badges }: { badges: NavBadgesPromise }) {
       <SidebarGroupContent>
         <nav aria-label="Sekcie">
           <SidebarMenu className="gap-0.5">
-            {items.map((it) => (
+            {items.filter((it) => !it.menu).map((it) => (
               <SidebarMenuItem key={it.href}>
                 <SidebarMenuButton
                   asChild

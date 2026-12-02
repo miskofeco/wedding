@@ -4,12 +4,12 @@ import { site } from "@/content";
 import { ADMIN_NAMES, requireAdmin } from "@/lib/auth";
 import { daysUntil } from "@/lib/records";
 import { Suspense } from "react";
+import { AccountMenu } from "@/components/admin/AccountMenu";
 import { AdminAccount } from "@/components/admin/AdminAccount";
 import { AdminChrome } from "@/components/admin/AdminChrome";
 import { Toaster } from "@/components/admin/Toast";
 import { AdminNav, AdminTabBar, type NavBadges } from "@/components/admin/AdminNav";
 import { plural } from "@/components/admin/format";
-import { Icon } from "@/components/admin/Icon";
 import { SyncButton } from "@/components/admin/SyncButton";
 import { WhoDisc } from "@/components/admin/Who";
 import {
@@ -17,9 +17,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar";
 import { logout } from "../actions";
@@ -71,40 +68,20 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
         <SidebarContent className="px-1">
           <AdminNav badges={badges} />
         </SidebarContent>
-        <SidebarFooter className="gap-1 px-3 pb-4">
-          {/* Who is signed in and the Sheet's state, on one raised card above the two exits. */}
-          <div className="mb-1 flex flex-col gap-1 rounded-xl bg-sidebar-accent/60 p-2 shadow-[inset_0_0_0_1px_var(--sidebar-border)]">
-            <div className="flex items-center gap-3 px-1 py-1">
-              <WhoDisc actor={user} className="ring-2 ring-sidebar-border" />
-              <p className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate text-sm font-semibold text-sidebar-accent-foreground">{ADMIN_NAMES[user]}</span>
-                <span className="text-xs">{signedIn}</span>
-              </p>
-            </div>
+        <SidebarFooter className="px-3 pb-4">
+          {/* Who is signed in (it opens the account menu: activity, the site, signing out) and the Sheet's state, on one raised card. */}
+          <div className="flex flex-col gap-1 rounded-xl bg-sidebar-accent/60 p-1.5 shadow-[inset_0_0_0_1px_var(--sidebar-border)]">
+            <AccountMenu
+              disc={<WhoDisc actor={user} className="ring-2 ring-sidebar-border" />}
+              name={ADMIN_NAMES[user]}
+              signedIn={signedIn}
+              siteHref="/"
+              logout={logout}
+            />
             <Suspense fallback={null}>
               <Sheet />
             </Suspense>
           </div>
-          <SidebarMenu className="gap-0.5">
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <a href={"/"} target="_blank" rel="noopener">
-                  <Icon name="globe" />
-                  <span>
-                    Zobraziť web<span className="sr-only"> (otvorí sa v novom okne)</span>
-                  </span>
-                </a>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <form action={logout}>
-                <SidebarMenuButton type="submit">
-                  <Icon name="logout" />
-                  <span>Odhlásiť sa</span>
-                </SidebarMenuButton>
-              </form>
-            </SidebarMenuItem>
-          </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
 
