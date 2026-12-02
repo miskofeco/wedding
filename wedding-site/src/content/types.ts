@@ -56,7 +56,7 @@ export interface Playlist {
   note: string;
   /** Button text. */
   label: string;
-  /** Collaborative invite link; keep the `pt` token or guests can't add songs. */
+  /** Plain playlist link. Spotify's `pt=` invite expires after 7 days, so it's stripped on save. */
   url: string;
 }
 

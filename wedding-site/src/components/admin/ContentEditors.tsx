@@ -480,7 +480,7 @@ export function ProgrammeEditor({ initial, updatedAt }: { initial: ProgrammeEven
                       label="Odkaz na Spotify"
                       path={`${i}.playlist.url`}
                       errors={ed.errors}
-                      hint="Odkaz na spoločný playlist, aj s časťou „pt=“, inak hostia nepridajú pesničky."
+                      hint="Odkaz na playlist zo Spotify. Pozvánka na spoluprácu (časť „pt=“) platí len 7 dní, preto ju stránka odstráni a hostia playlist iba počúvajú."
                     >
                       {(p) => (
                         <Input
@@ -507,7 +507,7 @@ export function ProgrammeEditor({ initial, updatedAt }: { initial: ProgrammeEven
                     variant="outline"
                     size="sm"
                     className="w-fit"
-                    onClick={() => set(i, { playlist: { title: "Spoločný playlist", note: "", label: "Pridať pesničky", url: "" } })}
+                    onClick={() => set(i, { playlist: { title: "Náš playlist", note: "", label: "Vypočuť si playlist", url: "" } })}
                   >
                     <Icon name="plus" data-icon="inline-start" />
                     Pridať playlist

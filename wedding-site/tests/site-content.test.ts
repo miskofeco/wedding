@@ -78,6 +78,14 @@ test("playlist links must be https", () => {
   }
 });
 
+test("Spotify links lose the expiring invite token and tracking", () => {
+  const programme = clone(events);
+  programme[6].playlist!.url = "https://open.spotify.com/playlist/5gzxRvlK0BKZJCDywEUEDM?si=abc&pt=139f";
+  const checked = checkProgramme(programme);
+  assert.ok(checked.ok);
+  assert.equal(checked.value[6].playlist!.url, "https://open.spotify.com/playlist/5gzxRvlK0BKZJCDywEUEDM");
+});
+
 test("bad ids and times are rejected under their path", () => {
   const programme = clone(events);
   programme[3].id = "Večera";

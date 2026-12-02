@@ -67,10 +67,10 @@ export const events: ProgrammeEvent[] = [
     drawing: "music-notes",
     tint: ["apricot", "sage"],
     playlist: {
-      title: "Spoločný playlist",
-      note: "Ktorá pesnička vás vytiahne na parket? Pridajte ju do nášho playlistu na Spotify.",
-      label: "Pridať pesničky",
-      url: "https://open.spotify.com/playlist/5gzxRvlK0BKZJCDywEUEDM?si=9KNTQEsVQ3SAiqjC8qCF6Q&pt=139f1946eb622b0301e891b69f9ecfb9",
+      title: "Náš playlist",
+      note: "Naladiť sa môžete už teraz. Pesničky, pri ktorých sa bude tancovať, nájdete v našom playliste na Spotify.",
+      label: "Vypočuť si playlist",
+      url: "https://open.spotify.com/playlist/5gzxRvlK0BKZJCDywEUEDM",
     },
   },
 ];

@@ -137,7 +137,9 @@ export function checkProgramme(v: unknown): Checked<ProgrammeEvent[]> {
     };
     if (isObj(e.playlist)) {
       const p = e.playlist;
-      const url = clean(p.url);
+      // Spotify's `pt=` collaborator invite expires 7 days after it's made, so guests opening it later
+      // get „Neplatný odkaz“; `si=` only tracks the share. The bare playlist link never expires.
+      const url = clean(p.url).replace(/^(https:\/\/open\.spotify\.com\/[^?#\s]+)[?#].*$/, "$1");
       if (!/^https:\/\/[^\s]+$/.test(url) || url.length > 500) c.errors[`${i}.playlist.url`] = "Odkaz musí začínať https://";
       event.playlist = {
         title: c.text(`${i}.playlist.title`, p.title, L.title, { required: "Napíšte nadpis." }),
