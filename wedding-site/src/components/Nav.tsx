@@ -54,12 +54,15 @@ export function Nav({ mark }: { mark: string }) {
     return () => observer.disconnect();
   }, [home]);
 
+  // The nav outlives the home page, so the underline shows only there.
+  const active = home ? current : null;
+
   // One underline slides to the current section's link (motion.css draws it from these values).
   useEffect(() => {
     const ul = links.current;
     if (!ul) return;
     const place = () => {
-      const a = current ? ul.querySelector<HTMLElement>(`a[href$="#${current}"]`) : null;
+      const a = active ? ul.querySelector<HTMLElement>(`a[href$="#${active}"]`) : null;
       if (!a) return ul.removeAttribute("data-bar");
       ul.style.setProperty("--bar-x", `${a.offsetLeft}px`);
       ul.style.setProperty("--bar-y", `${a.offsetTop + a.offsetHeight - 5}px`);
@@ -70,7 +73,7 @@ export function Nav({ mark }: { mark: string }) {
     const resize = new ResizeObserver(place);
     resize.observe(ul);
     return () => resize.disconnect();
-  }, [current]);
+  }, [active]);
 
   // Escape closes the menu and returns focus to its button; a press outside the panel closes it too.
   useEffect(() => {
@@ -108,7 +111,7 @@ export function Nav({ mark }: { mark: string }) {
           <ul className="nav__links" ref={links}>
             {sections.map((s) => (
               <li key={s.id}>
-                <a href={`${base}#${s.id}`} aria-current={current === s.id ? "true" : undefined}>
+                <a href={`${base}#${s.id}`} aria-current={active === s.id ? "true" : undefined}>
                   {s.label}
                 </a>
               </li>
