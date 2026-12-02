@@ -10,6 +10,8 @@ Websupport manages DNS. Vercel hosts all three and provides HTTPS. The projects 
 
 `wedding-site` is connected to the GitHub repository and its Root Directory is the repository root. That is why the repository root has its own `vercel.json` that turns off Git deployments, alongside the one in `wedding-site/`. Without it, every push to `main` starts a Git build that fails. Don't run `vercel link --repo`: a `.vercel/repo.json` in the repository root makes the CLI pull the public project's settings into the wrong folder, and `npm run deploy` stops with "Missing pulled settings for wedding-site".
 
+`wedding-site/vercel.json` pins the functions of all three projects to `lhr1` (London), next to the Supabase pooler in eu-west-2. Every admin page and RSVP makes a few dozen sequential database round trips, so Vercel's default region (`iad1`, Washington) adds seconds to each page. Keep the two in the same region if either moves.
+
 ## 1. Create the test project in Vercel, once
 
 In Terminal:
