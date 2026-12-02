@@ -10,12 +10,24 @@ import { FieldError } from "@/components/ui/field";
 import { plural } from "./format";
 import { Icon } from "./Icon";
 
-/** The potential tag: peony, dashed, with the count. */
-export function PotentialBadge({ n, whole = false }: { n: number; whole?: boolean }) {
+/** The potential tag: peony, dashed, with the count. `compact`: only the icon and „+N“ (the full words stay for screen readers). */
+export function PotentialBadge({ n, whole = false, compact = false }: { n: number; whole?: boolean; compact?: boolean }) {
+  const words = whole ? "Potenciálna" : `+${n} ${plural(n, ["potenciálny", "potenciálni", "potenciálnych"])}`;
   return (
-    <Badge variant="potential" title={whole ? "Potenciálna pozvánka: nezaráta sa do počtov" : "Potenciálni ľudia: nezarátajú sa do počtov"}>
+    <Badge
+      variant="potential"
+      title={whole ? "Potenciálna pozvánka: nezaráta sa do počtov" : `${words}: nezarátajú sa do počtov`}
+      className={compact ? "gap-0.5 px-1.5 tabular-nums" : undefined}
+    >
       <Icon name="userQuestion" data-icon="inline-start" />
-      {whole ? "Potenciálna" : `+${n} ${plural(n, ["potenciálny", "potenciálni", "potenciálnych"])}`}
+      {compact ? (
+        <>
+          <span aria-hidden="true">+{n}</span>
+          <span className="sr-only">{plural(n, ["potenciálny", "potenciálni", "potenciálnych"])}</span>
+        </>
+      ) : (
+        words
+      )}
     </Badge>
   );
 }

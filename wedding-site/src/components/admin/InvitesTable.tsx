@@ -202,12 +202,11 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 {i.group || <Dash />}
               </TableCell>
               <TableCell className="text-right tabular-nums" data-label="Pozvaných">
-                {invitedPlaces(i, realized)}
-                {openPotential(i, realized) > 0 && (
-                  <span className="mt-1 flex justify-end max-md:inline-flex max-md:mt-0 max-md:ml-2">
-                    <PotentialBadge n={openPotential(i, realized)} />
-                  </span>
-                )}
+                {/* The tag sits left of the number, both centred on one line; the number keeps the column's right edge. */}
+                <span className="inline-flex items-center gap-2 align-middle">
+                  {openPotential(i, realized) > 0 && <PotentialBadge n={openPotential(i, realized)} compact />}
+                  <span className="min-w-[2ch] text-right max-md:min-w-0">{invitedPlaces(i, realized)}</span>
+                </span>
               </TableCell>
               <TableCell data-label="Stav" className="whitespace-normal">
                 <Badge variant={st}>{STATUS[st]}</Badge>
