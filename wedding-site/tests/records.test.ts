@@ -362,10 +362,11 @@ test("potential invitations and people stay out of the invited counts", () => {
   assert.equal(s.groups.find((r) => r.label === "Rodina"), undefined);
 });
 
-test("a potential guest who replies counts; one who doesn't is not declined", () => {
+test("a potential name on an active invitation counts once they reply; one who doesn't is not declined", () => {
   const invites = [invite({ members: ["Jana Nováková", "Peter Novák", "Ema Nováková"], expected: 3, potentialMembers: ["Ema Nováková"] })];
   const all = answer({ party: ["Jana Nováková", "Peter Novák", "Ema Nováková"], guests: 3, kids: [false, false, false], diets: ["", "", ""] });
   const s = summarize([all], invites);
+  assert.equal(s.guests, 3);
   assert.equal(s.invitedPeople, 3);
   assert.equal(s.potentialPeople, 0);
   assert.deepEqual(s.sides.bride, { invited: 3, coming: 3, declined: 0, waiting: 0 });
@@ -373,8 +374,40 @@ test("a potential guest who replies counts; one who doesn't is not declined", ()
   assert.equal(firm.invitedPeople, 2);
   assert.equal(firm.potentialPeople, 1);
   assert.deepEqual(firm.sides.bride, { invited: 2, coming: 2, declined: 0, waiting: 0 });
-  // The potential name still links and fills its place: no review.
   assert.equal(resolveGuests([all], invites).reviews.length, 0);
+});
+
+test("someone in a potential place without a name waits for confirmation", () => {
+  // Two names, one sure place without a name, one potential place.
+  const invites = [invite({ members: ["Jana Nováková", "Peter Novák"], expected: 4, potentialSlots: 1 })];
+  const party = ["Jana Nováková", "Peter Novák", "Ema Nováková", "Ivan Cudzí"];
+  const a = answer({ party, guests: 4, kids: party.map(() => false), diets: party.map(() => "") });
+  const g = resolveGuests([a], invites);
+  assert.deepEqual(g.people.map((p) => p.name), ["Jana Nováková", "Peter Novák", "Ema Nováková"]);
+  assert.deepEqual(g.pending.map((p) => [p.name, p.fit, p.pending]), [["Ivan Cudzí", "maybe", "place"]]);
+  assert.equal(g.counted[a.id], 3);
+  assert.deepEqual(g.reviews, [{ kind: "potentialPlace", inviteId: "i1", people: [{ name: "Ivan Cudzí", answerId: "a1" }] }]);
+  const s = summarize([a], invites, g);
+  assert.equal(s.guests, 3);
+  assert.equal(s.invitedPeople, 3);
+  assert.equal(s.potentialPeople, 1);
+  // Confirmed: the name joins the invitation and the potential place becomes a sure one.
+  const confirmed = [invite({ members: ["Jana Nováková", "Peter Novák", "Ivan Cudzí"], expected: 4, potentialSlots: 0 })];
+  const after = summarize([a], confirmed);
+  assert.deepEqual([after.guests, after.invitedPeople, after.potentialPeople, after.reviews], [4, 4, 0, 0]);
+});
+
+test("a reply to a potential invitation counts only once it is moved to the active ones", () => {
+  const invites = [invite({ id: "p", household: "Možnovci", members: ["Jana Nováková"], expected: 2, potential: true })];
+  const g = resolveGuests([answer({})], invites);
+  assert.equal(g.people.length, 0);
+  assert.equal(g.pending.length, 2);
+  assert.deepEqual(g.reviews, [{ kind: "potentialInvite", inviteId: "p", answerIds: ["a1"], people: ["Jana Nováková", "Peter Novák"] }]);
+  const s = summarize([answer({})], invites, g);
+  assert.deepEqual([s.guests, s.invitedPeople, s.potentialPeople, s.potentialHouseholds], [0, 0, 2, 1]);
+  assert.equal(s.sides.bride.coming, 0);
+  const moved = summarize([answer({})], [{ ...invites[0], potential: false }]);
+  assert.deepEqual([moved.guests, moved.invitedPeople, moved.potentialPeople, moved.reviews], [2, 2, 0, 0]);
 });
 
 test("the invite form reads potential names, places and the whole invitation", () => {

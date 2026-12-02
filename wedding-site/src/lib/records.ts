@@ -56,11 +56,11 @@ export const potentialPlaces = (i: Pick<Invite, "potential" | "potentialMembers"
   i.potential ? i.expected : Math.min(i.expected, i.potentialMembers.length + i.potentialSlots);
 
 /**
- * Places counted as invited: the sure ones, plus potential ones a reply has filled
- * (a potential guest who answers is real). None on a potential invitation.
+ * Places counted as invited: the sure ones, plus potential names that replied
+ * yes (`realized`, see `InviteState`). None on a potential invitation.
  */
-export const invitedPlaces = (i: Invite, coming = 0) =>
-  i.potential ? 0 : Math.max(i.expected - potentialPlaces(i), Math.min(i.expected, coming));
+export const invitedPlaces = (i: Invite, realized = 0) =>
+  i.potential ? 0 : i.expected - potentialPlaces(i) + Math.min(realized, i.potentialMembers.length);
 
 /** The groups the invite form offers. Older invites may hold other values; the form keeps those. */
 export const INVITE_GROUPS = ["Rodina", "Práca", "Kamaráti", "Známi"] as const;
@@ -178,9 +178,10 @@ export type LinkHow = "manual" | "name";
  * Where a person coming stands against their invitation: `listed` is one of its
  * names (or a known form of it), `slot` fills a place the invitation has without
  * a name („Novákovci; 4“, a plus-one), `extra` is beyond what it is for, or
- * someone it doesn't name while its places are taken. `null`: no invitation.
+ * someone it doesn't name while its places are taken. `maybe` fills a potential
+ * place without a name: they wait for the couple to confirm. `null`: no invitation.
  */
-export type Fit = "listed" | "slot" | "extra" | null;
+export type Fit = "listed" | "slot" | "maybe" | "extra" | null;
 
 /** One person coming, after duplicates are dropped. */
 export interface Person {
@@ -197,6 +198,11 @@ export interface Person {
   fit: Fit;
   /** Another invitation that names this person (they may be counted there too). */
   alsoOn?: string;
+  /**
+   * Not counted until the couple confirms: `invite`, their invitation is potential
+   * (moving it to the active ones confirms); `place`, they fill a potential place without a name.
+   */
+  pending?: "invite" | "place";
 }
 
 /** Something the couple should look at: the numbers can't settle it alone. */
@@ -215,12 +221,20 @@ export type Review =
    * People coming on this invitation that it doesn't name and has no free place for,
    * or that another invitation names (`alsoOn`).
    */
-  | { kind: "extra"; inviteId: string; coming: number; expected: number; people: { name: string; answerId: string; alsoOn?: string }[] };
+  | { kind: "extra"; inviteId: string; coming: number; expected: number; people: { name: string; answerId: string; alsoOn?: string }[] }
+  /** A reply came to a potential invitation; its people count once it is moved to the active ones. */
+  | { kind: "potentialInvite"; inviteId: string; answerIds: string[]; people: string[] }
+  /** People in potential places without a name; they count once confirmed (their name joins the invitation). */
+  | { kind: "potentialPlace"; inviteId: string; people: { name: string; answerId: string }[] };
 
 export interface InviteState {
   status: InviteStatus;
   /** People counted as coming on this invitation. */
   coming: number;
+  /** Potential names on it that replied yes: they count as invited. */
+  realized: number;
+  /** People coming on it still waiting for confirmation (see `Person.pending`). */
+  pending: number;
   answerIds: string[];
 }
 
@@ -241,6 +255,8 @@ export interface Guests {
    * within one answer, and one-word names, always count.
    */
   people: Person[];
+  /** People coming who wait for the couple's confirmation (`Person.pending`); in no count. */
+  pending: Person[];
   /** Answer id → how many people are counted from it. */
   counted: Record<string, number>;
   reviews: Review[];
@@ -326,13 +342,17 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
 
   // Each person against their invitation: named on it, on a free place, or extra.
   const extras = new Map<string, Extract<Review, { kind: "extra" }>["people"]>();
+  const realizedOf = new Map<string, number>();
   for (const inv of invites) {
     const mine = people.filter((p) => p.inviteId === inv.id);
     if (!mine.length) continue;
     // Each listed name stands for one person; sure matches claim theirs first.
     const claimed = new Set<string>();
     const unmatched = new Set(mine);
+    // Places without a name: the sure ones are taken first, potential ones wait for confirmation.
     let free = Math.max(0, inv.expected - inv.members.length);
+    let maybeFree = inv.potential ? 0 : Math.min(free, inv.potentialSlots);
+    free -= maybeFree;
     // An invitation named after its guest („Ján Novák; 1“) lists that guest; without names of its own, they take a place.
     const named = mine.find((p) => compareHousehold(p.name, inv.household) === "exact");
     if (named) {
@@ -340,7 +360,8 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
       unmatched.delete(named);
       const m = memberMatch(named.name, inv.members);
       if (m) claimed.add(m.listed);
-      else free = Math.max(0, free - 1);
+      else if (free > 0) free--;
+      else maybeFree = Math.max(0, maybeFree - 1);
     }
     for (const strongOnly of [true, false])
       for (const p of mine) {
@@ -351,6 +372,7 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
         unmatched.delete(p);
         p.fit = "listed";
       }
+    realizedOf.set(inv.id, inv.potentialMembers.filter((m) => claimed.has(m)).length);
     for (const p of mine) {
       if (p.fit) continue;
       const other = invites.find((o) => o.id !== inv.id && o.members.some((m) => isStrong(comparePerson(p.name, m))));
@@ -359,6 +381,9 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
       if (free > 0 && !other) {
         free--;
         p.fit = "slot";
+      } else if (maybeFree > 0 && !other) {
+        maybeFree--;
+        p.fit = "maybe";
       } else {
         p.fit = "extra";
         extras.set(inv.id, [...(extras.get(inv.id) ?? []), { name: p.name, answerId: p.answerId, ...(other ? { alsoOn: other.id } : {}) }]);
@@ -366,19 +391,39 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
     }
   }
 
+  // Who waits for confirmation: everyone on a potential invitation, and people in potential places.
+  const pending: Person[] = [];
+  const counting: Person[] = [];
+  for (const p of people) {
+    const inv = p.inviteId ? byId.get(p.inviteId) : undefined;
+    if (inv?.potential) p.pending = "invite";
+    else if (p.fit === "maybe") p.pending = "place";
+    if (p.pending) {
+      pending.push(p);
+      counted[p.answerId]--;
+    } else counting.push(p);
+  }
+
   // Each invitation: its answers, who is coming, and what doesn't add up.
   const states: Record<string, InviteState> = {};
-  for (const inv of invites) states[inv.id] = { status: "waiting", coming: 0, answerIds: [] };
+  for (const inv of invites) states[inv.id] = { status: "waiting", coming: 0, realized: realizedOf.get(inv.id) ?? 0, pending: 0, answerIds: [] };
   for (const a of answers) {
     const id = inviteOf[a.id];
     if (id) states[id].answerIds.push(a.id);
   }
-  for (const p of people) if (p.inviteId) states[p.inviteId].coming++;
+  for (const p of counting) if (p.inviteId) states[p.inviteId].coming++;
+  for (const p of pending) if (p.inviteId) states[p.inviteId].pending++;
   const answerById = new Map(answers.map((a) => [a.id, a]));
   for (const inv of invites) {
     const st = states[inv.id];
     if (st.answerIds.length === 0) continue;
-    st.status = st.coming > 0 ? "coming" : "declined";
+    st.status = st.coming + st.pending > 0 ? "coming" : "declined";
+    if (inv.potential) {
+      reviews.push({ kind: "potentialInvite", inviteId: inv.id, answerIds: st.answerIds, people: pending.filter((p) => p.inviteId === inv.id).map((p) => p.name) });
+      continue;
+    }
+    const maybe = pending.filter((p) => p.inviteId === inv.id);
+    if (maybe.length) reviews.push({ kind: "potentialPlace", inviteId: inv.id, people: maybe.map((p) => ({ name: p.name, answerId: p.answerId })) });
     const own = st.answerIds.map((id) => answerById.get(id)!);
     if (own.some((a) => a.attending) && own.some((a) => !a.attending)) reviews.push({ kind: "conflict", inviteId: inv.id, answerIds: st.answerIds });
     const extra = extras.get(inv.id);
@@ -386,12 +431,12 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
     else if (st.coming > inv.expected) reviews.push({ kind: "over", inviteId: inv.id, coming: st.coming, expected: inv.expected });
   }
 
-  return { inviteOf, how, suggestions, invites: states, people, counted, reviews };
+  return { inviteOf, how, suggestions, invites: states, people: counting, pending, counted, reviews };
 }
 
 /** The answers that give an answer's review its place on the screen. */
 export function reviewAnswers(r: Review): string[] {
-  if (r.kind === "extra") return [...new Set(r.people.map((p) => p.answerId))];
+  if (r.kind === "extra" || r.kind === "potentialPlace") return [...new Set(r.people.map((p) => p.answerId))];
   return "answerId" in r ? [r.answerId] : "answerIds" in r ? r.answerIds : [];
 }
 
@@ -491,17 +536,13 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
   let potentialPeople = 0;
   for (const inv of invites) {
     const st = g.invites[inv.id];
+    // A potential invitation counts nowhere, even with a reply, until it is moved to the active ones.
     if (inv.potential) {
       potentialHouseholds++;
       potentialPeople += inv.expected;
-      // Someone on it replied anyway: those coming still count where they belong.
-      if (st.coming > 0) {
-        sides[inv.side].coming += st.coming;
-        groupOf(inv.group.trim() || NO_GROUP).coming += st.coming;
-      }
       continue;
     }
-    const invited = invitedPlaces(inv, st.coming);
+    const invited = invitedPlaces(inv, st.realized);
     invitedHouseholds++;
     invitedPeople += invited;
     potentialPeople += inv.expected - invited;

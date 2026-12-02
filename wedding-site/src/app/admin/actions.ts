@@ -159,6 +159,7 @@ export async function saveInvite(_prev: InviteFormState, form: FormData): Promis
 /**
  * Puts people from an answer on its invitation („Prijať“): their names join the invitation's,
  * and with `grow` (they were beyond its places) the number of places rises by as many.
+ * With `confirm` they were in potential places without a name: those places become sure.
  */
 export async function addToInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
   await requireAdmin();
@@ -180,8 +181,10 @@ export async function addToInvite(_prev: InviteFormState, form: FormData): Promi
   const grow = form.get("grow") === "1" ? added.length : 0;
   const expected = Math.min(INVITE_LIMITS.expectedMax, Math.max(inv.expected + grow, members.length));
   const { household, side, group, contact, note, potential, potentialMembers } = inv;
-  // A name that fills a place without one takes a potential place only once no sure one is left.
-  const potentialSlots = Math.min(inv.potentialSlots, expected - members.length);
+  // `confirm`: they were in potential places without a name, which now become theirs, sure ones.
+  // Otherwise a name takes a potential place only once no sure one is left.
+  const confirm = form.get("confirm") === "1" ? added.length : 0;
+  const potentialSlots = Math.min(Math.max(0, inv.potentialSlots - confirm), expected - members.length);
   const result = await updateInvite(
     inv.id,
     { household, members, expected, side, group, contact, note, potential, potentialMembers, potentialSlots },

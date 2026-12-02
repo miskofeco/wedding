@@ -26,6 +26,8 @@ export const FLAG: Record<Review["kind"], string> = {
   conflict: "Áno aj nie",
   over: "Viac ľudí",
   extra: "Navyše",
+  potentialInvite: "Potenciálna pozvánka",
+  potentialPlace: "Potenciálne miesto",
 };
 
 export function describeReview(r: Review, answers: Map<string, StoredAnswer>, invites: Map<string, Invite>): ReviewText {
@@ -88,6 +90,26 @@ export function describeReview(r: Review, answers: Map<string, StoredAnswer>, in
         key: `x-${r.inviteId}`,
         title: inv?.household ?? "Pozvánka",
         detail: `Prídu aj ľudia, s ktorými pozvánka nepočíta: ${names}. Pridajte ich na pozvánku, alebo sa ozvite hosťom.`,
+        href: `/admin/odpovede?filter=kontrola`,
+      };
+    }
+    case "potentialInvite": {
+      const inv = invites.get(r.inviteId);
+      return {
+        key: `pi-${r.inviteId}`,
+        title: inv?.household ?? "Pozvánka",
+        detail: r.people.length
+          ? `Prišla odpoveď na potenciálnu pozvánku (${r.people.join(", ")}). Do počtov sa zaráta, až keď ju presuniete medzi aktívne.`
+          : "Prišla odpoveď „nie“ na potenciálnu pozvánku. Presuňte ju medzi aktívne, alebo ju vymažte.",
+        href: `/admin/pozvani?id=${r.inviteId}`,
+      };
+    }
+    case "potentialPlace": {
+      const inv = invites.get(r.inviteId);
+      return {
+        key: `pp-${r.inviteId}`,
+        title: inv?.household ?? "Pozvánka",
+        detail: `Na potenciálnom mieste bez mena: ${r.people.map((p) => p.name).join(", ")}. Do počtov sa zaráta po potvrdení.`,
         href: `/admin/odpovede?filter=kontrola`,
       };
     }

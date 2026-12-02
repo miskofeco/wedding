@@ -52,9 +52,9 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
   // Answer id → its people as counted, with where each stands against the invitation.
   const peopleOf = useMemo(() => {
     const m = new Map<string, Person[]>();
-    for (const p of guests.people) m.set(p.answerId, [...(m.get(p.answerId) ?? []), p]);
+    for (const p of [...guests.people, ...guests.pending]) m.set(p.answerId, [...(m.get(p.answerId) ?? []), p]);
     return m;
-  }, [guests.people]);
+  }, [guests.people, guests.pending]);
   // Answer id → the reviews that concern it.
   const reviewsOf = useMemo(() => {
     const m = new Map<string, Review[]>();
@@ -156,7 +156,8 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
             const linked = inviteOf[a.id] ? inviteById.get(inviteOf[a.id]) : undefined;
             const best = suggestions[a.id]?.[0];
             const bestInvite = best ? inviteById.get(best.inviteId) : undefined;
-            const repeated = a.attending && counted[a.id] < a.guests;
+            const waiting = peopleOf.get(a.id)?.filter((p) => p.pending).length ?? 0;
+            const repeated = a.attending && counted[a.id] + waiting < a.guests;
             return (
               <TableRow
                 key={a.id}
@@ -208,6 +209,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                         </Sub>
                       )}
                       {repeated && <Sub>rátame {counted[a.id]}</Sub>}
+                      {waiting > 0 && <Sub className="font-medium text-foreground">{waiting} čaká na potvrdenie</Sub>}
                     </>
                   ) : (
                     <Dash />
@@ -345,7 +347,19 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                           ) : (
                             <span className="text-muted-foreground">bez obmedzení</span>
                           )}
-                          {person && linkedTo && (person.fit === "extra" || person.fit === "slot") && (
+                          {person?.pending && linkedTo && (
+                            <span className="flex flex-wrap items-center gap-2 py-1">
+                              <span className="text-xs text-muted-foreground">
+                                {person.pending === "invite"
+                                  ? "Pozvánka je potenciálna. Zaráta sa, keď ju presuniete medzi aktívne."
+                                  : "Na potenciálnom mieste pozvánky, bez mena. Zaráta sa po potvrdení."}
+                              </span>
+                              {person.pending === "place" && (
+                                <AddToInvite inviteId={linkedTo} names={[n]} grow={false} confirm label="Potvrdiť" hint={n} variant="default" />
+                              )}
+                            </span>
+                          )}
+                          {person && !person.pending && linkedTo && (person.fit === "extra" || person.fit === "slot") && (
                             <span className="flex flex-wrap items-center gap-2 py-1">
                               <span className="text-xs text-muted-foreground">
                                 {person.fit === "extra" ? "Pozvánka s týmto hosťom nepočíta." : "Na voľnom mieste pozvánky, bez mena."}

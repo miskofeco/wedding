@@ -52,8 +52,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
           return [
             x.household,
             x.members.map((m) => (!x.potential && x.potentialMembers.includes(m) ? `${m} (možno)` : m)).join(", "),
-            invitedPlaces(x, st.coming),
-            x.potential ? `celá pozvánka (${x.expected})` : x.expected - invitedPlaces(x, st.coming),
+            invitedPlaces(x, st.realized),
+            x.potential ? `celá pozvánka (${x.expected})` : x.expected - invitedPlaces(x, st.realized),
             SIDES[x.side],
             x.group,
             STATUS[st.status],

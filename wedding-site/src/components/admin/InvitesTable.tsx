@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { moveInvite, removeInvite, toggleReminded } from "@/app/admin/actions";
+import { removeInvite, toggleReminded } from "@/app/admin/actions";
 import { initialInviteState } from "@/lib/admin";
 import { fold, invitedPlaces, SIDES, type Guests, type Invite, type InviteStatus, type Review, type Side, type StoredAnswer } from "@/lib/records";
 import { AssignInvite } from "./AssignInvite";
@@ -22,6 +22,7 @@ import { Named } from "./Initials";
 import { Notice } from "./PageHead";
 import { describeReview, FLAG, MATCH_LABEL } from "./review";
 import { BulkInvites, InviteEditor } from "./InviteForms";
+import { MoveInvite, PotentialBadge } from "./Potential";
 import { SortHeader, type Sort } from "./SortHeader";
 
 type Status = InviteStatus | "all";
@@ -44,35 +45,7 @@ const STATUS: Record<InviteStatus, string> = { coming: "Prídu", declined: "Nepr
 const order: Record<InviteStatus, number> = { waiting: 0, coming: 1, declined: 2 };
 
 /** People on an active invitation still only potential (a reply makes them real). */
-const openPotential = (i: Invite, coming: number) => (i.potential ? i.expected : i.expected - invitedPlaces(i, coming));
-
-/** The potential tag: peony, dashed, with the count. */
-function PotentialBadge({ n, whole = false }: { n: number; whole?: boolean }) {
-  return (
-    <Badge variant="potential" title={whole ? "Potenciálna pozvánka: nezaráta sa do počtov" : "Potenciálni ľudia: nezarátajú sa do počtov"}>
-      <Icon name="userQuestion" data-icon="inline-start" />
-      {whole ? "Potenciálna" : `+${n} ${plural(n, ["potenciálny", "potenciálni", "potenciálnych"])}`}
-    </Badge>
-  );
-}
-
-/** Moves an invitation between the active and the potential ones; the page refreshes with the new counts. */
-function MoveInvite({ invite, size = "default" }: { invite: Invite; size?: "default" | "sm" }) {
-  const [state, action, pending] = useActionState(moveInvite, initialInviteState);
-  return (
-    <form action={action} className="inline-flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-      <input type="hidden" name="id" value={invite.id} />
-      <input type="hidden" name="updatedAt" value={invite.updatedAt} />
-      <input type="hidden" name="potential" value={invite.potential ? "0" : "1"} />
-      <Button type="submit" size={size} variant="outline" disabled={pending} aria-busy={pending || undefined}>
-        <Icon name={invite.potential ? "mailAdd" : "userQuestion"} data-icon="inline-start" />
-        {pending ? "Presúvam…" : invite.potential ? "Presunúť medzi aktívne" : "Presunúť medzi potenciálne"}
-        <span className="sr-only"> {invite.household}</span>
-      </Button>
-      {state.status === "error" && <FieldError>{state.message}</FieldError>}
-    </form>
-  );
-}
+const openPotential = (i: Invite, realized: number) => (i.potential ? i.expected : i.expected - invitedPlaces(i, realized));
 
 const isEmail = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c);
 const phoneDigits = (c: string) => (/^\+?[\d\s/()-]{6,}$/.test(c) ? c.replace(/[^\d+]/g, "") : null);
@@ -89,7 +62,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
   const inviteById = useMemo(() => new Map(invites.map((i) => [i.id, i])), [invites]);
   const groups = useMemo(() => [...new Set(invites.map((i) => i.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")), [invites]);
   const rows = useMemo(
-    () => invites.map((i) => ({ invite: i, ...(guests.invites[i.id] ?? { status: "waiting" as const, coming: 0, answerIds: [] }) })),
+    () => invites.map((i) => ({ invite: i, ...(guests.invites[i.id] ?? { status: "waiting" as const, coming: 0, realized: 0, pending: 0, answerIds: [] }) })),
     [invites, guests.invites],
   );
   // Invitation id → answers without an invitation whose best guess is this one.
@@ -127,7 +100,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
     return active
       .filter((r) => (status === "all" || r.status === status) && matches(r))
       .sort((a, b) => {
-        if (sort.key === "expected") return dir * (invitedPlaces(a.invite, a.coming) - invitedPlaces(b.invite, b.coming));
+        if (sort.key === "expected") return dir * (invitedPlaces(a.invite, a.realized) - invitedPlaces(b.invite, b.realized));
         if (sort.key === "status") return dir * (order[a.status] - order[b.status]) || a.invite.household.localeCompare(b.invite.household, "sk");
         return dir * a.invite.household.localeCompare(b.invite.household, "sk");
       });
@@ -206,7 +179,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
           </TableRow>
         </TableHeader>
         <TableBody>
-          {visible.map(({ invite: i, status: st, coming }) => (
+          {visible.map(({ invite: i, status: st, coming, realized, pending }) => (
             <TableRow
               key={i.id}
               onClick={() => (setOpen(i.id), setMode("view"))}
@@ -229,20 +202,21 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 {i.group || <Dash />}
               </TableCell>
               <TableCell className="text-right tabular-nums" data-label="Pozvaných">
-                {invitedPlaces(i, coming)}
-                {openPotential(i, coming) > 0 && (
+                {invitedPlaces(i, realized)}
+                {openPotential(i, realized) > 0 && (
                   <span className="mt-1 flex justify-end max-md:inline-flex max-md:mt-0 max-md:ml-2">
-                    <PotentialBadge n={openPotential(i, coming)} />
+                    <PotentialBadge n={openPotential(i, realized)} />
                   </span>
                 )}
               </TableCell>
               <TableCell data-label="Stav" className="whitespace-normal">
                 <Badge variant={st}>{STATUS[st]}</Badge>
-                {st === "coming" && coming !== invitedPlaces(i, coming) && (
+                {st === "coming" && coming !== invitedPlaces(i, realized) && (
                   <Sub>
-                    {coming} z {invitedPlaces(i, coming)}
+                    {coming} z {invitedPlaces(i, realized)}
                   </Sub>
                 )}
+                {pending > 0 && <Sub className="font-medium text-foreground">{pending} čaká na potvrdenie</Sub>}
                 {(reviewsOf.get(i.id)?.length ?? 0) > 0 && (
                   <span className="mt-1.5 flex flex-wrap gap-1">
                     {[...new Map(reviewsOf.get(i.id)!.map((r) => [r.kind, r])).values()].map((r) => (
@@ -413,11 +387,11 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                   <Badge variant={current.status}>{STATUS[current.status]}</Badge>
                   {current.status === "coming" && !current.invite.potential && (
                     <span className="text-muted-foreground">
-                      {current.coming} z {invitedPlaces(current.invite, current.coming)}
+                      {current.coming} z {invitedPlaces(current.invite, current.realized)}
                     </span>
                   )}
-                  {openPotential(current.invite, current.coming) > 0 && (
-                    <PotentialBadge n={openPotential(current.invite, current.coming)} whole={current.invite.potential} />
+                  {openPotential(current.invite, current.realized) > 0 && (
+                    <PotentialBadge n={openPotential(current.invite, current.realized)} whole={current.invite.potential} />
                   )}
                 </span>
               </Detail>
@@ -444,10 +418,12 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                   {current.invite.potentialSlots} {plural(current.invite.potentialSlots, ["miesto", "miesta", "miest"])}
                 </Detail>
               )}
-              {current.coming > 0 && (
-                <Detail label={`Kto príde (${current.coming} z ${current.invite.potential ? current.invite.expected : invitedPlaces(current.invite, current.coming)})`}>
+              {current.coming + current.pending > 0 && (
+                <Detail
+                  label={`Kto príde (${current.coming} z ${current.invite.potential ? 0 : invitedPlaces(current.invite, current.realized)}${current.pending ? `, ${current.pending} čaká na potvrdenie` : ""})`}
+                >
                   <ul className="flex flex-col divide-y divide-border">
-                    {guests.people
+                    {[...guests.people, ...guests.pending]
                       .filter((p) => p.inviteId === current.invite.id)
                       .map((p, n) => (
                         <li key={`${p.answerId}-${n}`} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
@@ -456,7 +432,10 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                             {p.kid && <Badge variant="info">dieťa</Badge>}
                             <FitBadge person={p} invites={inviteById} />
                           </span>
-                          {(p.fit === "extra" || p.fit === "slot") && (
+                          {p.pending === "place" && (
+                            <AddToInvite inviteId={current.invite.id} names={[p.name]} grow={false} confirm label="Potvrdiť" hint={p.name} variant="default" />
+                          )}
+                          {!p.pending && (p.fit === "extra" || p.fit === "slot") && (
                             <AddToInvite
                               inviteId={current.invite.id}
                               names={[p.name]}
