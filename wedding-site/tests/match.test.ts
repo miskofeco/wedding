@@ -43,6 +43,7 @@ test("a typed person against a listed one", () => {
   assert.equal(comparePerson("Eva Novák", "Eva Nováková"), "alias", "same first name, another form of the surname");
   assert.equal(comparePerson("Marek Ukážka", "Martin Ukážka"), "similar", "a shared prefix is only a guess");
   assert.equal(comparePerson("Ján Ukážka", "Jana Ukážková"), "similar", "Ján and Jana are two people");
+  assert.equal(comparePerson("Ján Novák", "Ján Nosák"), "similar", "a typo in the surname is only a guess");
   assert.equal(comparePerson("Peter Ukážka", "Hana Ukážková"), "surname");
   assert.equal(comparePerson("Ján Kováč", "Ján Novák"), null);
   assert.equal(comparePerson("Ján", "Ján Novák"), null, "a first name alone is never enough");

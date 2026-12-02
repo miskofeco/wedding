@@ -1,7 +1,7 @@
 // Guest records as /admin sees them, and the arithmetic over them: who is
 // coming, which invitation an answer belongs to, who still owes a reply.
 // Pure and safe for the client (no secrets, no database).
-import { comparePerson, fold, isStrong, memberMatch, nameKey, personKey, suggestInvites, type Suggestion } from "./match";
+import { compareHousehold, comparePerson, fold, isStrong, memberMatch, nameKey, personKey, suggestInvites, type Suggestion } from "./match";
 import type { RsvpAnswer, StayInterest } from "./rsvp";
 
 export interface StoredAnswer extends RsvpAnswer {
@@ -292,6 +292,16 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
     // Each listed name stands for one person; sure matches claim theirs first.
     const claimed = new Set<string>();
     const unmatched = new Set(mine);
+    let free = Math.max(0, inv.expected - inv.members.length);
+    // An invitation named after its guest („Ján Novák; 1“) lists that guest; without names of its own, they take a place.
+    const named = mine.find((p) => compareHousehold(p.name, inv.household) === "exact");
+    if (named) {
+      named.fit = "listed";
+      unmatched.delete(named);
+      const m = memberMatch(named.name, inv.members);
+      if (m) claimed.add(m.listed);
+      else free = Math.max(0, free - 1);
+    }
     for (const strongOnly of [true, false])
       for (const p of mine) {
         if (!unmatched.has(p)) continue;
@@ -301,7 +311,6 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
         unmatched.delete(p);
         p.fit = "listed";
       }
-    let free = Math.max(0, inv.expected - inv.members.length);
     for (const p of mine) {
       if (p.fit) continue;
       const other = invites.find((o) => o.id !== inv.id && o.members.some((m) => isStrong(comparePerson(p.name, m))));

@@ -71,7 +71,9 @@ export function InvitePicker({
 
   return (
     <span className="inline-flex flex-col gap-1">
+      {/* Modal: inside the drawer the Sheet's scroll lock would otherwise swallow the list's wheel and touch scrolling. */}
       <Popover
+        modal
         open={open}
         onOpenChange={(o) => {
           setOpen(o);

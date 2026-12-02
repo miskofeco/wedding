@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveAnswer } from "@/app/admin/actions";
 import { initialAdminState, type AdminFormState } from "@/lib/admin";
 import { guard } from "./guard";
@@ -56,7 +56,16 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   const bad = (f: keyof AdminFormState["errors"]) => (state.errors[f] ? true : undefined);
 
   const set = (i: number, patch: Partial<GuestRow>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const focusName = (i: number) => requestAnimationFrame(() => list.current?.querySelectorAll<HTMLInputElement>("[data-guest-name]")[i]?.focus());
+  // The row to focus once the list has rendered (a new row, or the neighbour of a removed one).
+  const focusAt = useRef<number | null>(null);
+  const focusName = (i: number) => {
+    focusAt.current = i;
+  };
+  useEffect(() => {
+    if (focusAt.current === null) return;
+    list.current?.querySelectorAll<HTMLInputElement>("[data-guest-name]")[focusAt.current]?.focus();
+    focusAt.current = null;
+  }, [rows]);
   const add = () => {
     if (rows.length >= LIMITS.guestsMax) return;
     setRows((all) => [...all, guestRow()]);
@@ -129,7 +138,7 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
                         onKeyDown={(e) => {
                           if (e.key !== "Enter" || e.nativeEvent.isComposing || !attending) return;
                           e.preventDefault();
-                          if (i < rows.length - 1) focusName(i + 1);
+                          if (i < rows.length - 1) list.current?.querySelectorAll<HTMLInputElement>("[data-guest-name]")[i + 1]?.focus();
                           else if (r.name.trim()) add();
                         }}
                         {...invalid(nameField)}

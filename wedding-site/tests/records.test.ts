@@ -117,6 +117,15 @@ test("people on the invitation, on a free place, and extra", () => {
   assert.equal(extra.people[1].alsoOn, "i2");
 });
 
+test("the household label counts as a name on the invitation", () => {
+  // Bulk entry „Ján Novák; 1“ makes an invitation named after its guest, with no names listed.
+  const invites = [invite({ household: "Ján Novák", members: [], expected: 1 })];
+  const a = answer({ name: "Eva Malá", party: ["Eva Malá", "Ján Novák"], kids: [false, false], diets: ["", ""] });
+  const g = resolveGuests([a], invites);
+  assert.equal(g.inviteOf.a1, "i1");
+  assert.deepEqual(g.people.map((p) => [p.name, p.fit]), [["Eva Malá", "extra"], ["Ján Novák", "listed"]]);
+});
+
 test("without names on the invitation, everyone fills a place until it is full", () => {
   const invites = [invite({ members: [], expected: 2 })];
   const party = ["Jana Nováková", "Peter Novák", "Ema Nováková"];

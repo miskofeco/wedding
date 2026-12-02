@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { addInvitesInBulk, saveInvite } from "@/app/admin/actions";
 import { initialInviteState, type InviteFormState } from "@/lib/admin";
 import { guard } from "./guard";
@@ -14,10 +14,11 @@ import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
 
-function useSave(action: (p: InviteFormState, f: FormData) => Promise<InviteFormState>, onDone: () => void) {
+/** `keepNotes`: a save that comes back with a message (saved, but something to tell) stays open to show it. */
+function useSave(action: (p: InviteFormState, f: FormData) => Promise<InviteFormState>, onDone: () => void, keepNotes = false) {
   return useActionState(async (prev: InviteFormState, form: FormData) => {
     const r = await guard(() => action(prev, form));
-    if (r.status === "saved") onDone();
+    if (r.status === "saved" && !(keepNotes && r.message)) onDone();
     return r;
   }, initialInviteState);
 }
@@ -73,7 +74,16 @@ const row = (value = "") => ({ key: ++rowSeq, value });
 function MemberRows({ initial, error, onCount }: { initial: string[]; error?: string; onCount: (n: number) => void }) {
   const [rows, setRows] = useState(() => (initial.length ? initial : [""]).map(row));
   const list = useRef<HTMLOListElement>(null);
-  const focusRow = (i: number) => requestAnimationFrame(() => list.current?.querySelectorAll<HTMLInputElement>("input")[i]?.focus());
+  // The row to focus once the list has rendered (a new row, or the neighbour of a removed one).
+  const focusAt = useRef<number | null>(null);
+  const focusRow = (i: number) => {
+    focusAt.current = i;
+  };
+  useEffect(() => {
+    if (focusAt.current === null) return;
+    list.current?.querySelectorAll<HTMLInputElement>("input")[focusAt.current]?.focus();
+    focusAt.current = null;
+  }, [rows]);
   const update = (next: ReturnType<typeof row>[]) => {
     setRows(next);
     onCount(next.filter((r) => r.value.trim()).length);
@@ -107,7 +117,7 @@ function MemberRows({ initial, error, onCount }: { initial: string[]; error?: st
               onKeyDown={(e) => {
                 if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
                 e.preventDefault();
-                if (i < rows.length - 1) focusRow(i + 1);
+                if (i < rows.length - 1) list.current?.querySelectorAll<HTMLInputElement>("input")[i + 1]?.focus();
                 else if (r.value.trim()) add();
               }}
             />
@@ -189,7 +199,7 @@ function PlacesField({ p, named, value, onChange, error, invalid }: {
  * people, and saving assigns the answer to it.
  */
 export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: Invite; fromAnswer?: StoredAnswer; groups: string[]; onDone: () => void }) {
-  const [state, action, pending] = useSave(saveInvite, onDone);
+  const [state, action, pending] = useSave(saveInvite, onDone, true);
   const p = invite ? `i-${invite.id}` : fromAnswer ? `i-from-${fromAnswer.id}` : "i-new";
   const startNames = invite?.members ?? (fromAnswer ? (fromAnswer.attending && fromAnswer.party.length ? fromAnswer.party : [fromAnswer.name]) : []);
   const [named, setNamed] = useState(startNames.length);
@@ -197,6 +207,17 @@ export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: 
   const err = (f: keyof InviteFormState["errors"]) => (state.errors[f] ? <FieldError id={`${p}-${f}-error`}>{state.errors[f]}</FieldError> : null);
   const invalid = (f: keyof InviteFormState["errors"]) =>
     state.errors[f] ? { "aria-invalid": true as const, "aria-describedby": `${p}-${f}-error` } : {};
+
+  // Saved, with something left to do (the answer couldn't be assigned): say so, and don't offer to save it twice.
+  if (state.status === "saved" && state.message)
+    return (
+      <div className="flex flex-col gap-4">
+        <Notice tone="review">{state.message}</Notice>
+        <Button type="button" className="w-fit" onClick={onDone}>
+          Zavrieť
+        </Button>
+      </div>
+    );
 
   return (
     <form action={action} noValidate>

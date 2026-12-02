@@ -175,13 +175,16 @@ export function sameFirst(a: string, b: string): boolean {
  * drop the last e), or one typo in a long one.
  */
 export function sameSurname(a: string, b: string): boolean {
+  return sameStem(a, b) || (Math.min(stem(a).length, stem(b).length) >= 5 && distance(stem(a), stem(b), 1) <= 1);
+}
+
+/** Forms of one surname without a typo: „Novák“, „Nováková“, „Novákovci“; „Hudec“ and „Hudcová“. */
+function sameStem(a: string, b: string): boolean {
   const sa = stem(a);
   const sb = stem(b);
   if (sa.length < 3 || sb.length < 3) return false;
-  if (sa === sb) return true;
   const elide = (s: string) => s.replace(/e([^aeiouy])$/, "$1");
-  if (elide(sa) === elide(sb)) return true;
-  return Math.min(sa.length, sb.length) >= 5 && distance(sa, sb, 1) <= 1;
+  return sa === sb || elide(sa) === elide(sb);
 }
 
 /**
@@ -211,8 +214,10 @@ export function comparePerson(typed: string, listed: string): MatchKind | null {
     [a[a.length - 1], a[0]],
   ]) {
     if (!sameSurname(al, bl)) continue;
-    if (firstKey(af) === firstKey(bf)) return "alias";
-    if (sameFirst(af, bf)) best = "similar";
+    // Sure only without a typo in the surname: „Nosák“ for „Novák“ may be someone else.
+    if (firstKey(af) === firstKey(bf) && sameStem(al, bl)) return "alias";
+    if (firstKey(af) === firstKey(bf)) best = "similar";
+    else if (sameFirst(af, bf)) best = "similar";
     else best ??= "surname";
   }
   return best;
