@@ -50,44 +50,67 @@ export function SortHeader<K extends string>({
 /**
  * Phones only: the table's sort as one select, since the column headers that sort it are
  * hidden with the table there. Shares the sort state with `SortHeader`. The line also says
- * how many rows the filters left (`children`).
+ * how many rows the filters left (`children`). `extra` puts another phone-only control (a
+ * filter that doesn't fit beside the chips) beside the sort, the two in equal halves; the
+ * „Zoradiť“ label then goes to screen readers only.
  */
 export function SortSelect<K extends string>({
   sort,
   onSort,
   options,
   children,
+  extra,
 }: {
   sort: Sort<K>;
   onSort: (s: Sort<K>) => void;
   options: { key: K; dir: Sort<K>["dir"]; label: string }[];
   children?: React.ReactNode;
+  extra?: React.ReactNode;
 }) {
   const id = useId();
   const value = `${sort.key}:${sort.dir}`;
+  const select = (
+    <NativeSelect
+      id={id}
+      value={value}
+      onChange={(e) => {
+        const [key, dir] = e.target.value.split(":") as [K, Sort<K>["dir"]];
+        onSort({ key, dir });
+      }}
+    >
+      {/* A sort picked on a wide screen that the list doesn't name still shows as chosen. */}
+      {!options.some((o) => `${o.key}:${o.dir}` === value) && <NativeSelectOption value={value}>Vlastné</NativeSelectOption>}
+      {options.map((o) => (
+        <NativeSelectOption key={`${o.key}:${o.dir}`} value={`${o.key}:${o.dir}`}>
+          {o.label}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  );
+  const count = <p className="min-w-0 text-xs text-muted-foreground tabular-nums">{children}</p>;
+  // With a second control the two selects share the line in equal halves and the count drops
+  // under them, right above the list it counts.
+  if (extra)
+    return (
+      <div className="hidden flex-col gap-2.5 phone:flex">
+        <div className="grid grid-cols-2 gap-2 *:w-full *:min-w-0">
+          {extra}
+          <label htmlFor={id} className="sr-only">
+            Zoradiť
+          </label>
+          {select}
+        </div>
+        {count}
+      </div>
+    );
   return (
     <div className="hidden items-center justify-between gap-3 phone:flex">
-      <p className="min-w-0 text-xs text-muted-foreground tabular-nums">{children}</p>
+      {count}
       <div className="flex shrink-0 items-center gap-2">
         <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
           Zoradiť
         </label>
-        <NativeSelect
-          id={id}
-          value={value}
-          onChange={(e) => {
-            const [key, dir] = e.target.value.split(":") as [K, Sort<K>["dir"]];
-            onSort({ key, dir });
-          }}
-        >
-          {/* A sort picked on a wide screen that the list doesn't name still shows as chosen. */}
-          {!options.some((o) => `${o.key}:${o.dir}` === value) && <NativeSelectOption value={value}>Vlastné</NativeSelectOption>}
-          {options.map((o) => (
-            <NativeSelectOption key={`${o.key}:${o.dir}`} value={`${o.key}:${o.dir}`}>
-              {o.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        {select}
       </div>
     </div>
   );

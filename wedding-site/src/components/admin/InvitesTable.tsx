@@ -155,33 +155,35 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
       couple,
     ].join(" ");
 
+  const sideSelect = (className?: string) => (
+    <NativeSelect aria-label="Strana" value={side} onChange={(e) => setSide(e.target.value as Side | "all")} className={className}>
+      <NativeSelectOption value="all">Obe strany</NativeSelectOption>
+      {(Object.keys(SIDES) as Side[]).map((sd) => (
+        <NativeSelectOption key={sd} value={sd}>
+          {SIDES[sd]}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  );
   return (
     <>
-      {/* Phones: search, „Ďalšie“ (the list and CSV) and the add button on one line; the status chips
-          swiping beside the side filter on the next, both kept under the top bar. */}
+      {/* Phones: search, „Ďalšie“ (the list and CSV) and the add button on one line, the status chips
+          swiping across the whole next one, both kept under the top bar. The side filter moves down
+          beside the sort there, so the chips aren't squeezed to two and a half. */}
       <Toolbar sticky>
         <SearchBox placeholder="Hľadať domácnosť, meno, skupinu…" value={query} onChange={setQuery} className="max-md:w-auto max-md:min-w-0 max-md:flex-1" />
-        <div className="flex w-full min-w-0 items-center gap-2 max-md:order-last md:contents">
-          <FilterChips
-            label="Stav"
-            value={status}
-            onChange={setStatus}
-            className="max-md:w-auto max-md:min-w-0 max-md:flex-1"
-            options={(["all", "waiting", "coming", "declined"] as Status[]).map((st) => ({
-              id: st,
-              label: st === "all" ? "Všetci" : STATUS[st],
-              count: count(st),
-            }))}
-          />
-          <NativeSelect aria-label="Strana" value={side} onChange={(e) => setSide(e.target.value as Side | "all")} className="max-md:shrink-0">
-            <NativeSelectOption value="all">Obe strany</NativeSelectOption>
-            {(Object.keys(SIDES) as Side[]).map((sd) => (
-              <NativeSelectOption key={sd} value={sd}>
-                {SIDES[sd]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
+        <FilterChips
+          label="Stav"
+          value={status}
+          onChange={setStatus}
+          className="max-md:order-last"
+          options={(["all", "waiting", "coming", "declined"] as Status[]).map((st) => ({
+            id: st,
+            label: st === "all" ? "Všetci" : STATUS[st],
+            count: count(st),
+          }))}
+        />
+        {sideSelect("max-md:hidden")}
         <ToolbarEnd className="max-md:w-auto max-md:flex-nowrap">
           <Button variant="outline" asChild className="max-md:hidden">
             <a href="/admin/export/pozvani" download>
@@ -220,7 +222,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
         </ToolbarEnd>
       </Toolbar>
       {active.length > 0 && (
-        <SortSelect sort={sort} onSort={setSort} options={SORTS}>
+        <SortSelect sort={sort} onSort={setSort} options={SORTS} extra={sideSelect()}>
           {visible.length === active.length
             ? `${active.length} ${plural(active.length, ["pozvánka", "pozvánky", "pozvánok"])}`
             : `${visible.length} z ${active.length}`}

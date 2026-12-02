@@ -98,12 +98,26 @@ export function FilterChips<F extends string>({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Which ends have chips scrolled out of view: those ends fade out, so a cut chip reads as
+  // „more this way“ rather than as a broken one.
+  const [more, setMore] = useState<"start" | "end" | "both" | undefined>();
   useSlidingPill(ref, "[data-state=on]", value);
   useEffect(() => {
     const row = ref.current;
-    const on = row?.querySelector<HTMLElement>("[data-state=on]");
+    if (!row) return;
+    const on = row.querySelector<HTMLElement>("[data-state=on]");
     // scrollLeft, not scrollIntoView, which would also scroll the page.
-    if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    const measure = () => {
+      const start = row.scrollLeft > 2;
+      const end = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+      setMore(start && end ? "both" : start ? "start" : end ? "end" : undefined);
+    };
+    measure();
+    row.addEventListener("scroll", measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(row);
+    return () => (row.removeEventListener("scroll", measure), ro.disconnect());
   }, []);
   return (
     <ToggleGroup
@@ -111,11 +125,12 @@ export function FilterChips<F extends string>({
       type="single"
       spacing={0.5}
       aria-label={label}
+      data-more={more}
       value={value}
       // A single toggle group lets the active item be switched off; a filter always has one on.
       onValueChange={(v) => v && onChange(v as F)}
       className={cn(
-        "group/chips max-w-full snap-x snap-proximity scroll-px-0.5 overflow-x-auto rounded-full bg-muted p-1 touch:p-0.5 phone:p-0.5 [scrollbar-width:none] max-md:w-full [&::-webkit-scrollbar]:hidden",
+        "group/chips max-w-full snap-x [--fade:2.5rem] data-[more=both]:mask-[linear-gradient(to_right,transparent,#000_var(--fade),#000_calc(100%-var(--fade)),transparent)] data-[more=end]:mask-[linear-gradient(to_right,#000_calc(100%-var(--fade)),transparent)] data-[more=start]:mask-[linear-gradient(to_right,transparent,#000_var(--fade))] snap-proximity scroll-px-0.5 overflow-x-auto rounded-full bg-muted p-1 touch:p-0.5 phone:p-0.5 [scrollbar-width:none] max-md:w-full [&::-webkit-scrollbar]:hidden",
         pillTrack,
         className,
       )}
@@ -125,7 +140,8 @@ export function FilterChips<F extends string>({
           key={o.id}
           value={o.id}
           // Same size and inset as Segmented: 28px pills in a 4px-padded track, so it lines up with 36px fields.
-          className="relative h-7! shrink-0 snap-start gap-1.5 rounded-full! px-2.5! text-muted-foreground hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs group-data-pill/chips:data-[state=on]:bg-transparent group-data-pill/chips:data-[state=on]:shadow-none"
+          // Phones: a little tighter, and growing to fill the row when every chip fits.
+          className="relative h-7! shrink-0 snap-start gap-1.5 rounded-full! px-2.5! max-md:grow max-md:px-2! text-muted-foreground hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs group-data-pill/chips:data-[state=on]:bg-transparent group-data-pill/chips:data-[state=on]:shadow-none"
         >
           {o.label}
           {o.alert ? (
