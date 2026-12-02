@@ -1,6 +1,7 @@
--- How the couple settles answers: who in an answer isn't counted („Nepočítať“),
--- how an answer stands against newer ones (records.ts `Standing`), and reviews
--- marked as settled (settled.ts). Existing answers read as counted as usual.
+-- How the couple settles answers: who in an answer isn't counted („Nepočítať“,
+-- `uncounted`), how an answer stands against newer ones (records.ts `Standing`;
+-- `kept_at`, when it was restored), and reviews marked as settled (settled.ts).
+-- Existing answers read as counted as usual.
 do $migration$
 declare
   app_schema text;
@@ -10,8 +11,9 @@ begin
     app_role := app_schema || '_app';
     execute format($sql$
       alter table %1$I.answers
-        add column excluded jsonb not null default '[]' check (jsonb_typeof(excluded) = 'array'),
-        add column standing text not null default '' check (standing in ('', 'keep', 'replaced'))
+        add column uncounted jsonb not null default '[]' check (jsonb_typeof(uncounted) = 'array'),
+        add column standing text not null default '' check (standing in ('', 'keep', 'replaced')),
+        add column kept_at timestamptz(3)
     $sql$, app_schema);
 
     execute format($sql$

@@ -37,6 +37,7 @@ const answer = (over: Partial<StoredAnswer>): StoredAnswer => ({
   message: "",
   excluded: [],
   standing: "",
+  keptAt: null,
   ...over,
 });
 const invite = (over: Partial<Invite>): Invite => ({
@@ -487,7 +488,7 @@ test("1: a replaced answer restored by hand counts again until a newer one comes
   const invites = [invite({ household: "Zmenení", members: ["Klára Zmenená", "Ivan Zmenený"], expected: 2 })];
   const no = reply({ id: "a2", name: "Klára Zmenená", attending: false, submittedAt: at(5), updatedAt: at(5) });
   // „Vrátiť“ on the older yes (at day 6): the no from day 5 no longer replaces it.
-  const kept = reply({ id: "a1", name: "Klára Zmenená", party: ["Klára Zmenená", "Ivan Zmenený"], submittedAt: at(1), updatedAt: at(6), standing: "keep" });
+  const kept = reply({ id: "a1", name: "Klára Zmenená", party: ["Klára Zmenená", "Ivan Zmenený"], submittedAt: at(1), updatedAt: at(6), standing: "keep", keptAt: at(6) });
   const g = resolveGuests([kept, no], invites);
   assert.deepEqual(g.superseded, {});
   assert.equal(g.invites.i1.coming, 2);
@@ -497,6 +498,9 @@ test("1: a replaced answer restored by hand counts again until a newer one comes
   const later = resolveGuests([kept, no, third], invites);
   assert.deepEqual(later.superseded, { a1: "a3", a2: "a3" });
   assert.deepEqual(later.people.map((p) => p.name), ["Klára Zmenená"]);
+  // Editing the kept answer afterwards (a note, another invitation) doesn't bring it back.
+  const edited = resolveGuests([{ ...kept, updatedAt: at(9) }, no, third], invites);
+  assert.deepEqual(edited.superseded, { a1: "a3", a2: "a3" });
   // „Ponechať túto“ on the yes: the no is set aside by hand.
   const chosen = resolveGuests([kept, { ...no, standing: "replaced" }], invites);
   assert.deepEqual([chosen.superseded, chosen.invites.i1.coming, chosen.reviews], [{ a2: "" }, 2, []]);

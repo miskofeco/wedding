@@ -7,7 +7,7 @@ import type { RsvpAnswer, StayInterest } from "./rsvp";
 /**
  * How an answer stands against newer ones (see `Guests.superseded`): "" as usual,
  * a newer answer from the same person replaces it; "keep", restored by hand
- * („Vrátiť“): answers that came before it was restored (its `updatedAt`) no longer
+ * („Vrátiť“): answers that came before it was restored (`keptAt`) no longer
  * replace it; "replaced", set aside by hand („Ponechať túto“ on another answer).
  */
 export type Standing = "" | "keep" | "replaced";
@@ -25,6 +25,8 @@ export interface StoredAnswer extends RsvpAnswer {
   /** Names in `party` the couple chose not to count („Nepočítať“), as typed. Set in /admin only. */
   excluded: string[];
   standing: Standing;
+  /** When it was restored (`standing` "keep"); edits don't move it. */
+  keptAt: string | null;
 }
 
 export type Side = "bride" | "groom" | "both";
@@ -392,7 +394,7 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[], settle
     sorted.forEach((older, i) => {
       const newer = sorted
         .slice(0, i)
-        .find((n) => n.submittedAt > older.submittedAt && samePerson(n.name, older.name) && !(older.standing === "keep" && n.submittedAt <= older.updatedAt));
+        .find((n) => n.submittedAt > older.submittedAt && samePerson(n.name, older.name) && !(older.standing === "keep" && n.submittedAt <= (older.keptAt ?? "")));
       if (newer) superseded[older.id] = newer.id;
     });
   }

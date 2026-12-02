@@ -53,8 +53,9 @@ export function toAnswer(r: DatabaseRow): StoredAnswer {
     stay: r.stay === "yes" || r.stay === "no" ? r.stay : "",
     dietary: str(r.dietary),
     message: str(r.message),
-    excluded: list(r.excluded, String),
+    excluded: list(r.uncounted, String),
     standing: r.standing === "keep" || r.standing === "replaced" ? r.standing : "",
+    keptAt: str(r.kept_at) || null,
   };
 }
 
@@ -185,7 +186,7 @@ export function setPersonCounted(id: string, name: string, exclude: boolean) {
     if (!a.party.includes(name)) return { ok: false, error: "conflict" };
     const excluded = exclude ? [...new Set([...a.excluded, name])] : a.excluded.filter((n) => n !== name);
     const res = await client.execute({
-      sql: `UPDATE answers SET excluded = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+      sql: `UPDATE answers SET uncounted = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
             WHERE id = ? AND deleted_at IS NULL AND updated_at = ?`,
       args: [JSON.stringify(excluded), nowIso(), id, str(rows[0].updated_at)],
     });
@@ -196,14 +197,17 @@ export function setPersonCounted(id: string, name: string, exclude: boolean) {
 /**
  * Sets how answers stand against newer ones (records.ts `Standing`). „Vrátiť“ is
  * "keep" on one answer; „Ponechať túto“ is "keep" on it and "replaced" on the others.
+ * "keep" records when (`kept_at`): only answers sent before then lose to it.
  */
 export function setAnswerStanding(ids: string[], standing: Standing) {
   return guarded("standing", async () => {
     if (!ids.length) return { ok: true, data: true };
+    const now = nowIso();
     const res = await (await db()).batch(
       ids.map((id) => ({
-        sql: `UPDATE answers SET standing = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1} WHERE id = ? AND deleted_at IS NULL`,
-        args: [standing, nowIso(), id],
+        sql: `UPDATE answers SET standing = ?, kept_at = ?, updated_at = ${updatedAtSql()}, sheet_pending = ${postgresConfigured() ? 0 : 1}
+              WHERE id = ? AND deleted_at IS NULL`,
+        args: [standing, standing === "keep" ? now : null, now, id],
       })),
       "write",
     );

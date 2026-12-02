@@ -83,7 +83,7 @@ test("an answer is created, updated, assigned and deleted", async () => {
   const id = created.data;
   assert.deepEqual(
     { ...(await findAnswer(id)), id: "", submittedAt: "", updatedAt: "" },
-    { ...answer, name: "Tretí Test", diets: ["bez lepku"], dietary: "bez lepku", stay: "yes", id: "", submittedAt: "", updatedAt: "", source: "web", inviteId: null, sheetPending: true, excluded: [], standing: "" },
+    { ...answer, name: "Tretí Test", diets: ["bez lepku"], dietary: "bez lepku", stay: "yes", id: "", submittedAt: "", updatedAt: "", source: "web", inviteId: null, sheetPending: true, excluded: [], standing: "", keptAt: null },
   );
 
   // Declining drops the party and the diet but keeps the message.
@@ -324,9 +324,13 @@ test("restoring a replaced answer and keeping one of several are stored per answ
   assert.ok((await setAnswerStanding([one.data], "keep")).ok);
   const kept = (await findAnswer(one.data))!;
   assert.equal(kept.standing, "keep");
-  assert.ok(kept.updatedAt > before, "restored now: answers sent later replace it again");
+  assert.ok(kept.keptAt && kept.keptAt > before, "restored now: answers sent later replace it again");
+  // An edit moves the version, not the moment it was restored.
+  await new Promise((r) => setTimeout(r, 2));
+  assert.ok((await updateAnswer(one.data, { ...answer, name: "Klára Skúšková", message: "Poznámka" }, null, kept.updatedAt)).ok);
+  assert.equal((await findAnswer(one.data))?.keptAt, kept.keptAt);
   assert.ok((await setAnswerStanding([two.data], "replaced")).ok);
-  assert.equal((await findAnswer(two.data))?.standing, "replaced");
+  assert.deepEqual([(await findAnswer(two.data))?.standing, (await findAnswer(two.data))?.keptAt], ["replaced", null]);
   assert.deepEqual(await setAnswerStanding(["missing"], "keep"), { ok: false, error: "not_found" });
 });
 

@@ -33,7 +33,7 @@ Labels: **ran** = observed in a run; **read** = from the code only; **no control
 - „Opakovaní“: Lenka answers yes for 3, later yes for 2 with „Rudo nakoniec nepríde.“ Rudo is still counted. The copy says this is intended: „kto je len v staršej, ráta sa tiež“.
 - On the seed, the dashboard and the caterer CSV say **21; the correct total is 17**.
 - **Suggestion.** When the newer answer has the *same respondent* (same `personKey`) on the same invitation, it replaces the older one entirely, „nie“ included. Keep the old row with a „Nahradená novšou“ badge, leave it out of counts, and offer „Vrátiť“. Answers from different people stay separate (see 4).
-- **Fixed.** As suggested (same person by `samePerson`, so a one-word respondent matches too). „Vrátiť“ stores `standing = 'keep'`; an answer the guest sends after that replaces it again. Klára now counts 0, Lenka's household 2 (Rudo out).
+- **Fixed.** As suggested (same person by `samePerson`, so a one-word respondent matches too). „Vrátiť“ stores `standing = 'keep'` with its own time (`kept_at`); an answer the guest sends after that replaces it again, and an edit of the kept answer doesn't undo that. Klára now counts 0, Lenka's household 2 (Rudo out).
 
 **2. One-word names (usually children) are counted twice across answers** (ran). `personKey("Filip")` is empty, so a one-word name never merges.
 - „Filip“ is in both of Lenka's answers. He is counted twice, and the older answer flags him „Filip (navyše)“ with „Pridať na pozvánku“.
@@ -70,7 +70,7 @@ Labels: **ran** = observed in a run; **read** = from the code only; **no control
 
 **5. No way to refuse a person** (no control). A +1 or an extra is counted by default. A potential +1 offers only „Potvrdiť“. Refusing means rewriting the guest's own answer.
 - **Suggestion.** A per-person „Nepočítať“ (an `excluded` list on the answer), reversible and shown struck through, on the „Navyše“ and „Potenciálne miesto“ cards and in the answer drawer.
-- **Fixed.** As suggested, plus in the invitation drawer's „Kto príde“. `excluded` is set only by /admin, so a guest's retry or an admin edit keeps it.
+- **Fixed.** As suggested, plus in the invitation drawer's „Kto príde“. The list (column `uncounted`) is set only by /admin, so a guest's retry or an admin edit keeps it.
 
 **6. A „nie“ on a potential invitation has no good exit** (ran).
 - „Vzdialení“: the card offers only „Presunúť medzi aktívne“. That adds Rita to „pozvaní“ and creates a declined household.
@@ -104,7 +104,7 @@ Labels: **ran** = observed in a run; **read** = from the code only; **no control
 
     Suggest one unit per label: „12 vecí na kontrolu“, „14 odpovedí“, „1 domácnosť nepríde · 4 odpovede nie“.
 
-    **Fixed:** review counts read „N vecí“ (card, dashboard, Odpovede heading); the heading says „N domácností nepríde · M odpovedí „nie““ when they differ; nav badges tell screen readers their unit (the phone tab bar said „nových“); a +1 beyond the places reads „2 (1 navyše)“ in the chart, the cards and the drawer.
+    **Fixed:** review counts read „N vecí“ (card, dashboard, Odpovede heading); the heading says „N domácností nepríde · M odpovedí „nie““ when they differ; nav badges tell screen readers their unit (the phone tab bar said „nových“); a +1 beyond the places reads „2 (1 navyše)“ in the chart, the cards and the drawer. Left as is: the „Na kontrolu“ filter chip counts answers, like every other chip in that row.
 13. **Grammar** (ran). `src/app/admin/(app)/page.tsx:347` renders „4 odpovede nie sú priradených k pozvánke“. The adjective should follow the count: „priradená / priradené / priradených“. **Fixed.**
 
 ## Structural option (bigger; your call)
