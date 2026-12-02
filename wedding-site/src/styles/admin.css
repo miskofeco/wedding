@@ -140,7 +140,7 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background font-sans text-foreground antialiased; font-variant-numeric: tabular-nums; }
-  .adm ::selection, :is([data-slot="sheet-content"], [data-slot="dialog-content"]) ::selection { background: var(--waiting-soft); color: var(--foreground); }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) ::selection { background: var(--waiting-soft); color: var(--foreground); }
   .adm { scrollbar-color: var(--input) transparent; accent-color: var(--coming); }
   /* Links, summaries and plain buttons without a ring of their own. */
   a:focus-visible, button:not([data-slot]):focus-visible { @apply rounded-sm outline-2 outline-offset-2 outline-ring; }
@@ -157,7 +157,6 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm-chart { position: relative; min-width: 0; }
   /* Scales to its box until it has measured itself, so the first paint never widens a phone screen. */
   .adm-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
-  .adm-chart__grid { stroke: var(--border); stroke-width: 1; }
   .adm-chart__tick { fill: var(--muted-foreground); font-size: 11px; font-family: var(--font-text); }
   .adm-chart :is(.adm-chart__ref, .adm-chart__ref line) { stroke: var(--input); stroke-width: 1.5; stroke-dasharray: 4 4; }
   .adm-chart .adm-chart__ref-label, .adm-chart .adm-chart__ref text { fill: var(--muted-foreground); font-size: 11px; font-weight: 600; font-family: var(--font-text); }
@@ -176,23 +175,25 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   @keyframes adm-enter { from { opacity: 0.4; transform: translateY(6px); } }
 
   /* Press feedback on every button and tappable row. */
-  .adm :is([data-slot="button"], .adm-press), :is([data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"] { transition-property: color, background-color, box-shadow, transform; transition-duration: 160ms; }
-  .adm :is([data-slot="button"], .adm-press):active:not(:disabled), :is([data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"]:active:not(:disabled) { transform: scale(0.97); }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], .adm-press) { transition-property: color, background-color, box-shadow, transform; transition-duration: 160ms; }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], .adm-press):active:not(:disabled) { transform: scale(0.97); }
 
 }
 
 /* Adult / child pick, shared with the guest form, drawn here like a small toggle group.
    Unlayered: the guest site's own .kidpick rules are unlayered too, so these must outrank them. */
-:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--muted); }
-:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick__opt { position: relative; display: inline-flex; align-items: center; height: 1.5rem; padding: 0 0.5rem; border: 0; border-radius: var(--radius-sm); background: none; font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); cursor: pointer; }
-:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick__opt input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick__opt:has(input:checked) { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(17 17 17 / 0.08); }
-:is(.adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) .kidpick__opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+:is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) {
+  & .kidpick { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--muted); }
+  & .kidpick__opt { position: relative; display: inline-flex; align-items: center; height: 1.5rem; padding: 0 0.5rem; border: 0; border-radius: var(--radius-sm); background: none; font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); cursor: pointer; }
+  & .kidpick__opt input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  & .kidpick__opt:has(input:checked) { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(17 17 17 / 0.08); }
+  & .kidpick__opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
 
 /* iOS Safari can zoom when a field's text is smaller than 16px.
    Include the standalone login, portaled sheets and wide touch screens. */
 @media (width < 48rem), (any-pointer: coarse) {
-  :is(.adm-login, .adm, :is([data-slot="sheet-content"], [data-slot="dialog-content"])) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) {
+  :is(.adm-login, .adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="input"], [data-slot="native-select"], [data-slot="textarea"], [data-slot="input-group-control"]) {
     font-size: max(16px, 1rem);
   }
   .adm-login :is([data-slot="input"], [data-slot="button"]) { min-height: 44px; }
@@ -201,10 +202,9 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 /* ---- phones ---- */
 @media screen and (max-width: 767px) {
   /* 44px taps. Mira is sized for a mouse. */
-  .adm :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"], [data-slot="input-group"]),
-  :is([data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"]),
-  .adm .adm-seg__opt, :is([data-slot="sheet-content"], [data-slot="dialog-content"]) .adm-seg__opt, .adm .kidpick__opt, :is([data-slot="sheet-content"], [data-slot="dialog-content"]) .kidpick__opt { min-height: 44px; }
-  .adm [data-slot="button"][data-size^="icon"], :is([data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"][data-size^="icon"] { min-width: 44px; }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"], .adm-seg__opt, .kidpick__opt),
+  .adm [data-slot="input-group"] { min-height: 44px; }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"][data-size^="icon"] { min-width: 44px; }
   /* The taller tap area would push a card's corner link below its title line; centre it on that line instead. */
   .adm [data-slot="card-action"]:has(> [data-slot="button"]) { margin-block: calc((1.25rem - 44px) / 2); }
   /* Tables become cards: one row = one card, labels from data-label. */
@@ -228,7 +228,7 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 
 @media (prefers-reduced-motion: reduce) {
   .adm-spin, .adm-bar > span, .adm-page { animation: none; }
-  .adm :is([data-slot="button"], .adm-press):active, :is([data-slot="sheet-content"], [data-slot="dialog-content"]) [data-slot="button"]:active { transform: none; }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"]) :is([data-slot="button"], .adm-press):active { transform: none; }
   :is([data-slot="sheet-content"], [data-slot="dialog-content"]), [data-slot="sheet-overlay"], [data-slot="dialog-overlay"] { animation-duration: 1ms !important; }
 }
 
