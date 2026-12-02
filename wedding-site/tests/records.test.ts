@@ -704,3 +704,31 @@ test("the diet filter counts only notes that say something", () => {
   const no = answer({ attending: false, guests: 0, party: [], kids: [], diets: [], dietary: "bezlepková" });
   assert.deepEqual([nothing, some, older, olderNoted, no].map(hasDietNote), [false, true, false, true, false]);
 });
+
+test("review keys stay as stored in the settled table", () => {
+  const keys = [
+    { kind: "unlinked", answerId: "a1" },
+    { kind: "ambiguous", answerId: "a1" },
+    { kind: "spans", answerId: "a1" },
+    { kind: "duplicate", inviteId: null, answerIds: ["b2", "a1"], people: [] },
+    { kind: "conflict", inviteId: "i1", answerIds: ["a1"] },
+    { kind: "over", inviteId: "i1", coming: 3, expected: 2 },
+    { kind: "extra", inviteId: "i1", coming: 3, expected: 2, people: [] },
+    { kind: "potentialInvite", inviteId: "i1", answerIds: ["a1"], people: [] },
+    { kind: "potentialPlace", inviteId: "i1", people: [] },
+  ].map((r) => reviewKey(r as Parameters<typeof reviewKey>[0]));
+  assert.deepEqual(keys, ["u-a1", "a-a1", "s-a1", "d-a1-b2", "c-i1", "o-i1", "x-i1", "pi-i1", "pp-i1"]);
+});
+
+test("review stamps stay as stored in the settled table", () => {
+  const invites = [invite({ expected: 1, members: ["Jana Nováková", "Peter Novák"] })];
+  const yes = reply({ id: "a1", name: "Jana Nováková", party: ["Jana Nováková", "Peter Novák"], updatedAt: at(1) });
+  const no = reply({ id: "a2", name: "Peter Novák", attending: false, updatedAt: at(2) });
+  const stranger = reply({ id: "a3", name: "Neznámy Odmietajúci", attending: false, updatedAt: at(3) });
+  const g = resolveGuests([yes, no, stranger], invites);
+  assert.deepEqual(g.stamps, {
+    "c-i1": `a1@${at(1)},a2@${at(2)}`,
+    "o-i1": `a1@${at(1)},a2@${at(2)}|2/1`,
+    "u-a3": `a3@${at(3)}`,
+  });
+});

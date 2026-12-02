@@ -304,28 +304,23 @@ const newestFirst = (a: StoredAnswer, b: StoredAnswer) => b.submittedAt.localeCo
 /** Review kinds the couple can mark as settled: the counts are already right, only a person can tell. */
 export const SETTLES = new Set<Review["kind"]>(["duplicate", "conflict", "over", "unlinked"]);
 
-/** One key per review, stable while the same thing is wrong. */
+/** Each kind's key prefix. Keys are stored in the settled table: never change one. */
+const KEY_PREFIX: Record<Review["kind"], string> = {
+  unlinked: "u",
+  ambiguous: "a",
+  spans: "s",
+  duplicate: "d",
+  conflict: "c",
+  over: "o",
+  extra: "x",
+  potentialInvite: "pi",
+  potentialPlace: "pp",
+};
+
+/** One key per review, stable while the same thing is wrong: its answer, its answers (a duplicate), else its invitation. */
 export function reviewKey(r: Review): string {
-  switch (r.kind) {
-    case "unlinked":
-      return `u-${r.answerId}`;
-    case "ambiguous":
-      return `a-${r.answerId}`;
-    case "spans":
-      return `s-${r.answerId}`;
-    case "duplicate":
-      return `d-${[...r.answerIds].sort().join("-")}`;
-    case "conflict":
-      return `c-${r.inviteId}`;
-    case "over":
-      return `o-${r.inviteId}`;
-    case "extra":
-      return `x-${r.inviteId}`;
-    case "potentialInvite":
-      return `pi-${r.inviteId}`;
-    case "potentialPlace":
-      return `pp-${r.inviteId}`;
-  }
+  const subject = "answerId" in r ? r.answerId : r.kind === "duplicate" ? [...r.answerIds].sort().join("-") : r.inviteId;
+  return `${KEY_PREFIX[r.kind]}-${subject}`;
 }
 
 /** Whether a review can be settled by hand: an unlinked answer only when it says no („len na vedomie“). */
@@ -338,7 +333,7 @@ export const canSettle = (r: Review, answers: Map<string, StoredAnswer>) =>
  * answers, or a new answer joining them, changes it.
  */
 function reviewStamp(r: Review, answers: Map<string, StoredAnswer>, onInvite: (id: string) => string[]): string {
-  const ids = r.kind === "unlinked" ? [r.answerId] : r.kind === "over" ? onInvite(r.inviteId) : "answerIds" in r ? r.answerIds : [];
+  const ids = r.kind === "over" ? onInvite(r.inviteId) : reviewAnswers(r);
   const versions = [...ids].sort().map((id) => `${id}@${answers.get(id)?.updatedAt ?? ""}`);
   return r.kind === "over" ? `${versions.join(",")}|${r.coming}/${r.expected}` : versions.join(",");
 }
