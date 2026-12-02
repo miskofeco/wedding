@@ -67,8 +67,8 @@ export const weather = {
   slots: [
     { at: "Popoludní", lo: 22, hi: 25, drawing: "sunglasses", tint: ["butter", "apricot"], say: "Slnko ešte hreje. Stačí niečo ľahké a slnečné okuliare." },
     { at: "Večer", lo: 17, hi: 19, drawing: "disco-ball", tint: ["apricot", "peony"], say: "Príjemne na večeru aj na tanec." },
-    { at: "O 23:00", lo: 14, hi: 16, drawing: "tuxedo-jacket", tint: ["blue", "butter"], say: "Vonku sa ochladí. Zíde sa sveter alebo sako cez plecia." },
-    { at: "Nad ránom", lo: 10, hi: 13, drawing: "coffee", tint: ["sage", "blue"], say: "Chladno. Na cestu domov niečo teplé." },
+    { at: "O 23:00", lo: 14, hi: 16, drawing: "tuxedo-jacket", tint: ["blue", "butter"], say: "Sako, čo celý večer viselo na stoličke, sa konečne hodí." },
+    { at: "Nad ránom", lo: 10, hi: 13, drawing: "coffee", tint: ["sage", "blue"], say: "Kto vydrží až do rána, zaslúži si prvú kávu dňa." },
   ] satisfies WeatherSlot[],
   pack: ["Dáždnik do auta", "Topánky aj na trávu"],
 };
