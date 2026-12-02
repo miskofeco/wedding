@@ -395,28 +395,28 @@ html:has(.photo-viewer[open]) { overflow: hidden; }
 .moment b { font-variant-numeric: tabular-nums; }
 .moment span { text-wrap: pretty; }
 
-/* the day's weather: the words beside four times of day, each a capsule of its usual range on one scale (9–26 °C),
-   joined by the page's dashed road as the evening cools */
-.wx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: clamp(32px, 6vw, 96px); padding-block: clamp(56px, 8vw, 120px) clamp(24px, 3vw, 40px); }
-.wx__copy { display: grid; gap: 16px; max-width: 50ch; }
-.wx__copy h3 { margin-bottom: 4px; }
-.wx__copy p { text-wrap: pretty; }
+/* the day's weather: words over one more stretch of the page's dashed road. Four stops, each a tinted drawing
+   of what you'll reach for at that hour, its usual range and one line; every stop sits lower than the last by how
+   much cooler it is (--f, 0 warmest to 1 coolest, times --fall), so the road runs downhill into the night. */
+.wx { padding-block: clamp(56px, 8vw, 120px) clamp(24px, 3vw, 40px); }
+.wx__head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: clamp(32px, 6vw, 96px); row-gap: 16px; align-items: start; }
+.wx__head h3, .wx__lead { grid-column: 1; }
+.wx__watch, .wx__pack { grid-column: 2; }
+.wx__watch { grid-row: 1 / span 2; align-self: end; }
+.wx__head p { text-wrap: pretty; max-width: 52ch; }
 .wx__watch b { font-weight: 600; }
 .wx__watch::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--butter); }
-.wx__pack { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.wx__pack { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
 .wx__pack li { padding: 8px 14px; border-radius: var(--btn-radius); background: var(--surface-quiet); font-size: var(--text-small); font-weight: 500; }
-.wx__chart { --bar: clamp(120px, 12vw, 170px); position: relative; }
-/* the party tent under string lights, tinted with the afternoon and the night, standing over the chart */
-.wx__tent { display: block; width: clamp(200px, 22vw, 300px); margin: 0 auto clamp(12px, 2vw, 28px); }
-.wx__road { position: absolute; inset: auto 0 0; width: 100%; height: var(--bar); overflow: visible; }
-.wx__road polyline { fill: none; stroke: var(--ink); stroke-width: var(--route-width); stroke-dasharray: var(--route-dash); stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.wx__slots { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.wx__slot { display: grid; grid-template-rows: auto auto var(--bar); justify-items: center; text-align: center; }
-.wx__slot > span { color: var(--ink-soft); font-size: var(--text-small); }
-.wx__slot b { margin: 2px 0 14px; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.3rem, 1rem + 1.2vw, 2rem); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* the bar's whole height is the scale; the capsule sits at its range */
-.wx__slot i { position: relative; z-index: 1; width: clamp(24px, 2.4vw, 32px); }
-.wx__slot i::before { content: ""; position: absolute; inset: var(--top) 0 auto; height: var(--h); min-height: 24px; border-radius: 999px; background: var(--c); }
+.wx__trip { --art: clamp(120px, 13vw, 190px); --fall: clamp(64px, 9vw, 150px); position: relative; margin-top: clamp(40px, 6vw, 88px); }
+.wx__road { position: absolute; left: 0; top: calc(var(--art) / 2); width: 100%; height: var(--fall); overflow: visible; }
+.wx__road polyline { fill: none; stroke: var(--ink); stroke-width: var(--route-width); stroke-dasharray: var(--route-dash); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.wx__stops { position: relative; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+.wx__stop { display: grid; justify-items: center; align-content: start; gap: 4px; margin-top: calc(var(--f) * var(--fall)); padding-inline: clamp(6px, 1.2vw, 18px); text-align: center; }
+.wx__art { width: var(--art); margin-bottom: 10px; }
+.wx__at { color: var(--ink-soft); font-size: var(--text-small); }
+.wx__deg { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.5rem, 1rem + 1.6vw, 2.4rem); line-height: 1.05; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wx__say { max-width: 24ch; margin-top: 4px; color: var(--ink-soft); font-size: var(--text-small); text-wrap: pretty; }
 
 /* where the numbers come from: one short line that opens the sources in a tip above it (Disclosure) */
 .gold__src { position: relative; padding-bottom: var(--section-pad); }
@@ -432,7 +432,21 @@ html:has(.photo-viewer[open]) { overflow: hidden; }
 
 @media (min-width: 901px) { .moments { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 @media (max-width: 900px) {
-  .gold__head, .wx { grid-template-columns: 1fr; }
+  .gold__head, .wx__head { grid-template-columns: 1fr; }
+  .wx__watch, .wx__pack { grid-column: 1; }
+  .wx__watch { grid-row: auto; }
+  /* phones: the road turns and runs down the left, the stops one under another (like the night's stay) */
+  .wx__trip { --art: 104px; }
+  .wx__road { display: none; }
+  .wx__stops { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .wx__stops::before { content: ""; position: absolute; left: calc(var(--art) / 2); top: 40px; bottom: 40px; border-left: var(--route-width) dashed var(--ink); }
+  .wx__stop { grid-template-columns: var(--art) minmax(0, 1fr); grid-template-rows: 1fr auto auto auto 1fr; justify-items: start; column-gap: 16px; row-gap: 2px; margin-top: 0; padding: 0; text-align: left; }
+  .wx__art { grid-row: 1 / -1; align-self: center; margin: 0; }
+  .wx__at, .wx__deg, .wx__say { grid-column: 2; }
+  .wx__at { grid-row: 2; }
+  .wx__deg { grid-row: 3; }
+  .wx__say { grid-row: 4; }
+  .wx__say { max-width: none; }
   .sun-stage { --compass: clamp(150px, 30vw, 240px); }
   .read { grid-template-columns: minmax(0, 1fr) var(--compass); grid-template-areas: "time compass" "phase compass" "facts facts"; align-items: end; column-gap: 16px; }
   .read__phases { align-self: start; }

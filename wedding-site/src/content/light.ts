@@ -1,4 +1,4 @@
-import type { SunDay } from "./types";
+import type { Colour, SunDay } from "./types";
 
 // Words for the golden-hour section („Zlatá hodina v Zlatníku“). The times and directions come from the generated
 // content/sun.ts, so the sentences hold only what doesn't change with the data.
@@ -48,7 +48,11 @@ export interface WeatherSlot {
   /** The usual range, °C. */
   lo: number;
   hi: number;
-  colour: LightPhase["colour"];
+  /** What you'll reach for at that hour: a black drawing on two riso tints. */
+  drawing: "sunglasses" | "disco-ball" | "tuxedo-jacket" | "coffee";
+  tint: [Colour, Colour];
+  /** One short line under the temperature. */
+  say: string;
 }
 
 /**
@@ -61,10 +65,10 @@ export const weather = {
   /** Its first sentence is set in bold. */
   watch: ["Ešte sa môže zmeniť.", "Keď sa svadba priblíži, sledujte predpoveď. Spoľahlivá býva asi týždeň vopred."],
   slots: [
-    { at: "Popoludní", lo: 22, hi: 25, colour: "butter" },
-    { at: "Večer", lo: 17, hi: 19, colour: "apricot" },
-    { at: "O 23:00", lo: 14, hi: 16, colour: "blue" },
-    { at: "Nad ránom", lo: 10, hi: 13, colour: "olive" },
+    { at: "Popoludní", lo: 22, hi: 25, drawing: "sunglasses", tint: ["butter", "apricot"], say: "Slnko ešte hreje. Stačí niečo ľahké a slnečné okuliare." },
+    { at: "Večer", lo: 17, hi: 19, drawing: "disco-ball", tint: ["apricot", "peony"], say: "Príjemne na večeru aj na tanec." },
+    { at: "O 23:00", lo: 14, hi: 16, drawing: "tuxedo-jacket", tint: ["blue", "butter"], say: "Vonku sa ochladí. Zíde sa sveter alebo sako cez plecia." },
+    { at: "Nad ránom", lo: 10, hi: 13, drawing: "coffee", tint: ["sage", "blue"], say: "Chladno. Na cestu domov niečo teplé." },
   ] satisfies WeatherSlot[],
-  pack: ["Dáždnik do auta", "Topánky aj na trávu", "Niečo ľahké na teplé popoludnie"],
+  pack: ["Dáždnik do auta", "Topánky aj na trávu"],
 };

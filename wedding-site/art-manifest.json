@@ -274,9 +274,10 @@
       "name": "coffee",
       "source": "51-75 ( Food , Cake & Beverages)/SVG/C_Coffee and Croissant8.svg",
       "inks": [
-        "white"
+        "white",
+        "black"
       ],
-      "role": "Stay: morning"
+      "role": "Stay: morning (white); weather: towards morning (black)"
     },
     {
       "name": "sealed-envelope",
@@ -328,12 +329,28 @@
       "role": "Pár prosieb: the confetti rule"
     },
     {
-      "name": "tent",
-      "source": "151-175 (Invitation & Venue)/SVG/F_wedding reception tent.svg",
+      "name": "sunglasses",
+      "source": "176-200 (Celebration & Transport)/SVG/G_sunglasses.svg",
       "inks": [
         "black"
       ],
-      "role": "Zlatá hodina: the day's weather"
+      "role": "Weather: the afternoon"
+    },
+    {
+      "name": "disco-ball",
+      "source": "176-200 (Celebration & Transport)/SVG/G_disco ball.svg",
+      "inks": [
+        "black"
+      ],
+      "role": "Weather: the evening"
+    },
+    {
+      "name": "tuxedo-jacket",
+      "source": "1-25 (Bride, Groom & Bridesmaid)/SVG/A_Groom Tuxedo Jacket.svg",
+      "inks": [
+        "black"
+      ],
+      "role": "Weather: eleven o'clock"
     }
   ]
 }

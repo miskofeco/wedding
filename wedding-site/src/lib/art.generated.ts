@@ -71,7 +71,8 @@ export const drawings = {
     "black"
   ],
   "coffee": [
-    "white"
+    "white",
+    "black"
   ],
   "sealed-envelope": [
     "white",
@@ -92,7 +93,13 @@ export const drawings = {
   "confetti": [
     "black"
   ],
-  "tent": [
+  "sunglasses": [
+    "black"
+  ],
+  "disco-ball": [
+    "black"
+  ],
+  "tuxedo-jacket": [
     "black"
   ]
 } as const;

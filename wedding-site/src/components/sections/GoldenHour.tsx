@@ -9,10 +9,9 @@ import { Tint } from "../Tint";
 import { Write } from "../Write";
 
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k: string) => values[k]);
-// the weather chart's scale, °C: every range of the day fits between
-const WX_LO = 9;
-const WX_HI = 26;
-const wxY = (t: number) => ((WX_HI - t) / (WX_HI - WX_LO)) * 100;
+// how far down the road each stop of the weather sits: 0 for the warmest middle of a range, 1 for the coolest
+const wxMid = weather.slots.map((w) => (w.lo + w.hi) / 2);
+const wxFall = wxMid.map((t) => (Math.max(...wxMid) - t) / (Math.max(...wxMid) - Math.min(...wxMid)));
 
 /**
  * „Zlatá hodina v Zlatníku“: the light on the wedding evening at the barn, from real data (content/sun.ts). The
@@ -23,7 +22,7 @@ export function GoldenHour() {
   const e = sunDay.events;
   const lead = fill(lightIntro.lead, { sunset: clock(e.sunset.at), hill: clock(Math.round(e.behindHill.at / 5) * 5) });
   const values = { moon: clock(sunDay.moonrise.at) };
-  const wxRoad = weather.slots.map((w, n) => `${(n + 0.5) * 100},${wxY((w.lo + w.hi) / 2).toFixed(1)}`).join(" ");
+  const wxRoad = wxFall.map((f, n) => `${(n + 0.5) * 100},${(f * 100).toFixed(1)}`).join(" ");
 
   const moments = (
     <ol className="wrap moments" data-rv-stagger="60">
@@ -50,43 +49,44 @@ export function GoldenHour() {
 
       <SunLive day={sunDay} phases={lightPhases} sliderLabel={lightIntro.slider} moments={moments} lantern={art("lantern", "white")} />
 
-      {/* the day's weather: the party tent under string lights over a chart of four times of day, each a capsule
-          of its usual range on one scale, the evening cooling along the page's dashed road */}
+      {/* the day's weather as one more stretch of the road: the night cools stop by stop, each stop lower than the
+          last, and each holds what you'll reach for at that hour */}
       <div className="wrap wx">
-        <div className="wx__copy" data-rv-group="">
+        <div className="wx__head" data-rv-group="">
           <h3 className="rv rv--write">
             <Write text={weather.title} />
           </h3>
-          <p className="rv rv--write" style={{ "--d": "300ms" } as CSSProperties}>
+          <p className="wx__lead rv rv--write" style={{ "--d": "300ms" } as CSSProperties}>
             <Write mode="prose" text={tie(weather.lead)} />
           </p>
           <p className="wx__watch rv" style={{ "--d": "450ms" } as CSSProperties}>
             <b>{weather.watch[0]}</b> {tie(weather.watch[1])}
           </p>
-          <ul className="wx__pack rv" style={{ "--d": "650ms" } as CSSProperties} aria-label="Čo si pribaliť">
+          <ul className="wx__pack rv rv--brush" style={{ "--d": "650ms" } as CSSProperties} aria-label="Čo si pribaliť">
             {weather.pack.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
         </div>
-        <div className="wx__chart">
-          <Tint className="sticker wx__tent" src={art("tent", "black")} c="butter" c2="blue" />
+        <div className="wx__trip">
           <svg className="wx__road" viewBox={`0 0 ${weather.slots.length * 100} 100`} preserveAspectRatio="none" aria-hidden="true">
             <polyline points={wxRoad} />
           </svg>
-          <ol className="wx__slots" data-rv-stagger="90">
-            {weather.slots.map((w) => (
-              <li key={w.at} className="wx__slot rv">
-                <span>{w.at}</span>
-                <b>
+          <ol className="wx__stops" data-rv-stagger="120">
+            {weather.slots.map((w, n) => (
+              <li key={w.at} className="wx__stop" style={{ "--f": wxFall[n].toFixed(3) } as CSSProperties} data-rv-group="">
+                <Tint className="sticker wx__art" src={art(w.drawing, "black")} c={w.tint[0]} c2={w.tint[1]} />
+                <span className="wx__at rv" style={{ "--d": "300ms" } as CSSProperties}>
+                  {w.at}
+                </span>
+                <b className="wx__deg rv" style={{ "--d": "400ms" } as CSSProperties}>
                   {w.lo}–{w.hi}
                   <span className="sr-only">&nbsp;°C</span>
                   <span aria-hidden="true">°</span>
                 </b>
-                <i
-                  aria-hidden="true"
-                  style={{ "--top": `${wxY(w.hi)}%`, "--h": `${wxY(w.lo) - wxY(w.hi)}%`, "--c": `var(--${w.colour})` } as CSSProperties}
-                />
+                <p className="wx__say rv rv--write" style={{ "--d": "550ms" } as CSSProperties}>
+                  <Write mode="prose" text={tie(w.say)} />
+                </p>
               </li>
             ))}
           </ol>
