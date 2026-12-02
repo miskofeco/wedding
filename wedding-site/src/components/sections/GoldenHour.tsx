@@ -6,12 +6,15 @@ import { clock } from "@/lib/sun";
 import { Disclosure } from "../Disclosure";
 import { SunLive } from "../SunLive";
 import { Tint } from "../Tint";
-import { Write } from "../Write";
+import { Write, writeTime } from "../Write";
 
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k: string) => values[k]);
 // how far down the road each stop of the weather sits: 0 for the warmest middle of a range, 1 for the coolest
 const wxMid = weather.slots.map((w) => (w.lo + w.hi) / 2);
 const wxFall = wxMid.map((t) => (Math.max(...wxMid) - t) / (Math.max(...wxMid) - Math.min(...wxMid)));
+// one writer at a time (MOTION 8a): each text starts as the previous one is nearly down
+const next = (at: number, text: string, mode: "title" | "line" | "prose") => at + Math.round(writeTime(text, mode) * 0.7);
+const wxDeg = (w: (typeof weather.slots)[number]) => `${w.lo}–${w.hi}°`;
 
 /**
  * „Zlatá hodina v Zlatníku“: the light on the wedding evening at the barn, from real data (content/sun.ts). The
@@ -22,6 +25,8 @@ export function GoldenHour() {
   const e = sunDay.events;
   const lead = fill(lightIntro.lead, { sunset: clock(e.sunset.at), hill: clock(Math.round(e.behindHill.at / 5) * 5) });
   const values = { moon: clock(sunDay.moonrise.at) };
+  const watchAt = next(300, tie(weather.lead), "prose");
+  const packAt = next(next(watchAt, weather.watch[0], "line"), tie(weather.watch[1]), "prose");
   const wxRoad = wxFall.map((f, n) => `${(n + 0.5) * 100},${(f * 100).toFixed(1)}`).join(" ");
 
   const moments = (
@@ -59,10 +64,13 @@ export function GoldenHour() {
           <p className="wx__lead rv rv--write" style={{ "--d": "300ms" } as CSSProperties}>
             <Write mode="prose" text={tie(weather.lead)} />
           </p>
-          <p className="wx__watch rv" style={{ "--d": "450ms" } as CSSProperties}>
-            <b>{weather.watch[0]}</b> {tie(weather.watch[1])}
+          <p className="wx__watch rv rv--write" style={{ "--d": `${watchAt}ms` } as CSSProperties}>
+            <b>
+              <Write mode="line" text={weather.watch[0]} />
+            </b>{" "}
+            <Write mode="prose" text={tie(weather.watch[1])} start={next(0, weather.watch[0], "line")} />
           </p>
-          <ul className="wx__pack rv rv--brush" style={{ "--d": "650ms" } as CSSProperties} aria-label="Čo si pribaliť">
+          <ul className="wx__pack rv rv--brush" style={{ "--d": `${packAt}ms` } as CSSProperties} aria-label="Čo si pribaliť">
             {weather.pack.map((t) => (
               <li key={t}>{t}</li>
             ))}
@@ -76,15 +84,18 @@ export function GoldenHour() {
             {weather.slots.map((w, n) => (
               <li key={w.at} className="wx__stop" style={{ "--f": wxFall[n].toFixed(3) } as CSSProperties} data-rv-group="">
                 <Tint className="sticker wx__art" src={art(w.drawing, "black")} c={w.tint[0]} c2={w.tint[1]} />
-                <span className="wx__at rv" style={{ "--d": "300ms" } as CSSProperties}>
-                  {w.at}
+                <span className="wx__at rv rv--write" style={{ "--d": "300ms" } as CSSProperties}>
+                  <Write mode="line" text={w.at} />
                 </span>
-                <b className="wx__deg rv" style={{ "--d": "400ms" } as CSSProperties}>
-                  {w.lo}–{w.hi}
-                  <span className="sr-only">&nbsp;°C</span>
-                  <span aria-hidden="true">°</span>
+                <b className="wx__deg rv rv--write" style={{ "--d": `${next(300, w.at, "line")}ms` } as CSSProperties}>
+                  <span className="sr-only">
+                    {w.lo}–{w.hi}&nbsp;°C
+                  </span>
+                  <span aria-hidden="true">
+                    <Write mode="line" text={wxDeg(w)} />
+                  </span>
                 </b>
-                <p className="wx__say rv rv--write" style={{ "--d": "550ms" } as CSSProperties}>
+                <p className="wx__say rv rv--write" style={{ "--d": `${next(next(300, w.at, "line"), wxDeg(w), "line")}ms` } as CSSProperties}>
                   <Write mode="prose" text={tie(w.say)} />
                 </p>
               </li>

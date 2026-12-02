@@ -4,7 +4,9 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 /**
  * A native <details> that also closes on Escape (focus back to its summary) and on a press outside it,
- * and scrolls its last item into view when it opens near the fold. Without JavaScript it stays a plain <details>.
+ * and brings its last item into view when the guest opens it near the fold: a short smooth scroll under `html.mo`,
+ * an instant one without motion (reduced motion, ?static), like every other motion gate. Without JavaScript it
+ * stays a plain <details>.
  */
 export function Disclosure({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -24,8 +26,8 @@ export function Disclosure({ className, style, children }: { className?: string;
     };
     const onToggle = () => {
       if (!el.open) return;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      el.lastElementChild?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: reduce ? "instant" : "smooth" });
+      const motion = document.documentElement.classList.contains("mo");
+      el.lastElementChild?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: motion ? "smooth" : "instant" });
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
