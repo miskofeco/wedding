@@ -3,6 +3,7 @@ import { isAdmin } from "@/lib/auth";
 import { listAnswers } from "@/lib/answers";
 import { listInvites } from "@/lib/invites";
 import { invitedPlaces, looksLikeAllergy, resolveGuests, SIDES, slovakDay, stayUnits, toCsv } from "@/lib/records";
+import { ALLERGEN_LABEL, MENU_LABEL, NEED_LABEL, OTHER_LABEL, readDiet } from "@/lib/diet";
 import { formatStamp } from "@/components/admin/format";
 
 const STATUS = { coming: "príde", declined: "nepríde", waiting: "čaká sa" } as const;
@@ -80,10 +81,22 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       break;
     case "kuchyna":
       rows = [
-        ["Meno", "Vek", "Strava a alergie", "Možná alergia", "Domácnosť"],
+        ["Meno", "Vek", "Menu", "Úpravy", "Alergény", "Možná alergia", "Strava a alergie (text hosťa)", "Domácnosť"],
         ...g.people
           .filter((p) => p.dietary.trim() !== "")
-          .map((p) => [p.name, p.kid ? "dieťa" : "dospelý", p.dietary, looksLikeAllergy(p.dietary) ? "áno" : "", p.household]),
+          .map((p) => {
+            const d = readDiet(p.dietary);
+            return [
+              p.name,
+              p.kid ? "dieťa" : "dospelý",
+              MENU_LABEL[d.menu],
+              [...d.needs.map((n) => NEED_LABEL[n]), ...(d.other ? [OTHER_LABEL] : [])].join(", "),
+              d.allergens.map((a) => ALLERGEN_LABEL[a]).join(", "),
+              looksLikeAllergy(p.dietary) ? "áno" : "",
+              p.dietary,
+              p.household,
+            ];
+          }),
       ];
       break;
     case "penzion":

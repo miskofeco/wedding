@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { site } from "@/content";
-import { looksLikeAllergy, SIDES } from "@/lib/records";
+import { GUEST_FILTERS, MENU_LABEL, readDiet, type Menu } from "@/lib/diet";
 import { formatDay, plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { Dash, TableCard } from "@/components/admin/DataTable";
+import { DietMarks, MENU_ICON } from "@/components/admin/DietMarks";
+import { DiningOverview } from "@/components/admin/DiningOverview";
+import { ExportMenu } from "@/components/admin/ExportMenu";
+import { GuestList } from "@/components/admin/GuestList";
 import { Named } from "@/components/admin/Initials";
 import type { IconName } from "@/components/admin/Icon";
 import { EmptyLine, IconTile, Notice, Page, PageHead, Panel } from "@/components/admin/PageHead";
-import { PrintButton } from "@/components/admin/PrintButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -19,32 +22,29 @@ export const metadata: Metadata = { title: "Hostia a kuchyňa" };
 
 const sk = (a: string, b: string) => a.localeCompare(b, "sk");
 
-function Csv({ href }: { href: string }) {
-  return (
-    <Button variant="outline" size="sm" asChild className="adm-noprint">
-      <a href={href} download>
-        <Icon name="download" data-icon="inline-start" />
-        CSV
-      </a>
-    </Button>
-  );
-}
-const Kid = () => <Badge variant="info">dieťa</Badge>;
-const Allergen = () => <Badge variant="declined">alergén</Badge>;
+const MENU_ORDER: Record<Menu, number> = { vegan: 0, vegetarian: 1, standard: 2 };
 
 /**
  * Everyone coming, one row per person (each person once), the kitchen list per
  * person, and the guesthouse interest: for the venue, the caterer and the seating plan.
  */
-export default async function PeoplePage() {
+export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const board = await loadBoard();
+  const asked = (await searchParams).strava;
+  const initialFilter = GUEST_FILTERS.find((f) => f === asked) ?? "all";
   const s = board.summary;
   const people = [...board.guests.people].sort((a, b) => sk(a.household, b.household) || Number(a.kid) - Number(b.kid));
   const kitchen = people
     .filter((p) => p.dietary.trim() !== "")
-    .map((p) => ({ ...p, allergy: looksLikeAllergy(p.dietary) }))
-    .sort((a, b) => Number(b.allergy) - Number(a.allergy) || sk(a.name, b.name));
-  const allergies = kitchen.filter((p) => p.allergy).length;
+    .map((p) => ({ ...p, diet: readDiet(p.dietary) }))
+    .sort(
+      (a, b) =>
+        Number(b.diet.alert) - Number(a.diet.alert) ||
+        MENU_ORDER[a.diet.menu] - MENU_ORDER[b.diet.menu] ||
+        Number(b.diet.other) - Number(a.diet.other) ||
+        sk(a.name, b.name),
+    );
+  const allergies = kitchen.filter((p) => p.diet.alert).length;
   const stay = board.stay.filter((u) => u.stay !== "no").sort((a, b) => (a.stay === b.stay ? sk(a.label, b.label) : a.stay === "yes" ? -1 : 1));
   const stayYes = stay.filter((u) => u.stay === "yes");
   const withInvites = board.invites.length > 0;
@@ -52,7 +52,13 @@ export default async function PeoplePage() {
   return (
     <Page className="adm-print">
       <PageHead title="Hostia a kuchyňa" sub={`Stav k ${formatDay(new Date().toISOString().slice(0, 10))} · svadba ${site.dateLabel}`}>
-        <PrintButton />
+        <ExportMenu />
+        <Button asChild className="adm-noprint">
+          <Link href="/admin/kuchyna">
+            <Icon name="chef" data-icon="inline-start" />
+            PDF pre kuchyňu
+          </Link>
+        </Button>
       </PageHead>
 
       {s.reviews > 0 && (
@@ -67,12 +73,13 @@ export default async function PeoplePage() {
 
       <Card className="py-3" role="region" aria-label="Súhrn">
         <CardContent>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
               { n: s.guests, icon: "people", label: plural(s.guests, ["hosť", "hostia", "hostí"]) },
               { n: s.adults, icon: "adult", label: plural(s.adults, ["dospelý", "dospelí", "dospelých"]) },
               { n: s.kids, icon: "child", label: plural(s.kids, ["dieťa", "deti", "detí"]) },
               { n: s.diets, icon: "leaf", label: "so stravou alebo alergiou" },
+              { n: allergies, icon: "warning", label: "s alergiou alebo intoleranciou" },
               { n: s.stayPeople, icon: "bed", label: "so záujmom o penzión" },
             ].map((f) => (
               <div key={f.label} className="flex items-center gap-3">
@@ -88,70 +95,25 @@ export default async function PeoplePage() {
       </Card>
 
       <Panel
+        id="dining-h"
+        anchor="strava"
+        className="scroll-mt-4"
+        icon="chef"
+        title="Prehľad stravovania"
+        description="Koľko porcií ktorého jedla a kto potrebuje úpravu. Riadok otvorí zoznam týchto hostí."
+      >
+        <DiningOverview people={people} />
+      </Panel>
+
+      <Panel
         id="people-h"
+        anchor="hostia"
+        className="scroll-mt-4"
         icon="people"
         title="Všetci hostia"
-        description="Zoradení podľa domácnosti, deti na konci každej"
-        action={<Csv href="/admin/export/hostia" />}
+        description="Každý človek raz. Filtre počítajú skupiny podľa stravy, zoskupenie ukáže veľkosť a potreby každej domácnosti či skupiny."
       >
-        {people.length === 0 ? (
-          <CardContent>
-            <EmptyLine>Zatiaľ nikto nepotvrdil účasť.</EmptyLine>
-          </CardContent>
-        ) : (
-          <TableCard flush>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead scope="col" className="w-10 text-right text-muted-foreground">
-                  #
-                </TableHead>
-                <TableHead scope="col">Meno</TableHead>
-                <TableHead scope="col">Domácnosť</TableHead>
-                <TableHead scope="col">Strava a alergie</TableHead>
-                {withInvites && <TableHead scope="col">Strana</TableHead>}
-                {withInvites && <TableHead scope="col">Skupina</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {people.map((p, i) => (
-                <TableRow key={`${p.answerId}-${p.name}-${i}`}>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">{i + 1}</TableCell>
-                  <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
-                    <Named name={p.name}>
-                      <span className="inline-flex flex-wrap items-center gap-1.5">
-                        {p.name}
-                        {p.kid && <Kid />}
-                      </span>
-                    </Named>
-                  </TableHead>
-                  <TableCell data-label="Domácnosť" className="whitespace-normal">
-                    {p.household}
-                  </TableCell>
-                  <TableCell data-label="Strava" data-wide="" data-empty={!p.dietary || undefined} className="whitespace-pre-line">
-                    {p.dietary ? (
-                      <span className="inline-flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
-                        {looksLikeAllergy(p.dietary) && <Allergen />}
-                        {p.dietary}
-                      </span>
-                    ) : (
-                      <Dash />
-                    )}
-                  </TableCell>
-                  {withInvites && (
-                    <TableCell data-label="Strana" data-empty={!p.side || undefined}>
-                      {p.side ? SIDES[p.side] : <Dash />}
-                    </TableCell>
-                  )}
-                  {withInvites && (
-                    <TableCell data-label="Skupina" data-empty={!p.group || undefined}>
-                      {p.group || <Dash />}
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </TableCard>
-        )}
+        <GuestList key={initialFilter} people={people} withInvites={withInvites} initialFilter={initialFilter} />
       </Panel>
 
       <Panel
@@ -164,10 +126,9 @@ export default async function PeoplePage() {
           <>
             {s.adults} {plural(s.adults, ["porcia", "porcie", "porcií"])} pre dospelých, {s.kids} {plural(s.kids, ["detská", "detské", "detských"])}
             {kitchen.length > 0 && ` · ${kitchen.length} ${plural(kitchen.length, ["človek", "ľudia", "ľudí"])} s poznámkou`}
-            {allergies > 0 && `, z toho ${allergies} s možným alergénom (sú prví)`}
+            {allergies > 0 && `, z toho ${allergies} s alergiou alebo intoleranciou (sú prví)`}
           </>
         }
-        action={<Csv href="/admin/export/kuchyna" />}
       >
         {kitchen.length === 0 ? (
           <CardContent>
@@ -178,25 +139,32 @@ export default async function PeoplePage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead scope="col">Meno</TableHead>
+                <TableHead scope="col">Menu</TableHead>
                 <TableHead scope="col">Strava a alergie</TableHead>
                 <TableHead scope="col">Domácnosť</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {kitchen.map((p, i) => (
-                <TableRow key={`${p.answerId}-${i}`} className={p.allergy ? "bg-declined-soft/35 hover:bg-declined-soft/50" : undefined}>
+                <TableRow key={`${p.answerId}-${i}`} className={p.diet.alert ? "bg-declined-soft/30 hover:bg-declined-soft/45" : undefined}>
                   <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
-                    <Named name={p.name} tone={p.allergy ? "declined" : "neutral"}>
+                    <Named name={p.name} tone={p.diet.alert ? "declined" : "neutral"}>
                       <span className="inline-flex flex-wrap items-center gap-1.5">
                         {p.name}
-                        {p.kid && <Kid />}
+                        {p.kid && <Badge variant="info">dieťa</Badge>}
                       </span>
                     </Named>
                   </TableHead>
-                  <TableCell data-label="Strava" data-wide="" className="whitespace-pre-line">
-                    <span className="inline-flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
-                      {p.allergy && <Allergen />}
-                      {p.dietary}
+                  <TableCell data-label="Menu">
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <Icon name={MENU_ICON[p.diet.menu]} size={16} className="text-muted-foreground" />
+                      {MENU_LABEL[p.diet.menu]}
+                    </span>
+                  </TableCell>
+                  <TableCell data-label="Strava" data-wide="" className="whitespace-normal">
+                    <span className="flex flex-col gap-1">
+                      <DietMarks diet={p.diet} />
+                      <span className="text-xs/relaxed whitespace-pre-line [overflow-wrap:anywhere]">{p.dietary}</span>
                     </span>
                   </TableCell>
                   <TableCell data-label="Domácnosť" className="whitespace-normal">
@@ -208,7 +176,7 @@ export default async function PeoplePage() {
           </TableCard>
         )}
         <CardFooter>
-          <p className="text-xs text-muted-foreground">„Alergén“ je odhad podľa slov v poznámke. Kuchyni pošlite celý text.</p>
+          <p className="text-xs text-muted-foreground">Označenia sú odhad podľa slov v poznámke. Kuchyni ide vždy celý text, najjednoduchšie cez „PDF pre kuchyňu“.</p>
         </CardFooter>
       </Panel>
 
@@ -224,7 +192,6 @@ export default async function PeoplePage() {
             {plural(s.stayPeople, ["človek", "ľudia", "ľudí"])}. Nezáväzné, overte si to s hosťami.
           </>
         }
-        action={<Csv href="/admin/export/penzion" />}
       >
         {stay.length === 0 ? (
           <CardContent>

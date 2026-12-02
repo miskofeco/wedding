@@ -58,6 +58,10 @@
   /* Potential guests: not counted until confirmed. A stronger peony than declined-soft, always with a dashed edge or an icon. */
   --color-potential: var(--potential);
   --color-potential-soft: var(--potential-soft);
+  /* Main course, an ordinal ramp: the more plant-based, the darker (validated on white). */
+  --color-menu-standard: var(--menu-standard);
+  --color-menu-vegetarian: var(--menu-vegetarian);
+  --color-menu-vegan: var(--menu-vegan);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -110,6 +114,9 @@
   --highlight: color-mix(in srgb, var(--ivory) 70%, #fff);
   --potential: #9e4658;
   --potential-soft: color-mix(in srgb, var(--peony) 62%, #fff);
+  --menu-standard: #a6bd6e;
+  --menu-vegetarian: #6b8f33;
+  --menu-vegan: #365e1c;
 }
 
 /* The guest site's base.css loads on every page and is unlayered, so it would beat
@@ -205,6 +212,9 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 0.6875rem; font-weight: 600; color: var(--muted-foreground); }
   .adm-table td:empty, .adm-table td[data-empty], .adm-table td:not([data-label]):not([data-actions]) { display: none; }
   .adm-table td[data-wide], .adm-table td[data-actions] { grid-column: 1 / -1; }
+  /* A group's heading row (guest list grouped by household, group or side): a plain line above its cards, not a card. */
+  [data-slot="card"] .adm-table tbody tr[data-group] { display: block; margin-top: 8px; padding: 0 4px; background: none; }
+  .adm-table tbody tr[data-group] td:not([data-label]) { display: block; padding: 0 !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -222,4 +232,18 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm table { font-size: 10pt; }
   .adm tr { break-inside: avoid; }
   .adm-break { break-before: page; }
+}
+
+/* ---- the catering report (/admin/kuchyna): one A4 sheet, saved as PDF from the print dialog ---- */
+@page kuchyna {
+  size: A4;
+  margin: 12mm 12mm 14mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font-size: 8pt; color: #57524b; }
+}
+.adm-sheet { page: kuchyna; }
+/* Tints that carry meaning (allergy rows, marks, the menu dots) keep their colour on paper. */
+.adm-ink { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+@media print {
+  .adm-report tr { break-inside: avoid; }
+  .adm-report h2, .adm-report h3 { break-after: avoid; }
 }

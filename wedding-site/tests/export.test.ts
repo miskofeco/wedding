@@ -64,3 +64,12 @@ test("any other kind is 404", async () => {
   signIn();
   for (const kind of ["nieco", "ODPOVEDE", "..%2F"]) assert.equal((await get(kind)).status, 404);
 });
+
+test("the kitchen CSV reads each note into menu, adjustments and allergens, and keeps the full text", async () => {
+  signIn();
+  const body = await (await get("kuchyna")).text();
+  const [head, row] = body.replace(/^﻿/, "").split(/\r?\n/);
+  assert.equal(head, "Meno;Vek;Menu;Úpravy;Alergény;Možná alergia;Strava a alergie (text hosťa);Domácnosť");
+  // The test guest wrote „bez lepku“: standard menu, gluten-free, flagged, note kept as written.
+  assert.match(row, /;dospelý;Bežné;Bez lepku;;áno;bez lepku;/);
+});
