@@ -36,7 +36,9 @@ if (command === "pull") {
   const values = { SITE_VARIANT: process.env.BAD_VARIANT === variant ? "wrong" : variant,
     NEXT_PUBLIC_SITE_URL: variant === "test" ? "https://test.baskamisko.sk" : "https://www.baskamisko.sk",
     TEST_SITE_PASSWORD: process.env.MISSING_PASSWORD ? "" : process.env.SENSITIVE_PASSWORD ? "[SENSITIVE]" : "test-fixture-password",
-    RSVP_CODE: process.env.MISSING_CODE === variant ? "abc" : "fixture-2027" };
+    RSVP_CODE: process.env.MISSING_CODE === variant ? "abc" : "fixture-2027",
+    ADMIN_SESSION_SECRET: process.env.SENSITIVE_ADMIN ? "[SENSITIVE]" : process.env.MISSING_SECRET === variant ? "" : process.env.SHORT_SECRET === variant ? "too-short-fixture-secret" : "fixture-session-secret-of-at-least-32-chars",
+    ADMIN_PASSWORD: process.env.SENSITIVE_ADMIN ? "[SENSITIVE]" : process.env.MISSING_ADMIN_PASSWORD === variant ? "short" : "fixture-admin-password" };
   const role = process.env.WRONG_DB === variant ? "wedding_public_app" : "wedding_" + variant + "_app";
   if (process.env.MISSING_DB !== variant) values.SUPABASE_DATABASE_URL = "postgresql://" + role + "@fixture-" + variant + "/postgres";
   if (process.env.SENSITIVE_DB === variant) values.SUPABASE_DATABASE_URL = "[SENSITIVE]";
@@ -145,4 +147,19 @@ test("write-only database settings build source defaults or use target-specific 
   assert.equal(configured.status, 0, configured.stderr);
   const builds = configured.calls.filter((c) => c.command === "build");
   assert.deepEqual(builds.map((c) => [c.variant, c.db]), [["test", "postgresql://wedding_test_app@fixture-test/postgres"], ["public", "postgresql://wedding_public_app@fixture-build-public/postgres"]]);
+});
+
+test("preflight rejects a missing or short admin session secret and a missing admin password", () => {
+  for (const overrides of [{ MISSING_SECRET: "public" }, { SHORT_SECRET: "test" }, { MISSING_ADMIN_PASSWORD: "public" }]) {
+    const result = release([], overrides);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /ADMIN_SESSION_SECRET|ADMIN_PASSWORD/);
+    assert.ok(result.calls.every((c) => c.command === "pull"));
+  }
+});
+
+test("write-only admin secrets pass the setup check and stay out of local build inputs", () => {
+  const result = release([], { SENSITIVE_ADMIN: "1" });
+  assert.equal(result.status, 0, result.stderr);
+  for (const build of result.calls.filter((c) => c.command === "build")) assert.equal(build.fileHasPlaceholder, false);
 });

@@ -104,6 +104,15 @@ try {
         throw new Error("Set TEST_SITE_PASSWORD (at least 16 characters) in wedding-site-test (Production).");
       }
     }
+    // Without the session secret the RSVP prompt lets nobody in (src/lib/rsvp-access.ts) and admin login
+    // is off; without the password admin login is off (src/lib/auth.ts, same minimums).
+    // A write-only Secret arrives as the placeholder; the deployed site enforces its minimum.
+    if (env.ADMIN_SESSION_SECRET !== sensitivePlaceholder && (env.ADMIN_SESSION_SECRET || "").length < 32) {
+      throw new Error(`Set ADMIN_SESSION_SECRET (at least 32 characters, e.g. \`openssl rand -base64 48\`) in ${target.project} (Production).`);
+    }
+    if (env.ADMIN_PASSWORD !== sensitivePlaceholder && (env.ADMIN_PASSWORD || "").length < 12) {
+      throw new Error(`Set ADMIN_PASSWORD (at least 12 characters) in ${target.project} (Production).`);
+    }
     if (!env.SUPABASE_DATABASE_URL) throw new Error(`Set SUPABASE_DATABASE_URL in ${target.project} (Production).`);
     if (env.SUPABASE_DATABASE_URL === sensitivePlaceholder) {
       // When supplied, this local copy includes admin edits in the initial static build.
