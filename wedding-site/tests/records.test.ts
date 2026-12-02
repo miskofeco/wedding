@@ -1,6 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fold, looksLikeAllergy, parseBulk, parseInvite, peopleComing, repliesByDay, resolveGuests, stayUnits, summarize, toCsv, type Invite, type StoredAnswer } from "../src/lib/records.ts";
+import {
+  canSettle,
+  fold,
+  looksLikeAllergy,
+  looseAnswers,
+  openPotential,
+  parseBulk,
+  parseInvite,
+  peopleComing,
+  repliesByDay,
+  resolveGuests,
+  reviewKey,
+  stayUnits,
+  summarize,
+  toCsv,
+  type Invite,
+  type StoredAnswer,
+} from "../src/lib/records.ts";
 
 const answer = (over: Partial<StoredAnswer>): StoredAnswer => ({
   id: "a1",
@@ -18,6 +35,9 @@ const answer = (over: Partial<StoredAnswer>): StoredAnswer => ({
   dietary: "",
   stay: "",
   message: "",
+  excluded: [],
+  standing: "",
+  keptAt: null,
   ...over,
 });
 const invite = (over: Partial<Invite>): Invite => ({
@@ -291,13 +311,15 @@ test("counting once never merges different people", () => {
   assert.equal(gen.people.length, 2);
 });
 
-test("someone named only in the older answer still counts", () => {
+test("someone named only in another person's older answer still counts", () => {
   const invites = [invite({ expected: 3 })];
   const older = answer({ id: "a1", party: ["Jana Nováková", "Peter Novák", "Ema Nováková"], guests: 3, kids: [false, false, true], diets: ["", "", ""], submittedAt: "2026-10-01T10:00:00.000Z" });
-  const newer = answer({ id: "a2", party: ["Jana Nováková", "Peter Novák"], diets: ["", ""], kids: [false, false], submittedAt: "2026-10-02T10:00:00.000Z" });
+  // A different respondent: the newer answer doesn't replace Jana's, it only overlaps.
+  const newer = answer({ id: "a2", name: "Peter Novák", party: ["Peter Novák", "Jana Nováková"], diets: ["", ""], kids: [false, false], submittedAt: "2026-10-02T10:00:00.000Z" });
   const g = resolveGuests([older, newer], invites);
   assert.deepEqual(g.counted, { a1: 1, a2: 2 });
   assert.equal(g.invites.i1.coming, 3);
+  assert.deepEqual(g.superseded, {});
 });
 
 test("groups are counted like sides, with invites and answers left without a group apart", () => {
@@ -374,7 +396,8 @@ test("a potential name on an active invitation counts once they reply; one who d
   assert.deepEqual(s.sides.bride, { invited: 3, coming: 3, declined: 0, waiting: 0 });
   const firm = summarize([answer({})], invites);
   assert.equal(firm.invitedPeople, 2);
-  assert.equal(firm.potentialPeople, 1);
+  // They answered without Ema: she is no longer potential, and not declined either.
+  assert.equal(firm.potentialPeople, 0);
   assert.deepEqual(firm.sides.bride, { invited: 2, coming: 2, declined: 0, waiting: 0 });
   assert.equal(resolveGuests([all], invites).reviews.length, 0);
 });
@@ -429,4 +452,224 @@ test("the invite form reads potential names, places and the whole invitation", (
   assert.ok(!nobodyFirm.ok && nobodyFirm.errors.potentialSlots);
   const whole = parseInvite(form([["member", "Ján Novák"], ["potentialMember", "Ján Novák"], ["expected", "1"], ["potential", "1"]]));
   assert.ok(whole.ok && whole.invite.potential);
+});
+
+// ---- Settling invites and answers (planning/INVITES-ANSWERS-REVIEW.md) ----
+
+/** An answer whose `party` decides the rest: one adult per name unless `kids` says otherwise. */
+const reply = (over: Partial<StoredAnswer> & { party?: string[] }): StoredAnswer => {
+  const party = over.attending === false ? [] : (over.party ?? [over.name ?? "Jana Nováková"]);
+  return answer({ guests: party.length, kids: party.map(() => false), diets: party.map(() => ""), ...over, party });
+};
+const at = (day: number) => `2026-10-${String(day).padStart(2, "0")}T10:00:00.000Z`;
+
+test("1: a newer answer from the same person replaces the older one, a no included", () => {
+  const invites = [invite({ household: "Zmenení", members: ["Klára Zmenená", "Ivan Zmenený"], expected: 2 })];
+  const yes = reply({ id: "a1", name: "Klára Zmenená", party: ["Klára Zmenená", "Ivan Zmenený"], submittedAt: at(1), updatedAt: at(1) });
+  const no = reply({ id: "a2", name: "Klára Zmenená", attending: false, submittedAt: at(5), updatedAt: at(5) });
+  const g = resolveGuests([yes, no], invites);
+  assert.deepEqual(g.superseded, { a1: "a2" });
+  assert.deepEqual([g.people.length, g.counted.a1, g.invites.i1.status, g.invites.i1.coming], [0, 0, "declined", 0]);
+  assert.deepEqual(g.invites.i1.answerIds.sort(), ["a1", "a2"], "the old row stays");
+  assert.deepEqual(g.reviews, [], "no conflict with an answer that no longer counts");
+  const s = summarize([yes, no], invites, g);
+  assert.deepEqual([s.guests, s.declinedHouseholds, s.declinedAnswers], [0, 1, 1]);
+});
+
+test("1: a correction that leaves someone out counts only the newer answer", () => {
+  const invites = [invite({ household: "Opakovaní", members: ["Lenka Opakovaná", "Rudo Opakovaný"], expected: 3 })];
+  const first = reply({ id: "a1", name: "Lenka Opakovaná", party: ["Lenka Opakovaná", "Rudo Opakovaný", "Filip"], submittedAt: at(1), updatedAt: at(1) });
+  const again = reply({ id: "a2", name: "Lenka Opakovaná", party: ["Lenka Opakovaná", "Filip"], message: "Rudo nakoniec nepríde.", submittedAt: at(3), updatedAt: at(3) });
+  const g = resolveGuests([first, again], invites);
+  assert.deepEqual(g.people.map((p) => p.name), ["Lenka Opakovaná", "Filip"]);
+  assert.deepEqual(g.superseded, { a1: "a2" });
+  assert.deepEqual(g.reviews, []);
+});
+
+test("1: a replaced answer restored by hand counts again until a newer one comes", () => {
+  const invites = [invite({ household: "Zmenení", members: ["Klára Zmenená", "Ivan Zmenený"], expected: 2 })];
+  const no = reply({ id: "a2", name: "Klára Zmenená", attending: false, submittedAt: at(5), updatedAt: at(5) });
+  // „Vrátiť“ on the older yes (at day 6): the no from day 5 no longer replaces it.
+  const kept = reply({ id: "a1", name: "Klára Zmenená", party: ["Klára Zmenená", "Ivan Zmenený"], submittedAt: at(1), updatedAt: at(6), standing: "keep", keptAt: at(6) });
+  const g = resolveGuests([kept, no], invites);
+  assert.deepEqual(g.superseded, {});
+  assert.equal(g.invites.i1.coming, 2);
+  assert.deepEqual(g.reviews.map((r) => r.kind), ["conflict"], "Klára said both: the couple decides");
+  // A third answer from Klára, sent after the restore, replaces both.
+  const third = reply({ id: "a3", name: "Klára Zmenená", party: ["Klára Zmenená"], submittedAt: at(8), updatedAt: at(8) });
+  const later = resolveGuests([kept, no, third], invites);
+  assert.deepEqual(later.superseded, { a1: "a3", a2: "a3" });
+  assert.deepEqual(later.people.map((p) => p.name), ["Klára Zmenená"]);
+  // Editing the kept answer afterwards (a note, another invitation) doesn't bring it back.
+  const edited = resolveGuests([{ ...kept, updatedAt: at(9) }, no, third], invites);
+  assert.deepEqual(edited.superseded, { a1: "a3", a2: "a3" });
+  // „Ponechať túto“ on the yes: the no is set aside by hand.
+  const chosen = resolveGuests([kept, { ...no, standing: "replaced" }], invites);
+  assert.deepEqual([chosen.superseded, chosen.invites.i1.coming, chosen.reviews], [{ a2: "" }, 2, []]);
+});
+
+test("1, 4: answers from different people stay separate; a split household is no conflict", () => {
+  const invites = [invite({ household: "Rozdelení", members: ["Ida Rozdelená", "Jozef Rozdelený"], expected: 2 })];
+  const ida = reply({ id: "a1", name: "Ida Rozdelená", submittedAt: at(1) });
+  const jozef = reply({ id: "a2", name: "Jozef Rozdelený", attending: false, message: "Ja mám v ten deň službu.", submittedAt: at(2) });
+  const g = resolveGuests([ida, jozef], invites);
+  assert.deepEqual(g.superseded, {});
+  assert.deepEqual([g.invites.i1.status, g.invites.i1.coming], ["coming", 1]);
+  assert.deepEqual(g.reviews, []);
+  // A no from someone the other answer brings along is still a conflict.
+  const both = reply({ id: "a1", name: "Ida Rozdelená", party: ["Ida Rozdelená", "Jozef Rozdelený"], submittedAt: at(1) });
+  assert.deepEqual(resolveGuests([both, jozef], invites).reviews.map((r) => r.kind), ["conflict"]);
+});
+
+test("2: a one-word name in two answers of one invitation counts once, and is never offered as extra", () => {
+  const invites = [invite({ household: "Malí", members: ["Lenka Malá", "Peter Malý"], expected: 3 })];
+  const lenka = reply({ id: "a1", name: "Lenka Malá", party: ["Lenka Malá", "Filip"], submittedAt: at(1) });
+  const peter = reply({ id: "a2", name: "Peter Malý", party: ["Peter Malý", "Filipko"], submittedAt: at(2) });
+  const g = resolveGuests([lenka, peter], invites);
+  assert.deepEqual(g.people.map((p) => p.name).sort(), ["Filipko", "Lenka Malá", "Peter Malý"]);
+  assert.equal(g.invites.i1.coming, 3);
+  assert.ok(!g.reviews.some((r) => r.kind === "extra"));
+  const dup = g.reviews.find((r) => r.kind === "duplicate");
+  assert.ok(dup && dup.kind === "duplicate" && dup.people.join() === "Filip", "the couple sees the merge");
+  // „Filip“ and „Filip Malý“ are one person inside one household too.
+  const full = reply({ id: "a2", name: "Peter Malý", party: ["Peter Malý", "Filip Malý"], submittedAt: at(2) });
+  assert.equal(resolveGuests([lenka, full], invites).people.length, 3);
+});
+
+test("3: someone counted on their own invitation isn't counted again on another", () => {
+  const invites = [
+    invite({ id: "n", household: "Novákovci", members: ["Jana Nováková"], expected: 1 }),
+    invite({ id: "e", household: "Iná Ema", members: ["Ema Iná"], expected: 1 }),
+  ];
+  const ema = reply({ id: "a1", name: "Ema Iná", submittedAt: at(1) });
+  const jana = reply({ id: "a2", name: "Jana Nováková", party: ["Jana Nováková", "Ema Iná"], submittedAt: at(2) });
+  const g = resolveGuests([ema, jana], invites);
+  assert.equal(g.inviteOf.a2, "n", "linked to the respondent's own invitation (finding 9)");
+  assert.deepEqual(g.people.map((p) => [p.name, p.inviteId]), [["Jana Nováková", "n"], ["Ema Iná", "e"]]);
+  assert.deepEqual(g.dropped.map((p) => [p.name, p.dropped, p.alsoOn]), [["Ema Iná", "elsewhere", "e"]]);
+  assert.deepEqual(g.counted, { a1: 1, a2: 1 });
+  assert.deepEqual(g.reviews, [], "nothing extra to add");
+  assert.equal(summarize([ema, jana], invites, g).guests, 2);
+  // While her own invitation is potential she waits there, so she still counts here (and is flagged).
+  const potential = resolveGuests([ema, jana], [invites[0], { ...invites[1], potential: true }]);
+  assert.deepEqual(potential.people.map((p) => p.name), ["Jana Nováková", "Ema Iná"]);
+  assert.ok(potential.reviews.some((r) => r.kind === "extra"));
+});
+
+test("9: an answer spanning invitations links to the respondent's, else says so", () => {
+  const invites = [
+    invite({ id: "n", household: "Novákovci", members: ["Jana Nováková"], expected: 1 }),
+    invite({ id: "e", household: "Iná Ema", members: ["Ema Iná"], expected: 1 }),
+  ];
+  // Ema hasn't answered: her invitation keeps waiting and she is flagged on Jana's.
+  const jana = reply({ id: "a1", name: "Jana Nováková", party: ["Jana Nováková", "Ema Iná"] });
+  const g = resolveGuests([jana], invites);
+  assert.deepEqual([g.inviteOf.a1, g.how.a1, g.invites.e.status], ["n", "name", "waiting"]);
+  const extra = g.reviews.find((r) => r.kind === "extra");
+  assert.ok(extra && extra.kind === "extra" && extra.people[0].alsoOn === "e");
+  // The respondent's own name is on neither: its own kind, not „the same name“.
+  const unclear = reply({ id: "a2", name: "Teta", party: ["Teta", "Jana Nováková", "Ema Iná"] });
+  assert.deepEqual(resolveGuests([unclear], invites).reviews, [{ kind: "spans", answerId: "a2" }]);
+  // One name on two invitations stays ambiguous.
+  const twice = [...invites, invite({ id: "x", household: "Iní Novákovci", members: ["Jana Nováková"], expected: 1 })];
+  assert.deepEqual(resolveGuests([jana], twice).reviews.map((r) => r.kind), ["ambiguous"]);
+});
+
+test("4: a review marked as settled stays settled until its answers change", () => {
+  const invites = [invite({ expected: 1, members: ["Jana Nováková", "Peter Novák"] })];
+  const yes = reply({ id: "a1", name: "Jana Nováková", party: ["Jana Nováková", "Peter Novák"], updatedAt: at(1) });
+  const no = reply({ id: "a2", name: "Peter Novák", attending: false, updatedAt: at(2) });
+  const g = resolveGuests([yes, no], invites);
+  assert.deepEqual(g.reviews.map((r) => r.kind).sort(), ["conflict", "over"]);
+  const settled = Object.fromEntries(g.reviews.map((r) => [reviewKey(r), g.stamps[reviewKey(r)]]));
+  const done = resolveGuests([yes, no], invites, settled);
+  assert.deepEqual([done.reviews, done.settled.map((r) => r.kind).sort()], [[], ["conflict", "over"]]);
+  assert.equal(summarize([yes, no], invites, done).reviews, 0);
+  // Peter edits his answer: both come back.
+  const edited = resolveGuests([yes, { ...no, updatedAt: at(4) }], invites, settled);
+  assert.deepEqual(edited.reviews.map((r) => r.kind).sort(), ["conflict", "over"]);
+  // Extra people, links and potential replies are settled by acting on them, not by a mark.
+  const byId = new Map([yes, no].map((a) => [a.id, a]));
+  assert.ok(!canSettle({ kind: "extra", inviteId: "i1", coming: 2, expected: 1, people: [] }, byId));
+});
+
+test("5: a person the couple doesn't count leaves every count, reversibly", () => {
+  const invites = [invite({ members: ["Jana Nováková"], expected: 1 })];
+  const plusOne = reply({ id: "a1", name: "Jana Nováková", party: ["Jana Nováková", "Tom Navyše"] });
+  assert.deepEqual(resolveGuests([plusOne], invites).reviews.map((r) => r.kind), ["extra"]);
+  const g = resolveGuests([{ ...plusOne, excluded: ["Tom Navyše"] }], invites);
+  assert.deepEqual([g.people.map((p) => p.name), g.dropped.map((p) => [p.name, p.dropped]), g.counted.a1], [["Jana Nováková"], [["Tom Navyše", "excluded"]], 1]);
+  assert.deepEqual(g.reviews, []);
+  // A potential place without a name: refusing the +1 settles it too.
+  const maybe = [invite({ members: ["Jana Nováková"], expected: 2, potentialSlots: 1 })];
+  assert.deepEqual(resolveGuests([plusOne], maybe).reviews.map((r) => r.kind), ["potentialPlace"]);
+  const refused = resolveGuests([{ ...plusOne, excluded: ["Tom Navyše"] }], maybe);
+  assert.deepEqual([refused.reviews, refused.pending], [[], []]);
+});
+
+test("6: a potential invitation that said no raises nothing and leaves the potential ones", () => {
+  const invites = [invite({ id: "p", household: "Vzdialení", members: ["Rita Vzdialená"], expected: 2, potential: true })];
+  const no = reply({ id: "a1", name: "Rita Vzdialená", attending: false });
+  const g = resolveGuests([no], invites);
+  assert.deepEqual([g.reviews, g.invites.p.status], [[], "declined"]);
+  assert.equal(openPotential(invites[0], g.invites.p), 0);
+  const s = summarize([no], invites, g);
+  assert.deepEqual([s.uninvitedHouseholds, s.uninvitedPeople, s.potentialPeople, s.invitedHouseholds, s.declinedHouseholds], [0, 0, 0, 0, 0]);
+  // A yes among them still waits for „Presunúť medzi aktívne“.
+  const yes = reply({ id: "a2", name: "Rita Vzdialená", party: ["Rita Vzdialená"], submittedAt: at(9) });
+  assert.deepEqual(resolveGuests([no, yes], invites).reviews.map((r) => r.kind), ["potentialInvite"]);
+});
+
+test("7: a no from someone not on the list can be noted and leaves the list to look at", () => {
+  const invites = [invite({})];
+  const stranger = reply({ id: "a1", name: "Neznámy Odmietajúci", attending: false });
+  const g = resolveGuests([stranger], invites);
+  const [r] = g.reviews;
+  assert.equal(r.kind, "unlinked");
+  assert.ok(canSettle(r, new Map([[stranger.id, stranger]])));
+  const noted = resolveGuests([stranger], invites, { [reviewKey(r)]: g.stamps[reviewKey(r)] });
+  assert.deepEqual([noted.reviews, looseAnswers([stranger], noted)], [[], []]);
+  assert.equal(summarize([stranger], invites, noted).unlinked, 0);
+  // A yes without an invitation can't be noted away: someone would be counted unchecked.
+  const coming = reply({ id: "a2", name: "Neznámy Hosť" });
+  assert.ok(!canSettle({ kind: "unlinked", answerId: "a2" }, new Map([[coming.id, coming]])));
+});
+
+test("8: once an active invitation has answered, its unused potential names and places leave the potential count", () => {
+  const invites = [
+    invite({ id: "p1", household: "Partnerka", members: ["Eva Možná", "Tom Možný"], expected: 2, potentialMembers: ["Tom Možný"] }),
+    invite({ id: "p2", household: "Plus jeden", members: ["Ivan Sám"], expected: 2, potentialSlots: 1 }),
+    invite({ id: "p3", household: "Odmietnutí", members: ["Oto Nie", "Ola Možná"], expected: 2, potentialMembers: ["Ola Možná"] }),
+  ];
+  assert.equal(summarize([], invites).potentialPeople, 3);
+  const answers = [reply({ id: "a1", name: "Eva Možná" }), reply({ id: "a2", name: "Ivan Sám" }), reply({ id: "a3", name: "Oto Nie", attending: false })];
+  const s = summarize(answers, invites);
+  assert.deepEqual([s.potentialPeople, s.uninvitedPeople, s.invitedPeople, s.guests], [0, 0, 3, 2]);
+});
+
+test("the review's seed: every count reads one result", () => {
+  const invites = [
+    invite({ id: "z", household: "Zmenení", members: ["Klára Zmenená", "Ivan Zmenený"], expected: 2 }),
+    invite({ id: "o", household: "Opakovaní", members: ["Lenka Opakovaná", "Rudo Opakovaný"], expected: 3 }),
+    invite({ id: "r", household: "Rozdelení", members: ["Ida Rozdelená", "Jozef Rozdelený"], expected: 2 }),
+    invite({ id: "n", household: "Novákovci", members: ["Jana Nováková"], expected: 1 }),
+    invite({ id: "e", household: "Iná Ema", members: ["Ema Iná"], expected: 1 }),
+  ];
+  const answers = [
+    reply({ id: "z1", name: "Klára Zmenená", party: ["Klára Zmenená", "Ivan Zmenený"], submittedAt: at(1) }),
+    reply({ id: "z2", name: "Klára Zmenená", attending: false, submittedAt: at(4) }),
+    reply({ id: "o1", name: "Lenka Opakovaná", party: ["Lenka Opakovaná", "Rudo Opakovaný", "Filip"], submittedAt: at(1) }),
+    reply({ id: "o2", name: "Lenka Opakovaná", party: ["Lenka Opakovaná", "Filip"], submittedAt: at(3) }),
+    reply({ id: "r1", name: "Ida Rozdelená", submittedAt: at(2) }),
+    reply({ id: "r2", name: "Jozef Rozdelený", attending: false, submittedAt: at(2) }),
+    reply({ id: "e1", name: "Ema Iná", submittedAt: at(2) }),
+    reply({ id: "n1", name: "Jana Nováková", party: ["Jana Nováková", "Ema Iná"], submittedAt: at(3) }),
+  ];
+  const g = resolveGuests(answers, invites);
+  const s = summarize(answers, invites, g);
+  assert.equal(g.people.length, 5, "Lenka, Filip, Ida, Ema, Jana");
+  assert.equal(s.guests, g.people.length);
+  assert.equal(repliesByDay(answers, new Date(at(6)), g.counted).at(-1)?.people, s.guests);
+  assert.equal(stayUnits(answers, invites, g).reduce((n, u) => n + u.people, 0), s.guests);
+  assert.deepEqual(g.reviews, []);
 });

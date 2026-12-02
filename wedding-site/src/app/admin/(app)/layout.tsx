@@ -3,7 +3,8 @@ import Link from "next/link";
 import { site } from "@/content";
 import { requireAdmin } from "@/lib/auth";
 import { daysUntil } from "@/lib/records";
-import { AdminNav, AdminTabBar } from "@/components/admin/AdminNav";
+import { AdminNav, AdminTabBar, type NavBadges } from "@/components/admin/AdminNav";
+import { plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { SyncButton } from "@/components/admin/SyncButton";
 import { Button } from "@/components/ui/button";
@@ -29,9 +30,10 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const board = await loadBoard();
   const days = daysUntil(site.date);
   const when = days > 1 ? `o ${days} dní` : days === 1 ? "zajtra" : days === 0 ? "dnes" : "po svadbe";
-  const badges = {
-    "/admin/odpovede": board.summary.answers,
-    "/admin/pozvani": board.summary.waitingHouseholds,
+  const { answers, waitingHouseholds } = board.summary;
+  const badges: NavBadges = {
+    "/admin/odpovede": { n: answers, unit: plural(answers, ["odpoveď", "odpovede", "odpovedí"]) },
+    "/admin/pozvani": { n: waitingHouseholds, unit: `${plural(waitingHouseholds, ["domácnosť", "domácnosti", "domácností"])} bez odpovede` },
   };
   const sheet = { configured: board.sheet.configured, pending: board.sheet.pending, url: board.sheet.url };
 

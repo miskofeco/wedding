@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AnswersTable } from "@/components/admin/AnswersTable";
-import { plural } from "@/components/admin/format";
+import { plural, things } from "@/components/admin/format";
 import { Notice, Page, PageHead } from "@/components/admin/PageHead";
 import { loadBoard } from "../../data";
 
@@ -15,7 +15,15 @@ export default async function AnswersPage({ searchParams }: { searchParams: Prom
     <Page>
       <PageHead
         title="Odpovede"
-        sub={`${s.households} ${plural(s.households, ["domácnosť príde", "domácnosti prídu", "domácností príde"])} (${s.guests} ${plural(s.guests, ["človek", "ľudia", "ľudí"])}) · ${s.declinedHouseholds} nepríde${s.reviews ? ` · ${s.reviews} na kontrolu` : ""}`}
+        sub={[
+          `${s.households} ${plural(s.households, ["domácnosť príde", "domácnosti prídu", "domácností príde"])} (${s.guests} ${plural(s.guests, ["človek", "ľudia", "ľudí"])})`,
+          `${s.declinedHouseholds} ${plural(s.declinedHouseholds, ["domácnosť nepríde", "domácnosti neprídu", "domácností nepríde"])}`,
+          // Several „nie“ can come from one household; say so when the numbers differ.
+          s.declinedAnswers !== s.declinedHouseholds && `${s.declinedAnswers} ${plural(s.declinedAnswers, ["odpoveď", "odpovede", "odpovedí"])} „nie“`,
+          s.reviews > 0 && `${things(s.reviews)} na kontrolu`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       />
       {board.db !== "ok" && (
         <Notice>

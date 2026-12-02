@@ -3,18 +3,19 @@
 import { useMemo, useState } from "react";
 import { removeAnswer } from "@/app/admin/actions";
 import { initialAdminState } from "@/lib/admin";
-import { fold, looksLikeAllergy, reviewAnswers, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
+import { canSettle, fold, looksLikeAllergy, looseAnswers, reviewAnswers, reviewKey, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
 import { AnswerEditor } from "./AnswerEditor";
 import { AssignInvite } from "./AssignInvite";
 import { InviteEditor } from "./InviteForms";
 import { AddToInvite, FitBadge, InvitePicker, ReviewQueue } from "./Matching";
 import { ConfirmDelete } from "./ConfirmDelete";
+import { CountPerson, KeepAnswer, SettleReview } from "./Outcomes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dash, Detail, DetailList, EmptyState, FilterChips, RowCard, RowCardFooter, RowCards, RowMeta, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
 import { ActionBar, Drawer } from "./Drawer";
-import { formatShort, formatStamp, plural } from "./format";
+import { ago, formatShort, formatStamp, plural } from "./format";
 import { Icon } from "./Icon";
 import { Named } from "./Initials";
 import { Notice } from "./PageHead";
@@ -46,15 +47,17 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
   const [newInviteFor, setNewInviteFor] = useState<StoredAnswer | null>(null);
   const inviteById = useMemo(() => new Map(invites.map((i) => [i.id, i])), [invites]);
   const answerById = useMemo(() => new Map(answers.map((a) => [a.id, a])), [answers]);
-  const { inviteOf, how, suggestions, counted } = guests;
+  const { inviteOf, how, suggestions, counted, superseded } = guests;
+  // Without an invitation and still to look at (a no noted „len na vedomie“ is not).
+  const loose = useMemo(() => new Set(looseAnswers(answers, guests).map((a) => a.id)), [answers, guests]);
 
   const groups = useMemo(() => [...new Set(invites.map((i) => i.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")), [invites]);
   // Answer id → its people as counted, with where each stands against the invitation.
   const peopleOf = useMemo(() => {
     const m = new Map<string, Person[]>();
-    for (const p of [...guests.people, ...guests.pending]) m.set(p.answerId, [...(m.get(p.answerId) ?? []), p]);
+    for (const p of [...guests.people, ...guests.pending, ...guests.dropped]) m.set(p.answerId, [...(m.get(p.answerId) ?? []), p]);
     return m;
-  }, [guests.people, guests.pending]);
+  }, [guests.people, guests.pending, guests.dropped]);
   // Answer id → the reviews that concern it.
   const reviewsOf = useMemo(() => {
     const m = new Map<string, Review[]>();
@@ -71,7 +74,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
     { id: "kids", label: "S deťmi", test: (a) => a.attending && kidsOf(a) > 0 },
     { id: "stay", label: "Penzión", test: (a) => a.attending && a.stay === "yes" },
     { id: "note", label: "S odkazom", test: (a) => a.message !== "" },
-    ...(invites.length ? [{ id: "unlinked" as const, label: "Bez pozvánky", test: (a: StoredAnswer) => !inviteOf[a.id] }] : []),
+    ...(invites.length ? [{ id: "unlinked" as const, label: "Bez pozvánky", test: (a: StoredAnswer) => loose.has(a.id) }] : []),
   ];
   const activeFilter = filters.some((f) => f.id === filter) ? filter : "all";
 
@@ -90,7 +93,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
       return dir * a.submittedAt.localeCompare(b.submittedAt);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answers, activeFilter, query, sort, inviteOf, inviteById, reviewsOf]);
+  }, [answers, activeFilter, query, sort, inviteOf, inviteById, reviewsOf, loose]);
 
   const current = open && open !== "new" ? answerById.get(open) : undefined;
   const close = () => {
@@ -157,7 +160,8 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
             const best = suggestions[a.id]?.[0];
             const bestInvite = best ? inviteById.get(best.inviteId) : undefined;
             const waiting = peopleOf.get(a.id)?.filter((p) => p.pending).length ?? 0;
-            const repeated = a.attending && counted[a.id] + waiting < a.guests;
+            const replaced = a.id in superseded;
+            const repeated = a.attending && !replaced && counted[a.id] + waiting < a.guests;
             return (
               <TableRow
                 key={a.id}
@@ -175,15 +179,28 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                       <Sub>
                         s{" "}
                         {a.party.slice(1).map((n, i) => {
-                          const fit = peopleOf.get(a.id)?.find((x) => x.name === n)?.fit;
+                          const person = peopleOf.get(a.id)?.find((x) => x.name === n);
                           return (
                             <span key={i}>
                               {i > 0 && ", "}
-                              {fit === "extra" ? <strong className="font-semibold text-foreground">{n} (navyše)</strong> : n}
+                              {person?.dropped === "excluded" ? (
+                                <s>{n}</s>
+                              ) : person?.dropped === "elsewhere" ? (
+                                `${n} (ráta sa inde)`
+                              ) : person?.fit === "extra" ? (
+                                <strong className="font-semibold text-foreground">{n} (navyše)</strong>
+                              ) : (
+                                n
+                              )}
                             </span>
                           );
                         })}
                       </Sub>
+                    )}
+                    {replaced && (
+                      <span className="mt-1.5 flex flex-wrap gap-1">
+                        <Badge variant="outline">{superseded[a.id] ? "Nahradená novšou" : "Odložená"}</Badge>
+                      </span>
                     )}
                     {flags.length > 0 && (
                       <span className="mt-1.5 flex flex-wrap gap-1">
@@ -209,6 +226,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                         </Sub>
                       )}
                       {repeated && <Sub>rátame {counted[a.id]}</Sub>}
+                      {replaced && <Sub>nerátame</Sub>}
                       {waiting > 0 && <Sub className="font-medium text-foreground">{waiting} čaká na potvrdenie</Sub>}
                     </>
                   ) : (
@@ -275,7 +293,8 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
           const best = suggestions[a.id]?.[0];
           const bestInvite = best ? inviteById.get(best.inviteId) : undefined;
           const waiting = peopleOf.get(a.id)?.filter((p) => p.pending).length ?? 0;
-          const repeated = a.attending && counted[a.id] + waiting < a.guests;
+          const replaced = a.id in superseded;
+          const repeated = a.attending && !replaced && counted[a.id] + waiting < a.guests;
           return (
             <RowCard
               key={a.id}
@@ -300,11 +319,19 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                 <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">
                   s{" "}
                   {a.party.slice(1).map((n, i) => {
-                    const fit = peopleOf.get(a.id)?.find((x) => x.name === n)?.fit;
+                    const person = peopleOf.get(a.id)?.find((x) => x.name === n);
                     return (
                       <span key={i}>
                         {i > 0 && ", "}
-                        {fit === "extra" ? <strong className="font-semibold text-foreground">{n} (navyše)</strong> : n}
+                        {person?.dropped === "excluded" ? (
+                          <s>{n}</s>
+                        ) : person?.dropped === "elsewhere" ? (
+                          `${n} (ráta sa inde)`
+                        ) : person?.fit === "extra" ? (
+                          <strong className="font-semibold text-foreground">{n} (navyše)</strong>
+                        ) : (
+                          n
+                        )}
                       </span>
                     );
                   })}
@@ -337,6 +364,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                   )}
                 </span>
               </RowMeta>
+              {replaced && <p className="text-xs font-medium">{superseded[a.id] ? "Nahradená novšou odpoveďou" : "Odložená"} · nerátame</p>}
               {(repeated || waiting > 0) && (
                 <p className="text-xs font-medium">
                   {repeated && `Rátame ${counted[a.id]}`}
@@ -409,6 +437,24 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
           <AnswerEditor answer={current} invites={invites} inviteId={inviteOf[current.id]} onDone={() => setEditing(false)} />
         ) : current ? (
           <div className="flex flex-col gap-5">
+            {current.id in superseded && (
+              <Notice tone="info">
+                {superseded[current.id] ? (
+                  <>
+                    <strong>Nahradená novšou.</strong> Od toho istého hosťa prišla na tú istú pozvánku novšia odpoveď (
+                    {ago(answerById.get(superseded[current.id])?.submittedAt ?? "")}). Z tejto už nerátame nikoho.
+                  </>
+                ) : (
+                  <>
+                    <strong>Odložená.</strong> Pri pozvánke ste ponechali inú odpoveď. Z tejto nerátame nikoho.
+                  </>
+                )}{" "}
+                Ak má platiť aj táto, vráťte ju.
+                <div className="mt-2 flex">
+                  <KeepAnswer answerId={current.id} hint={current.name} />
+                </div>
+              </Notice>
+            )}
             {(reviewsOf.get(current.id) ?? []).map((r) => {
               const t = describeReview(r, answerById, inviteById);
               return (
@@ -417,6 +463,15 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                   {r.kind === "duplicate" &&
                     r.answerIds.length > 1 &&
                     (r.answerIds[0] === current.id ? " Táto je novšia, rátame ju." : " Táto je staršia, z nej nerátame tých, ktorí sú v novšej.")}
+                  {canSettle(r, answerById) && (
+                    <div className="mt-2 flex">
+                      <SettleReview
+                        reviewKey={reviewKey(r)}
+                        label={r.kind === "unlinked" ? "Nie je na zozname, len na vedomie" : undefined}
+                        hint={current.name}
+                      />
+                    </div>
+                  )}
                 </Notice>
               );
             })}
@@ -438,10 +493,11 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                       const diet = current.diets[i] || (i === 0 && !current.diets.some(Boolean) ? current.dietary : "");
                       const person = peopleOf.get(current.id)?.find((x) => x.name === n);
                       const linkedTo = inviteOf[current.id];
+                      const left = person?.dropped === "excluded";
                       return (
                         <li key={i} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
                           <span className="flex flex-wrap items-center gap-1.5 font-semibold">
-                            {n}
+                            {left ? <s className="text-muted-foreground">{n}</s> : n}
                             {current.kids[i] && <Badge variant="info">dieťa</Badge>}
                             {person && <FitBadge person={person} invites={inviteById} />}
                           </span>
@@ -465,7 +521,7 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                               )}
                             </span>
                           )}
-                          {person && !person.pending && linkedTo && (person.fit === "extra" || person.fit === "slot") && (
+                          {person && !person.pending && !person.dropped && linkedTo && (person.fit === "extra" || person.fit === "slot") && (
                             <span className="flex flex-wrap items-center gap-2 py-1">
                               <span className="text-xs text-muted-foreground">
                                 {person.fit === "extra" ? "Pozvánka s týmto hosťom nepočíta." : "Na voľnom mieste pozvánky, bez mena."}
@@ -479,6 +535,12 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                                 variant={person.fit === "extra" ? "outline" : "ghost"}
                               />
                             </span>
+                          )}
+                          {/* Not replaced: a replaced answer counts nobody anyway. */}
+                          {person && person.dropped !== "elsewhere" && !(current.id in superseded) && (
+                            <div className="flex">
+                              <CountPerson answerId={current.id} name={n} counted={!left} />
+                            </div>
                           )}
                         </li>
                       );

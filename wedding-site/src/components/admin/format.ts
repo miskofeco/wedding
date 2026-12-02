@@ -53,3 +53,11 @@ export function ago(iso: string, now = new Date()): string {
   if (d < 30) return `pred ${d} dňami`;
   return formatShort(iso, now);
 }
+
+/** People coming against places: „3 z 4“; beyond them „2 (1 navyše)“, never „2 z 1“. */
+export function ofPlaces(coming: number, places: number): string {
+  return coming > places && places > 0 ? `${coming} (${coming - places} navyše)` : `${coming} z ${places}`;
+}
+
+/** The unit of the review lists: things to look at, not answers or people („3 veci“). */
+export const things = (n: number) => `${n} ${plural(n, ["vec", "veci", "vecí"])}`;

@@ -21,8 +21,11 @@ function useCurrent() {
   return (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
 }
 
+/** A count next to a nav item, with the unit screen readers say after it („17 odpovedí“). */
+export type NavBadges = Record<string, { n: number; unit: string }>;
+
 /** Section links in the desktop sidebar. */
-export function AdminNav({ badges }: { badges: Record<string, number> }) {
+export function AdminNav({ badges }: { badges: NavBadges }) {
   const current = useCurrent();
   return (
     <SidebarGroup>
@@ -41,9 +44,10 @@ export function AdminNav({ badges }: { badges: Record<string, number> }) {
                     <span>{it.label}</span>
                   </Link>
                 </SidebarMenuButton>
-                {badges[it.href] ? (
+                {badges[it.href]?.n ? (
                   <SidebarMenuBadge className="rounded-full peer-data-[size=default]/menu-button:top-2.5 bg-sidebar-accent px-1.5 text-sidebar-accent-foreground tabular-nums peer-data-active/menu-button:bg-sidebar-ring peer-data-active/menu-button:text-primary">
-                    {badges[it.href]}
+                    {badges[it.href].n}
+                    <span className="sr-only"> {badges[it.href].unit}</span>
                   </SidebarMenuBadge>
                 ) : null}
               </SidebarMenuItem>
@@ -78,7 +82,7 @@ function TabIcon({ name, on }: { name: IconName; on: boolean }) {
 }
 
 /** The main sections as a bottom tab bar on phones and tablets; the others open from „Viac“. */
-export function AdminTabBar({ badges }: { badges: Record<string, number> }) {
+export function AdminTabBar({ badges }: { badges: NavBadges }) {
   const current = useCurrent();
   const more = items.slice(TABS);
   const inMore = more.find((it) => current(it.href));
@@ -95,10 +99,10 @@ export function AdminTabBar({ badges }: { badges: Record<string, number> }) {
               <Link href={it.href} aria-current={on ? "page" : undefined} className={tabCls(on)}>
                 <TabIcon name={it.icon} on={on} />
                 {it.short}
-                {badges[it.href] ? (
+                {badges[it.href]?.n ? (
                   <span className="absolute top-0.5 left-[calc(50%+0.625rem)] min-w-4.5 rounded-full bg-sidebar-primary px-1 text-center text-[0.625rem] leading-4 font-semibold text-primary ring-2 ring-sidebar">
-                    {badges[it.href]}
-                    <span className="sr-only"> nových</span>
+                    {badges[it.href].n}
+                    <span className="sr-only"> {badges[it.href].unit}</span>
                   </span>
                 ) : null}
               </Link>

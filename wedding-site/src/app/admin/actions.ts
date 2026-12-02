@@ -8,12 +8,13 @@ import { adminConfigured, endSession, loginFailures, MIN_PASSWORD, passwordMatch
 import { dbConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/limit";
 import { LIMITS, parseRsvp } from "@/lib/rsvp";
-import { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, setGuestDiet, updateAnswer, type StoreResult } from "@/lib/answers";
+import { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, setAnswerStanding, setGuestDiet, setPersonCounted, updateAnswer, type StoreResult } from "@/lib/answers";
 import { createInvites, deleteInvite, listInvites, markReminded, setInvitePotential, updateInvite } from "@/lib/invites";
 import { check, resetContent, saveContent } from "@/lib/content";
 import { syncPending, type SyncResult } from "@/lib/mirror";
 import { postgresConfigured } from "@/lib/postgres";
 import { fold, INVITE_LIMITS, isSide, parseBulk, parseInvite, potentialPlaces, resolveGuests } from "@/lib/records";
+import { listSettled, SETTLED_LIMITS, setSettled } from "@/lib/settled";
 import { CONTENT_KEYS, type ContentKey } from "@/lib/site-content";
 import { isPayer, isPlace, LODGING_LIMITS, matchRows, personKey } from "@/lib/lodging";
 import { listLodging, writeLodging, type LodgingFields, type LodgingWrite } from "@/lib/lodging-store";
@@ -143,6 +144,72 @@ export async function assignInvite(_prev: AdminFormState, form: FormData): Promi
     if (!current.data.some((i) => i.id === inviteId)) return { status: "error", errors: {}, message: storeMessage.not_found, at: stamp() };
   }
   const result = await setAnswerInvite(answerId, inviteId);
+  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+/** The answers and invitations as the screens see them, to act on what is there now rather than on a stale screen. */
+async function current() {
+  const [a, i, settled] = await Promise.all([listAnswers(), listInvites(), listSettled()]);
+  if (!a.ok) return a;
+  if (!i.ok) return i;
+  return { ok: true as const, answers: a.data, guests: resolveGuests(a.data, i.data, settled) };
+}
+
+/** „Nepočítať“ (`count=0`) one person in an answer, or count them again (`count=1`). */
+export async function countPerson(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
+  await requireAdmin();
+  const answerId = id(form);
+  const name = form.get("name");
+  if (!answerId || typeof name !== "string" || !name) return { status: "error", errors: {}, message: "Chýba meno.", at: stamp() };
+  const result = await setPersonCounted(answerId, name.slice(0, 200), form.get("count") === "0");
+  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+/**
+ * „Vrátiť“: a replaced answer counts again (answers sent after this replace it as usual).
+ * With `only=1`, „Ponechať túto“: this answer counts and the others on its invitation are set aside.
+ */
+export async function keepAnswer(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
+  await requireAdmin();
+  const answerId = id(form);
+  if (!answerId) return { status: "error", errors: {}, message: "Chýba ID odpovede.", at: stamp() };
+  let others: string[] = [];
+  if (form.get("only") === "1") {
+    const now = await current();
+    if (!now.ok) return { status: "error", errors: {}, message: storeMessage[now.error], at: stamp() };
+    const inviteId = now.guests.inviteOf[answerId];
+    if (!inviteId) return { status: "error", errors: {}, message: storeMessage.not_found, at: stamp() };
+    others = now.guests.invites[inviteId].answerIds.filter((x) => x !== answerId);
+  }
+  const kept = await setAnswerStanding([answerId], "keep");
+  const result = kept.ok ? await setAnswerStanding(others, "replaced") : kept;
+  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+/**
+ * „Označiť ako vyriešené“ (or, with `undo=1`, back on the list). Settled at the review's
+ * stamp as the data stands now, so a review that changed meanwhile isn't settled blind.
+ */
+export async function settleReview(_prev: AdminFormState, form: FormData): Promise<AdminFormState> {
+  await requireAdmin();
+  const key = form.get("key");
+  if (typeof key !== "string" || key.length > SETTLED_LIMITS.key || !/^[a-z]{1,2}-[0-9a-f-]+$/.test(key))
+    return { status: "error", errors: {}, message: "Neplatná požiadavka.", at: stamp() };
+  let mark: string | null = null;
+  if (form.get("undo") !== "1") {
+    const now = await current();
+    if (!now.ok) return { status: "error", errors: {}, message: storeMessage[now.error], at: stamp() };
+    mark = now.guests.stamps[key] ?? null;
+    if (mark === null || mark.length > SETTLED_LIMITS.stamp)
+      return { status: "error", errors: {}, message: "Medzitým sa to zmenilo. Obnovte stránku.", at: stamp() };
+  }
+  const result = await setSettled(key, mark);
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };

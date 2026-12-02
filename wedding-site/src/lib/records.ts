@@ -2,8 +2,16 @@
 // coming, which invitation an answer belongs to, who still owes a reply.
 // Pure and safe for the client (no secrets, no database).
 import { readDiet } from "./diet";
-import { compareHousehold, comparePerson, fold, isStrong, memberMatch, nameKey, personKey, suggestInvites, type Suggestion } from "./match";
+import { compareHousehold, comparePerson, fold, isStrong, memberMatch, nameKey, personKey, samePerson, suggestInvites, words, type Suggestion } from "./match";
 import type { RsvpAnswer, StayInterest } from "./rsvp";
+
+/**
+ * How an answer stands against newer ones (see `Guests.superseded`): "" as usual,
+ * a newer answer from the same person replaces it; "keep", restored by hand
+ * („Vrátiť“): answers that came before it was restored (`keptAt`) no longer
+ * replace it; "replaced", set aside by hand („Ponechať túto“ on another answer).
+ */
+export type Standing = "" | "keep" | "replaced";
 
 export interface StoredAnswer extends RsvpAnswer {
   id: string;
@@ -15,6 +23,11 @@ export interface StoredAnswer extends RsvpAnswer {
   inviteId: string | null;
   /** Waiting to be copied to the Google Sheet. */
   sheetPending: boolean;
+  /** Names in `party` the couple chose not to count („Nepočítať“), as typed. Set in /admin only. */
+  excluded: string[];
+  standing: Standing;
+  /** When it was restored (`standing` "keep"); edits don't move it. */
+  keptAt: string | null;
 }
 
 export type Side = "bride" | "groom" | "both";
@@ -206,6 +219,11 @@ export interface Person {
    * (moving it to the active ones confirms); `place`, they fill a potential place without a name.
    */
   pending?: "invite" | "place";
+  /**
+   * Named in the answer but not counted: `excluded`, the couple chose so („Nepočítať“);
+   * `elsewhere`, they are counted on their own invitation (`alsoOn`).
+   */
+  dropped?: "excluded" | "elsewhere";
 }
 
 /** Something the couple should look at: the numbers can't settle it alone. */
@@ -214,9 +232,11 @@ export type Review =
   | { kind: "unlinked"; answerId: string }
   /** The same name is on more than one invitation. */
   | { kind: "ambiguous"; answerId: string }
-  /** Two answers name the same people; they count from the newer one. */
+  /** The answer names people from several invitations, and the respondent's own isn't clear. */
+  | { kind: "spans"; answerId: string }
+  /** Answers from different people name the same people; they count from the newer one. */
   | { kind: "duplicate"; inviteId: string | null; answerIds: string[]; people: string[] }
-  /** One answer says yes and another no for the same invitation. */
+  /** Someone counted as coming on this invitation has said no in an answer of their own. */
   | { kind: "conflict"; inviteId: string; answerIds: string[] }
   /** More people coming than the invitation is for, all of them named on it. */
   | { kind: "over"; inviteId: string; coming: number; expected: number }
@@ -231,6 +251,7 @@ export type Review =
   | { kind: "potentialPlace"; inviteId: string; people: { name: string; answerId: string }[] };
 
 export interface InviteState {
+  /** From its answers that still count (not replaced, see `Guests.superseded`). */
   status: InviteStatus;
   /** People counted as coming on this invitation. */
   coming: number;
@@ -238,6 +259,7 @@ export interface InviteState {
   realized: number;
   /** People coming on it still waiting for confirmation (see `Person.pending`). */
   pending: number;
+  /** Every answer linked to it, replaced ones too. */
   answerIds: string[];
 }
 
@@ -253,33 +275,90 @@ export interface Guests {
   suggestions: Record<string, Suggestion[]>;
   invites: Record<string, InviteState>;
   /**
-   * Everyone coming, each person once: a full name (two words or more) in two
-   * answers of one invitation counts from the newer answer. Names repeated
-   * within one answer, and one-word names, always count.
+   * Answer id → the newer answer that replaces it: the same person answered the same
+   * invitation again, so only the newer counts, „nie“ included. "" when set aside by
+   * hand (`Standing`). A replaced answer counts nobody and raises nothing.
+   */
+  superseded: Record<string, string>;
+  /**
+   * Everyone coming, each person once: the same person in two answers of one
+   * invitation (by `samePerson`, so „Filip“ and „Filip Novák“ too) counts from the
+   * newer answer. Names repeated within one answer always count.
    */
   people: Person[];
   /** People coming who wait for the couple's confirmation (`Person.pending`); in no count. */
   pending: Person[];
+  /** People named in answers that are not counted (`Person.dropped`). */
+  dropped: Person[];
   /** Answer id → how many people are counted from it. */
   counted: Record<string, number>;
   reviews: Review[];
+  /** Reviews the couple marked as settled; they come back once their answers change (see `stamps`). */
+  settled: Review[];
+  /** Review key → its current stamp, for the reviews that can be settled (`canSettle`); the settled table stores it. */
+  stamps: Record<string, string>;
 }
 
 const newestFirst = (a: StoredAnswer, b: StoredAnswer) => b.submittedAt.localeCompare(a.submittedAt) || b.id.localeCompare(a.id);
+
+/** Review kinds the couple can mark as settled: the counts are already right, only a person can tell. */
+export const SETTLES = new Set<Review["kind"]>(["duplicate", "conflict", "over", "unlinked"]);
+
+/** One key per review, stable while the same thing is wrong. */
+export function reviewKey(r: Review): string {
+  switch (r.kind) {
+    case "unlinked":
+      return `u-${r.answerId}`;
+    case "ambiguous":
+      return `a-${r.answerId}`;
+    case "spans":
+      return `s-${r.answerId}`;
+    case "duplicate":
+      return `d-${[...r.answerIds].sort().join("-")}`;
+    case "conflict":
+      return `c-${r.inviteId}`;
+    case "over":
+      return `o-${r.inviteId}`;
+    case "extra":
+      return `x-${r.inviteId}`;
+    case "potentialInvite":
+      return `pi-${r.inviteId}`;
+    case "potentialPlace":
+      return `pp-${r.inviteId}`;
+  }
+}
+
+/** Whether a review can be settled by hand: an unlinked answer only when it says no („len na vedomie“). */
+export const canSettle = (r: Review, answers: Map<string, StoredAnswer>) =>
+  SETTLES.has(r.kind) && (r.kind !== "unlinked" || answers.get(r.answerId)?.attending === false);
+
+/**
+ * What a settled review was settled at: the versions of the answers it is about
+ * (for `over`, every answer on the invitation, and the numbers). Any edit of those
+ * answers, or a new answer joining them, changes it.
+ */
+function reviewStamp(r: Review, answers: Map<string, StoredAnswer>, onInvite: (id: string) => string[]): string {
+  const ids = r.kind === "unlinked" ? [r.answerId] : r.kind === "over" ? onInvite(r.inviteId) : "answerIds" in r ? r.answerIds : [];
+  const versions = [...ids].sort().map((id) => `${id}@${answers.get(id)?.updatedAt ?? ""}`);
+  return r.kind === "over" ? `${versions.join(",")}|${r.coming}/${r.expected}` : versions.join(",");
+}
 
 /**
  * Links answers to invitations and counts people. An answer assigned by hand
  * keeps its invitation; otherwise it links only when one of its names is
  * exactly (in any order, without diacritics or titles) a name or the household
- * on one invitation. Weaker matches („Hanka“ for „Hana“, the surname alone)
- * never link on their own: they become suggestions to confirm.
+ * on one invitation, or, when its names are on several, the respondent's own
+ * name is on one of them. Weaker matches („Hanka“ for „Hana“, the surname
+ * alone) never link on their own: they become suggestions to confirm.
+ * `settled`: review key → the stamp it was settled at (see `Guests.stamps`).
  */
-export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guests {
+export function resolveGuests(answers: StoredAnswer[], invites: Invite[], settled: Record<string, string> = {}): Guests {
   const byId = new Map(invites.map((i) => [i.id, i]));
   const inviteOf: Record<string, string> = {};
   const how: Record<string, LinkHow> = {};
   const suggestions: Record<string, Suggestion[]> = {};
   const reviews: Review[] = [];
+  const strongOf = (names: string[]) => suggestInvites(names, invites).filter((s) => isStrong(s.kind));
 
   for (const a of answers) {
     if (a.inviteId && byId.has(a.inviteId)) {
@@ -288,43 +367,62 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
       continue;
     }
     if (invites.length === 0) continue;
-    const found = suggestInvites([a.name, ...a.party], invites);
+    const names = [a.name, ...a.party];
+    const found = suggestInvites(names, invites);
     const sure = found.filter((s) => isStrong(s.kind));
-    if (sure.length === 1) {
-      inviteOf[a.id] = sure[0].inviteId;
+    // Names on several invitations: the respondent's own one decides; the others' people are then `alsoOn`.
+    const own = sure.length > 1 ? strongOf([a.name]) : [];
+    const pick = sure.length === 1 ? sure[0] : own.length === 1 ? sure.find((s) => s.inviteId === own[0].inviteId) : undefined;
+    if (pick) {
+      inviteOf[a.id] = pick.inviteId;
       how[a.id] = "name";
       continue;
     }
     suggestions[a.id] = found.slice(0, 4);
-    reviews.push(sure.length > 1 ? { kind: "ambiguous", answerId: a.id } : { kind: "unlinked", answerId: a.id });
+    // Several invitations because one name is on each of them, or because the answer names people from each.
+    const sameName = own.length > 1 || names.some((n) => words(n).length > 1 && strongOf([n]).length > 1);
+    reviews.push({ kind: sure.length === 0 ? "unlinked" : sameName ? "ambiguous" : "spans", answerId: a.id });
   }
+
+  // A newer answer from the same person on the same invitation replaces the older one entirely.
+  const superseded: Record<string, string> = {};
+  const linked = new Map<string, StoredAnswer[]>();
+  for (const a of answers) {
+    if (a.standing === "replaced") superseded[a.id] = "";
+    const id = inviteOf[a.id];
+    if (id && a.standing !== "replaced") linked.set(id, [...(linked.get(id) ?? []), a]);
+  }
+  for (const list of linked.values()) {
+    const sorted = [...list].sort(newestFirst);
+    sorted.forEach((older, i) => {
+      const newer = sorted
+        .slice(0, i)
+        .find((n) => n.submittedAt > older.submittedAt && samePerson(n.name, older.name) && !(older.standing === "keep" && n.submittedAt <= (older.keptAt ?? "")));
+      if (newer) superseded[older.id] = newer.id;
+    });
+  }
+  const live = answers.filter((a) => !(a.id in superseded));
 
   // People, newest answer first, so a correction sent later wins.
   const people: Person[] = [];
+  const dropped: Person[] = [];
   const counted: Record<string, number> = {};
-  const seen = new Map<string, string>(); // unit|person → answer id
+  const seen = new Map<string, { name: string; answerId: string }[]>(); // unit → people counted so far
   const repeats = new Map<string, { inviteId: string | null; answerIds: Set<string>; people: string[] }>();
-  for (const a of [...answers].filter((x) => x.attending).sort(newestFirst)) {
+  for (const a of live.filter((x) => x.attending).sort(newestFirst)) {
     const inviteId = inviteOf[a.id] ?? null;
     const inv = inviteId ? byId.get(inviteId) : undefined;
     const unit = inviteId ?? "none";
     const names = a.party.length ? a.party : [a.name];
     const perPerson = a.diets.some(Boolean) || a.dietary === "";
+    const excluded = new Set(a.excluded.map(fold));
+    const before = seen.get(unit) ?? [];
+    const used = new Set<(typeof before)[number]>();
+    // Inside one household a one-word name („Filip“) is someone; without an invitation only a full name is.
+    const same = (x: string, y: string) => (inviteId ? samePerson(x, y) : personKey(x) !== "" && personKey(x) === personKey(y));
     const mine: Person[] = [];
-    const taken: string[] = [];
     names.forEach((name, i) => {
-      const id = personKey(name);
-      const k = `${unit}|${id}`;
-      const first = id ? seen.get(k) : undefined;
-      if (first && first !== a.id) {
-        const r = repeats.get(`${unit}|${first}`) ?? { inviteId, answerIds: new Set([first]), people: [] };
-        r.answerIds.add(a.id);
-        r.people.push(name);
-        repeats.set(`${unit}|${first}`, r);
-        return;
-      }
-      if (id) taken.push(k);
-      mine.push({
+      const person: Person = {
         name,
         kid: a.kids[i] === true,
         household: a.name,
@@ -335,9 +433,23 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
         side: inv?.side ?? null,
         group: inv?.group ?? "",
         fit: null,
-      });
+      };
+      if (excluded.has(fold(name))) {
+        dropped.push({ ...person, dropped: "excluded" });
+        return;
+      }
+      const first = before.find((s) => s.answerId !== a.id && !used.has(s) && same(s.name, name));
+      if (first) {
+        used.add(first);
+        const r = repeats.get(`${unit}|${first.answerId}`) ?? { inviteId, answerIds: new Set([first.answerId]), people: [] };
+        r.answerIds.add(a.id);
+        r.people.push(name);
+        repeats.set(`${unit}|${first.answerId}`, r);
+        return;
+      }
+      mine.push(person);
     });
-    for (const k of taken) if (!seen.has(k)) seen.set(k, a.id);
+    seen.set(unit, [...before, ...mine.map((p) => ({ name: p.name, answerId: a.id }))]);
     counted[a.id] = mine.length;
     people.push(...mine);
   }
@@ -345,7 +457,6 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
   for (const r of repeats.values()) reviews.push({ kind: "duplicate", inviteId: r.inviteId, answerIds: [...r.answerIds], people: r.people });
 
   // Each person against their invitation: named on it, on a free place, or extra.
-  const extras = new Map<string, Extract<Review, { kind: "extra" }>["people"]>();
   const realizedOf = new Map<string, number>();
   for (const inv of invites) {
     const mine = people.filter((p) => p.inviteId === inv.id);
@@ -388,25 +499,35 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
       } else if (maybeFree > 0 && !other) {
         maybeFree--;
         p.fit = "maybe";
-      } else {
-        p.fit = "extra";
-        extras.set(inv.id, [...(extras.get(inv.id) ?? []), { name: p.name, answerId: p.answerId, ...(other ? { alsoOn: other.id } : {}) }]);
-      }
+      } else p.fit = "extra";
     }
   }
 
   // Who waits for confirmation: everyone on a potential invitation, and people in potential places.
-  const pending: Person[] = [];
-  const counting: Person[] = [];
   for (const p of people) {
     const inv = p.inviteId ? byId.get(p.inviteId) : undefined;
     if (inv?.potential) p.pending = "invite";
     else if (p.fit === "maybe") p.pending = "place";
-    if (p.pending) {
-      pending.push(p);
-      counted[p.answerId]--;
-    } else counting.push(p);
   }
+  // Someone named on another invitation who is counted there (from an answer of their own) isn't counted twice.
+  // Only when they count there: while that invitation is potential, they would be counted nowhere.
+  for (const p of people) {
+    if (!p.alsoOn || p.pending) continue;
+    const there = people.some((q) => q !== p && q.inviteId === p.alsoOn && !q.pending && !q.alsoOn && samePerson(q.name, p.name));
+    if (there) p.dropped = "elsewhere";
+  }
+  const pending: Person[] = [];
+  const counting: Person[] = [];
+  for (const p of people) {
+    if (p.dropped) dropped.push(p);
+    else if (p.pending) pending.push(p);
+    else counting.push(p);
+    if (p.dropped || p.pending) counted[p.answerId]--;
+  }
+  const extras = new Map<string, Extract<Review, { kind: "extra" }>["people"]>();
+  for (const p of counting)
+    if (p.fit === "extra" && p.inviteId)
+      extras.set(p.inviteId, [...(extras.get(p.inviteId) ?? []), { name: p.name, answerId: p.answerId, ...(p.alsoOn ? { alsoOn: p.alsoOn } : {}) }]);
 
   // Each invitation: its answers, who is coming, and what doesn't add up.
   const states: Record<string, InviteState> = {};
@@ -420,28 +541,64 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
   const answerById = new Map(answers.map((a) => [a.id, a]));
   for (const inv of invites) {
     const st = states[inv.id];
-    if (st.answerIds.length === 0) continue;
+    const own = st.answerIds.filter((id) => !(id in superseded)).map((id) => answerById.get(id)!);
+    if (own.length === 0) continue;
     st.status = st.coming + st.pending > 0 ? "coming" : "declined";
     if (inv.potential) {
-      reviews.push({ kind: "potentialInvite", inviteId: inv.id, answerIds: st.answerIds, people: pending.filter((p) => p.inviteId === inv.id).map((p) => p.name) });
+      // Everyone said no: nothing to decide, the invitation just shows „Odmietli“.
+      if (st.status === "coming")
+        reviews.push({ kind: "potentialInvite", inviteId: inv.id, answerIds: own.map((a) => a.id), people: pending.filter((p) => p.inviteId === inv.id).map((p) => p.name) });
       continue;
     }
     const maybe = pending.filter((p) => p.inviteId === inv.id);
     if (maybe.length) reviews.push({ kind: "potentialPlace", inviteId: inv.id, people: maybe.map((p) => ({ name: p.name, answerId: p.answerId })) });
-    const own = st.answerIds.map((id) => answerById.get(id)!);
-    if (own.some((a) => a.attending) && own.some((a) => !a.attending)) reviews.push({ kind: "conflict", inviteId: inv.id, answerIds: st.answerIds });
+    // A no only contradicts a yes when its respondent is among the people counted as coming.
+    const here = counting.filter((p) => p.inviteId === inv.id);
+    if (own.some((a) => !a.attending && here.some((p) => samePerson(p.name, a.name))))
+      reviews.push({ kind: "conflict", inviteId: inv.id, answerIds: own.map((a) => a.id) });
     const extra = extras.get(inv.id);
     if (extra) reviews.push({ kind: "extra", inviteId: inv.id, coming: st.coming, expected: inv.expected, people: extra });
     else if (st.coming > inv.expected) reviews.push({ kind: "over", inviteId: inv.id, coming: st.coming, expected: inv.expected });
   }
 
-  return { inviteOf, how, suggestions, invites: states, people: counting, pending, counted, reviews };
+  // Settled by hand while their answers stay as they were.
+  const open: Review[] = [];
+  const done: Review[] = [];
+  const stamps: Record<string, string> = {};
+  for (const r of reviews) {
+    if (!canSettle(r, answerById)) {
+      open.push(r);
+      continue;
+    }
+    const key = reviewKey(r);
+    stamps[key] = reviewStamp(r, answerById, (id) => states[id]?.answerIds ?? []);
+    (settled[key] === stamps[key] ? done : open).push(r);
+  }
+
+  return { inviteOf, how, suggestions, invites: states, superseded, people: counting, pending, dropped, counted, reviews: open, settled: done, stamps };
 }
 
 /** The answers that give an answer's review its place on the screen. */
 export function reviewAnswers(r: Review): string[] {
   if (r.kind === "extra" || r.kind === "potentialPlace") return [...new Set(r.people.map((p) => p.answerId))];
   return "answerId" in r ? [r.answerId] : "answerIds" in r ? r.answerIds : [];
+}
+
+/**
+ * Potential people still open on an invitation: everyone on a potential one, unless
+ * they all said no; on an active one, its potential places while nobody has answered,
+ * then only the ones taken by people waiting for „Potvrdiť“.
+ */
+export function openPotential(i: Invite, st: Pick<InviteState, "status" | "realized" | "pending"> | undefined): number {
+  const status = st?.status ?? "waiting";
+  if (i.potential) return status === "declined" ? 0 : i.expected;
+  return status === "waiting" ? i.expected - invitedPlaces(i, st?.realized ?? 0) : (st?.pending ?? 0);
+}
+
+/** Answers without an invitation the couple still has to look at: not replaced, and not noted as „len na vedomie“. */
+export function looseAnswers(answers: StoredAnswer[], g: Guests): StoredAnswer[] {
+  const noted = new Set(g.settled.flatMap((r) => (r.kind === "unlinked" ? [r.answerId] : [])));
+  return answers.filter((a) => !g.inviteOf[a.id] && !(a.id in g.superseded) && !noted.has(a.id));
 }
 
 const isKid = (p: Person) => p.kid;
@@ -458,6 +615,8 @@ export interface Summary {
   /** Invitations (or, without one, answers) with someone coming. */
   households: number;
   declinedHouseholds: number;
+  /** Answers „nie“ that still count (not replaced by a newer one); one household may send several. */
+  declinedAnswers: number;
   guests: number;
   adults: number;
   kids: number;
@@ -469,14 +628,20 @@ export interface Summary {
   /** Active invitations, and the people counted on them (see `invitedPlaces`). */
   invitedHouseholds: number;
   invitedPeople: number;
-  /** Not yet invited (potential) invitations and everyone on them; they count nowhere until moved to the active ones. */
+  /**
+   * Not yet invited (potential) invitations and everyone on them; they count nowhere until
+   * moved to the active ones. One whose answers all said no leaves them (see `openPotential`).
+   */
   uninvitedHouseholds: number;
   uninvitedPeople: number;
-  /** Potential places still open on active invitations (names marked „možno“ and places without a name). */
+  /**
+   * Potential places still open on active invitations (names marked „možno“ and places without
+   * a name) while nobody has answered, then only the ones taken by people waiting for „Potvrdiť“.
+   */
   potentialPeople: number;
   waitingHouseholds: number;
   waitingPeople: number;
-  /** Answers not linked to any invitation. */
+  /** Answers not linked to any invitation, left to look at (see `looseAnswers`). */
   unlinked: number;
   /** Things to look at (see `Review`). */
   reviews: number;
@@ -543,16 +708,18 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
   let potentialPeople = 0;
   for (const inv of invites) {
     const st = g.invites[inv.id];
-    // A potential invitation counts nowhere, even with a reply, until it is moved to the active ones.
+    // A potential invitation counts nowhere, even with a reply, until it is moved to the active ones;
+    // one whose answers all said no leaves the potential ones too.
     if (inv.potential) {
-      uninvitedHouseholds++;
-      uninvitedPeople += inv.expected;
+      const open = openPotential(inv, st);
+      if (open > 0) uninvitedHouseholds++;
+      uninvitedPeople += open;
       continue;
     }
     const invited = invitedPlaces(inv, st.realized);
     invitedHouseholds++;
     invitedPeople += invited;
-    potentialPeople += inv.expected - invited;
+    potentialPeople += openPotential(inv, st);
     inviteStatus[st.status]++;
     if (st.status === "waiting") {
       waitingHouseholds++;
@@ -568,8 +735,7 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
       }
     }
   }
-  const loose = answers.filter((a) => !g.inviteOf[a.id]);
-  for (const a of loose) {
+  for (const a of answers.filter((x) => !g.inviteOf[x.id] && !(x.id in g.superseded))) {
     const buckets = [sides.none, groupOf(NO_INVITE)];
     if (a.attending) for (const s of buckets) s.coming += g.counted[a.id] ?? 0;
     else {
@@ -587,6 +753,7 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
     answers: answers.length,
     households: units.length,
     declinedHouseholds,
+    declinedAnswers: answers.filter((a) => !a.attending && !(a.id in g.superseded)).length,
     guests: g.people.length,
     adults: g.people.length - kids,
     kids,
@@ -600,7 +767,7 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
     potentialPeople,
     waitingHouseholds,
     waitingPeople,
-    unlinked: invites.length ? loose.length : 0,
+    unlinked: invites.length ? looseAnswers(answers, g).length : 0,
     reviews: g.reviews.length,
     sides,
     groups: [...groups]

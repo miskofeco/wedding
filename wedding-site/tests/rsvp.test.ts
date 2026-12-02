@@ -105,6 +105,16 @@ test("over-long text is refused, control characters are stripped", () => {
   assert.equal(r2.answer.name, "Jana");
 });
 
+test("the guest form needs a surname for every adult, a child may go by a first name", () => {
+  const base: [string, string][] = [["attending", "yes"], ["guests", "3"], ["kid-3", "kid"]];
+  const ok = parseRsvp(form([["name", "Lenka Malá"], ...base, ["party", "Peter Malý"], ["party", "Filip"]]), { fullNames: true });
+  assert.ok(ok.ok);
+  const bad = parseRsvp(form([["name", "Ing. Lenka"], ...base, ["party", "Peter"], ["party", "Filip"]]), { fullNames: true });
+  assert.ok(!bad.ok && bad.errors.name && bad.errors["party-2"] && !bad.errors["party-3"]);
+  // /admin keeps accepting a first name alone (older answers, notes from a phone call).
+  assert.ok(parseRsvp(form([["name", "Lenka"], ["attending", "no"]])).ok);
+});
+
 test("submission key accepts only a UUID", () => {
   assert.equal(submissionKey(form([["submission", "6F9619FF-8B86-D011-B42D-00C04FC964FF"]])), "6f9619ff-8b86-d011-b42d-00c04fc964ff");
   assert.equal(submissionKey(form([["submission", "=HYPERLINK(1)"]])), "");

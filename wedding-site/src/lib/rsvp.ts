@@ -1,5 +1,6 @@
 // Shared RSVP types and validation. Runs on the server (authoritative) and is
 // safe to import on the client (no secrets here).
+import { isFullName } from "./match";
 
 /** `diet`: one guest's diet or allergy note. */
 export const LIMITS = { name: 100, diet: 200, message: 1000, guestsMax: 10 } as const;
@@ -63,7 +64,13 @@ function clean(value: FormDataEntryValue | null, max: number, multiline = false)
   return flat.trim().slice(0, max + 1);
 }
 
-export function parseRsvp(form: FormData):
+/**
+ * `fullNames` (the guest form): the respondent and every adult guest need a first
+ * name and a surname, so answers from one household can be told apart and merged
+ * (records.ts `resolveGuests`); a child may be a first name alone. /admin leaves it
+ * off, so older answers and notes taken by phone stay editable.
+ */
+export function parseRsvp(form: FormData, { fullNames = false } = {}):
   | { ok: true; answer: RsvpAnswer; values: RsvpState["values"] }
   | { ok: false; errors: RsvpState["errors"]; values: RsvpState["values"] } {
   const name = clean(form.get("name"), LIMITS.name);
@@ -83,8 +90,10 @@ export function parseRsvp(form: FormData):
   allDiets.forEach((d, i) => d && (values[`diet-${i + 1}`] = d));
   const errors: RsvpState["errors"] = {};
 
+  const FULL = "Napíšte, prosím, meno aj priezvisko.";
   if (name.length < 2) errors.name = "Napíšte, prosím, svoje meno.";
   else if (name.length > LIMITS.name) errors.name = `Meno môže mať najviac ${LIMITS.name} znakov.`;
+  else if (fullNames && !isFullName(name)) errors.name = FULL;
 
   if (attendingRaw !== "yes" && attendingRaw !== "no") errors.attending = "Vyberte, prosím, či prídete.";
   const attending = attendingRaw === "yes";
@@ -99,6 +108,7 @@ export function parseRsvp(form: FormData):
         const o = others[n - 2] ?? "";
         if (o.length < 2) errors[`party-${n}`] = "Napíšte, prosím, meno a priezvisko.";
         else if (o.length > LIMITS.name) errors[`party-${n}`] = `Meno môže mať najviac ${LIMITS.name} znakov.`;
+        else if (fullNames && !kidFlags[n - 2] && !isFullName(o)) errors[`party-${n}`] = `${FULL} Pri dieťati stačí krstné meno.`;
       }
   }
   // Only the people coming: notes left in hidden places are dropped, not refused.

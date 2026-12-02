@@ -2,7 +2,7 @@ import { site } from "@/content";
 import { isAdmin } from "@/lib/auth";
 import { listAnswers } from "@/lib/answers";
 import { listInvites } from "@/lib/invites";
-import { invitedPlaces, looksLikeAllergy, resolveGuests, SIDES, slovakDay, toCsv } from "@/lib/records";
+import { invitedPlaces, looksLikeAllergy, openPotential, resolveGuests, SIDES, slovakDay, toCsv } from "@/lib/records";
 import { PAYER_LABEL, PLACE_LABEL, resolveLodging } from "@/lib/lodging";
 import { listLodging } from "@/lib/lodging-store";
 import { ALLERGEN_LABEL, MENU_LABEL, NEED_LABEL, OTHER_LABEL, readDiet } from "@/lib/diet";
@@ -29,7 +29,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
   switch (kind) {
     case "odpovede":
       rows = [
-        ["Meno", "Príde", "Počet hostí", "Z toho detí", "Mená hostí", "Strava a alergie", "Záujem o penzión", "Odkaz", "Pozvánka", "Započítaní", "Prijaté", "Zdroj"],
+        ["Meno", "Príde", "Počet hostí", "Z toho detí", "Mená hostí", "Strava a alergie", "Záujem o penzión", "Odkaz", "Pozvánka", "Započítaní", "Nahradená novšou", "Prijaté", "Zdroj"],
         ...answers.map((x) => [
           x.name,
           x.attending ? "áno" : "nie",
@@ -41,6 +41,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
           x.message,
           household(x.id),
           g.counted[x.id] ?? 0,
+          x.id in g.superseded ? "áno" : "",
           formatStamp(x.submittedAt),
           x.source === "admin" ? "ručne" : "web",
         ]),
@@ -55,10 +56,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
             x.household,
             x.members.map((m) => (!x.potential && x.potentialMembers.includes(m) ? `${m} (možno)` : m)).join(", "),
             invitedPlaces(x, st.realized),
-            x.potential ? 0 : x.expected - invitedPlaces(x, st.realized),
+            x.potential ? 0 : openPotential(x, st),
             SIDES[x.side],
             x.group,
-            x.potential ? "Zatiaľ nepozvaní" : STATUS[st.status],
+            x.potential ? (st.status === "declined" ? "Zatiaľ nepozvaní, odmietli" : "Zatiaľ nepozvaní") : STATUS[st.status],
             st.coming,
             x.contact,
             x.note,

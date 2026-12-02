@@ -4,7 +4,7 @@ import { readContent } from "@/lib/content";
 import { daysUntil, invitedPlaces, looksLikeAllergy, repliesByDay } from "@/lib/records";
 import { PLACE_LABEL, PLACES, resolveLodging, summarizeLodging } from "@/lib/lodging";
 import { PLACE_FILL } from "@/components/admin/LodgingOverview";
-import { formatDay, plural, ago } from "@/components/admin/format";
+import { formatDay, plural, ago, things } from "@/components/admin/format";
 import { Icon, type IconName } from "@/components/admin/Icon";
 import { Initials } from "@/components/admin/Initials";
 import { EmptyLine, IconTile, Notice, Page, PageHead, Panel, PanelLink } from "@/components/admin/PageHead";
@@ -288,7 +288,7 @@ export default async function OverviewPage() {
           className="bg-review-soft/45"
           title={
             <>
-              Na kontrolu <Badge className="tabular-nums">{reviews.length}</Badge>
+              Na kontrolu <Badge className="tabular-nums">{things(reviews.length)}</Badge>
             </>
           }
           description="Veci, ktoré čísla samé nevyriešia. Počty vyššie už rátajú každého človeka iba raz."
@@ -344,7 +344,7 @@ export default async function OverviewPage() {
             )}
             {s.unlinked > 0 && (
               <p className="mt-4 text-xs text-muted-foreground">
-                {s.unlinked} {plural(s.unlinked, ["odpoveď nie je", "odpovede nie sú", "odpovedí nie je"])} priradených k pozvánke.
+                {s.unlinked} {plural(s.unlinked, ["odpoveď nie je priradená", "odpovede nie sú priradené", "odpovedí nie je priradených"])} k pozvánke.
               </p>
             )}
           </CardContent>

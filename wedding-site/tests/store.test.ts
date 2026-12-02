@@ -8,7 +8,8 @@ const dir = mkdtempSync(join(tmpdir(), "svadba-store-"));
 process.env.LOCAL_DATABASE_URL = `file:${join(dir, "test.db")}`;
 delete process.env.RSVP_SHEET_URL;
 delete process.env.RSVP_SHEET_SECRET;
-const { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, updateAnswer } = await import("../src/lib/answers.ts");
+const { createAnswer, deleteAnswer, listAnswers, setAnswerInvite, setAnswerStanding, setPersonCounted, updateAnswer } = await import("../src/lib/answers.ts");
+const { listSettled, setSettled } = await import("../src/lib/settled.ts");
 const { createInvites, deleteInvite, listInvites, markReminded, setInvitePotential, updateInvite } = await import("../src/lib/invites.ts");
 const { syncPending } = await import("../src/lib/mirror.ts");
 const { db, migrate } = await import("../src/lib/db.ts");
@@ -82,7 +83,7 @@ test("an answer is created, updated, assigned and deleted", async () => {
   const id = created.data;
   assert.deepEqual(
     { ...(await findAnswer(id)), id: "", submittedAt: "", updatedAt: "" },
-    { ...answer, name: "Tretí Test", diets: ["bez lepku"], dietary: "bez lepku", stay: "yes", id: "", submittedAt: "", updatedAt: "", source: "web", inviteId: null, sheetPending: true },
+    { ...answer, name: "Tretí Test", diets: ["bez lepku"], dietary: "bez lepku", stay: "yes", id: "", submittedAt: "", updatedAt: "", source: "web", inviteId: null, sheetPending: true, excluded: [], standing: "", keptAt: null },
   );
 
   // Declining drops the party and the diet but keeps the message.
@@ -295,4 +296,49 @@ test("a content part saved meanwhile on another device isn't overwritten", async
   await new Promise((r) => setTimeout(r, 2));
   assert.equal(await saveContent("faq", q("Druhá verzia?"), at), "saved");
   assert.equal(await saveContent("faq", q("Zastaraná?"), at), "conflict");
+});
+
+test("a person the couple doesn't count is stored on the answer and survives an edit", async () => {
+  const created = await createAnswer({ ...answer, name: "Hosť Plus", guests: 2, party: ["Hosť Plus", "Tom Navyše"], kids: [false, false], diets: ["", ""] }, "web");
+  assert.ok(created.ok);
+  const id = created.data;
+  assert.ok((await setPersonCounted(id, "Tom Navyše", true)).ok);
+  assert.deepEqual((await findAnswer(id))?.excluded, ["Tom Navyše"]);
+  // An edit of the answer (or the guest's retry) doesn't count him again.
+  const opened = (await findAnswer(id))!;
+  assert.ok((await updateAnswer(id, { ...answer, name: "Hosť Plus", guests: 2, party: ["Hosť Plus", "Tom Navyše"], kids: [false, false], diets: ["", "vegán"], dietary: "Tom Navyše: vegán" }, null, opened.updatedAt)).ok);
+  assert.deepEqual((await findAnswer(id))?.excluded, ["Tom Navyše"]);
+  assert.ok((await setPersonCounted(id, "Tom Navyše", false)).ok);
+  assert.deepEqual((await findAnswer(id))?.excluded, []);
+  // Only names that are in the answer.
+  assert.deepEqual(await setPersonCounted(id, "Niekto Iný", true), { ok: false, error: "conflict" });
+  assert.deepEqual(await setPersonCounted("missing", "Tom Navyše", true), { ok: false, error: "not_found" });
+});
+
+test("restoring a replaced answer and keeping one of several are stored per answer", async () => {
+  const one = await createAnswer({ ...answer, name: "Klára Skúšková" }, "web");
+  const two = await createAnswer({ ...answer, name: "Klára Skúšková", attending: false, guests: 0, party: [], kids: [], diets: [] }, "web");
+  assert.ok(one.ok && two.ok);
+  const before = (await findAnswer(one.data))!.updatedAt;
+  await new Promise((r) => setTimeout(r, 2));
+  assert.ok((await setAnswerStanding([one.data], "keep")).ok);
+  const kept = (await findAnswer(one.data))!;
+  assert.equal(kept.standing, "keep");
+  assert.ok(kept.keptAt && kept.keptAt > before, "restored now: answers sent later replace it again");
+  // An edit moves the version, not the moment it was restored.
+  await new Promise((r) => setTimeout(r, 2));
+  assert.ok((await updateAnswer(one.data, { ...answer, name: "Klára Skúšková", message: "Poznámka" }, null, kept.updatedAt)).ok);
+  assert.equal((await findAnswer(one.data))?.keptAt, kept.keptAt);
+  assert.ok((await setAnswerStanding([two.data], "replaced")).ok);
+  assert.deepEqual([(await findAnswer(two.data))?.standing, (await findAnswer(two.data))?.keptAt], ["replaced", null]);
+  assert.deepEqual(await setAnswerStanding(["missing"], "keep"), { ok: false, error: "not_found" });
+});
+
+test("a settled review is stored with its stamp and can be put back", async () => {
+  assert.deepEqual(await listSettled(), {});
+  assert.ok((await setSettled("c-invite", "a1@2026-10-01")).ok);
+  assert.ok((await setSettled("c-invite", "a1@2026-10-02")).ok, "settling again keeps one row");
+  assert.deepEqual(await listSettled(), { "c-invite": "a1@2026-10-02" });
+  assert.ok((await setSettled("c-invite", null)).ok);
+  assert.deepEqual(await listSettled(), {});
 });

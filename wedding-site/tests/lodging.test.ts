@@ -39,6 +39,9 @@ const answer = (id: string, party: string[], stay: StoredAnswer["stay"], submitt
   dietary: "",
   stay,
   message: "",
+  excluded: [],
+  standing: "",
+  keptAt: null,
 });
 
 const row = (r: Partial<LodgingRow> & Pick<LodgingRow, "id" | "name">): LodgingRow => ({

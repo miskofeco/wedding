@@ -54,7 +54,8 @@ export function SidesChart({ sides, groups }: { sides: Record<Side | "none", Sid
                 <span className="truncate font-medium">{r.label}</span>
                 <span className="shrink-0 text-muted-foreground tabular-nums">
                   <strong className="font-semibold text-foreground">{r.coming}</strong>
-                  {r.invited > 0 && ` z ${r.invited}`}
+                  {/* A +1 beyond the places reads „2 (1 navyše)“, not „2 z 1“. */}
+                  {r.invited > 0 && (r.coming > r.invited ? ` (${r.coming - r.invited} navyše)` : ` z ${r.invited}`)}
                 </span>
               </div>
               <span className="adm-bar flex h-2.5 overflow-hidden rounded-full bg-muted" style={{ "--i": i } as React.CSSProperties}>

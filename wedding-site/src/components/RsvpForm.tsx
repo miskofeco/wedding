@@ -341,7 +341,7 @@ function FormSteps({
         <GuestsField state={state} value={guests} onChange={setGuests} />
         <FieldError id="guests" state={state} />
         <p className="field__hint" id="party-hint">
-          Ak prídete viacerí, dopíšte, prosím, meno a&nbsp;priezvisko každého hosťa a&nbsp;označte, či ide o&nbsp;dieťa.{" "}
+          Ak prídete viacerí, dopíšte, prosím, meno a&nbsp;priezvisko každého hosťa a&nbsp;označte, či ide o&nbsp;dieťa (pri deťoch stačí krstné meno).{" "}
           <InfoTip label="Prečo sa pýtame, či ide o dieťa">
             Pomôže nám to pri zasadacom poriadku a&nbsp;pri plánovaní veľkosti porcií.
           </InfoTip>

@@ -3,10 +3,25 @@
 import { useActionState, useMemo, useState } from "react";
 import { removeInvite, toggleReminded } from "@/app/admin/actions";
 import { initialInviteState } from "@/lib/admin";
-import { fold, invitedPlaces, SIDES, type Guests, type Invite, type InviteStatus, type Review, type Side, type StoredAnswer } from "@/lib/records";
+import {
+  canSettle,
+  fold,
+  invitedPlaces,
+  openPotential,
+  reviewKey,
+  SIDES,
+  type Guests,
+  type Invite,
+  type InviteStatus,
+  type Review,
+  type Side,
+  type StoredAnswer,
+} from "@/lib/records";
 import { AssignInvite } from "./AssignInvite";
 import { AddToInvite, FitBadge } from "./Matching";
 import { ConfirmDelete } from "./ConfirmDelete";
+import { InviteAnswer } from "./InviteAnswer";
+import { CountPerson, KeepAnswer, SettleReview } from "./Outcomes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -16,7 +31,7 @@ import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } 
 import { Textarea } from "@/components/ui/textarea";
 import { Dash, Detail, DetailList, EmptyState, FilterChips, RowCard, RowCardFooter, RowCards, RowMeta, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
 import { ActionBar, Drawer } from "./Drawer";
-import { ago, formatDay, formatShort, plural } from "./format";
+import { ago, formatDay, formatShort, ofPlaces, plural } from "./format";
 import { Icon } from "./Icon";
 import { Named } from "./Initials";
 import { Notice } from "./PageHead";
@@ -44,9 +59,6 @@ interface Props {
 const STATUS: Record<InviteStatus, string> = { coming: "Prídu", declined: "Neprídu", waiting: "Čakáme" };
 const order: Record<InviteStatus, number> = { waiting: 0, coming: 1, declined: 2 };
 
-/** People on an active invitation still only potential (a reply makes them real). */
-const openPotential = (i: Invite, realized: number) => (i.potential ? i.expected : i.expected - invitedPlaces(i, realized));
-
 const isEmail = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c);
 const phoneDigits = (c: string) => (/^\+?[\d\s/()-]{6,}$/.test(c) ? c.replace(/[^\d+]/g, "") : null);
 
@@ -56,7 +68,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
   const [side, setSide] = useState<Side | "all">("all");
   const [sort, setSort] = useState<Sort<Key>>({ key: "status", dir: "asc" });
   const [open, setOpen] = useState<string | null>(initialOpen);
-  const [mode, setMode] = useState<"view" | "edit" | "remind">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "remind" | "answer">("view");
 
   const answerById = useMemo(() => new Map(answers.map((a) => [a.id, a])), [answers]);
   const inviteById = useMemo(() => new Map(invites.map((i) => [i.id, i])), [invites]);
@@ -80,6 +92,11 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
     for (const r of guests.reviews) if ("inviteId" in r && r.inviteId) m.set(r.inviteId, [...(m.get(r.inviteId) ?? []), r]);
     return m;
   }, [guests.reviews]);
+  const settledOf = useMemo(() => {
+    const m = new Map<string, Review[]>();
+    for (const r of guests.settled) if ("inviteId" in r && r.inviteId) m.set(r.inviteId, [...(m.get(r.inviteId) ?? []), r]);
+    return m;
+  }, [guests.settled]);
 
   // Potential invitations get a table of their own under the active ones.
   const active = useMemo(() => rows.filter((r) => !r.invite.potential), [rows]);
@@ -107,6 +124,9 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
   }, [active, status, matches, sort]);
 
   const count = (s: Status) => (s === "all" ? active.length : active.filter((r) => r.status === s).length);
+  // Potential invitations that all said no have left the potential count (records.ts `openPotential`).
+  const potentialPeople = potential.reduce((n, r) => n + openPotential(r.invite, r), 0);
+  const potentialDeclined = potential.filter((r) => r.status === "declined").length;
   const current = open && open !== "new" && open !== "bulk" ? rows.find((r) => r.invite.id === open) : undefined;
   const close = () => {
     setOpen(null);
@@ -179,7 +199,9 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
           </TableRow>
         </TableHeader>
         <TableBody>
-          {visible.map(({ invite: i, status: st, coming, realized, pending }) => (
+          {visible.map(({ invite: i, status: st, coming, realized, pending }) => {
+            const unsure = openPotential(i, { status: st, realized, pending });
+            return (
             <TableRow
               key={i.id}
               onClick={() => (setOpen(i.id), setMode("view"))}
@@ -204,17 +226,13 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               <TableCell className="text-right tabular-nums" data-label="Pozvaných">
                 {/* The tag sits left of the number, both centred on one line; the number keeps the column's right edge. */}
                 <span className="inline-flex items-center gap-2 align-middle">
-                  {openPotential(i, realized) > 0 && <PotentialBadge n={openPotential(i, realized)} compact />}
+                  {unsure > 0 && <PotentialBadge n={unsure} compact />}
                   <span className="min-w-[2ch] text-right max-md:min-w-0">{invitedPlaces(i, realized)}</span>
                 </span>
               </TableCell>
               <TableCell data-label="Stav" className="whitespace-normal">
                 <Badge variant={st}>{STATUS[st]}</Badge>
-                {st === "coming" && coming !== invitedPlaces(i, realized) && (
-                  <Sub>
-                    {coming} z {invitedPlaces(i, realized)}
-                  </Sub>
-                )}
+                {st === "coming" && coming !== invitedPlaces(i, realized) && <Sub>{ofPlaces(coming, invitedPlaces(i, realized))}</Sub>}
                 {pending > 0 && <Sub className="font-medium text-foreground">{pending} čaká na potvrdenie</Sub>}
                 {(reviewsOf.get(i.id)?.length ?? 0) > 0 && (
                   <span className="mt-1.5 flex flex-wrap gap-1">
@@ -248,13 +266,14 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 )}
               </TableCell>
             </TableRow>
-          ))}
+            );
+          })}
         </TableBody>
       </TableCard>
       <RowCards label={`Aktívne pozvánky, ${visible.length} z ${active.length}`}>
         {visible.map(({ invite: i, status: st, coming, realized, pending }) => {
           const places = invitedPlaces(i, realized);
-          const extra = openPotential(i, realized);
+          const extra = openPotential(i, { status: st, realized, pending });
           const flags = [...new Map((reviewsOf.get(i.id) ?? []).map((r) => [r.kind, r])).values()];
           return (
             <RowCard
@@ -265,7 +284,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               badge={
                 <Badge variant={st}>
                   {STATUS[st]}
-                  {st === "coming" && coming !== places && <span className="tabular-nums">{` ${coming}/${places}`}</span>}
+                  {st === "coming" && coming !== places && <span className="tabular-nums">{` ${ofPlaces(coming, places)}`}</span>}
                 </Badge>
               }
               footer={
@@ -353,9 +372,8 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               </Badge>
             </h2>
             <p className="text-xs text-muted-foreground">
-              {potential.reduce((n, r) => n + r.invite.expected, 0)}{" "}
-              {plural(potential.reduce((n, r) => n + r.invite.expected, 0), ["človek", "ľudia", "ľudí"])} · nerátajú sa do počtov ani rozdelení, kým ich
-              nepresuniete medzi aktívne pozvánky
+              {potentialPeople} {plural(potentialPeople, ["človek", "ľudia", "ľudí"])} · nerátajú sa do počtov ani rozdelení, kým ich nepresuniete medzi
+              aktívne pozvánky{potentialDeclined > 0 && ` · ${potentialDeclined} ${plural(potentialDeclined, ["domácnosť odmietla", "domácnosti odmietli", "domácností odmietlo"])}`}
             </p>
           </div>
           <TableCard className="bg-muted/40 max-md:hidden [&_thead_th]:bg-muted/70!">
@@ -390,7 +408,12 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                         {i.household}
                       </button>
                       {i.members.length > 0 && <Sub>{i.members.join(", ")}</Sub>}
-                      {st !== "waiting" && <Sub className="font-medium text-foreground">Prišla odpoveď: {STATUS[st].toLowerCase()}</Sub>}
+                      {st === "coming" && <Sub className="font-medium text-foreground">Prišla odpoveď: prídu</Sub>}
+                      {st === "declined" && (
+                        <span className="mt-1 flex">
+                          <Badge variant="declined">Odmietli</Badge>
+                        </span>
+                      )}
                     </Named>
                   </TableHead>
                   <TableCell data-label="Strana">
@@ -403,7 +426,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                     {i.expected}
                   </TableCell>
                   <TableCell className="text-right" data-actions="">
-                    <MoveInvite invite={i} size="sm" />
+                    {st !== "declined" && <MoveInvite invite={i} size="sm" />}
                   </TableCell>
                 </TableRow>
               ))}
@@ -416,7 +439,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 name={i.household}
                 onOpen={() => (setOpen(i.id), setMode("view"))}
                 className="bg-muted/40"
-                footer={<RowCardFooter action={<MoveInvite invite={i} size="sm" variant="outline" />} />}
+                footer={st !== "declined" && <RowCardFooter action={<MoveInvite invite={i} size="sm" variant="outline" />} />}
               >
                 {i.members.length > 0 && <p className="-mt-1 line-clamp-2 text-[0.8125rem] text-muted-foreground">{i.members.join(", ")}</p>}
                 <RowMeta>
@@ -426,7 +449,12 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                     {i.expected} {plural(i.expected, ["osoba", "osoby", "osôb"])}
                   </span>
                 </RowMeta>
-                {st !== "waiting" && <p className="text-xs font-medium">Prišla odpoveď: {STATUS[st].toLowerCase()}</p>}
+                {st === "coming" && <p className="text-xs font-medium">Prišla odpoveď: prídu</p>}
+                {st === "declined" && (
+                  <span className="flex">
+                    <Badge variant="declined">Odmietli</Badge>
+                  </span>
+                )}
               </RowCard>
             ))}
           </RowCards>
@@ -451,6 +479,8 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
           <InviteEditor invite={current.invite} groups={groups} onDone={() => setMode("view")} />
         ) : current && mode === "remind" ? (
           <Reminder invite={current.invite} text={message(current.invite)} onBack={() => setMode("view")} />
+        ) : current && mode === "answer" ? (
+          <InviteAnswer key={current.invite.id} invite={current.invite} onDone={() => setMode("view")} />
         ) : current ? (
           <div className="flex flex-col gap-5">
             {(reviewsOf.get(current.invite.id) ?? []).map((r) => {
@@ -458,9 +488,21 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               return (
                 <Notice key={t.key} tone="review">
                   <strong>{FLAG[r.kind]}.</strong> {t.detail}
+                  {canSettle(r, answerById) && (
+                    <div className="mt-2 flex">
+                      <SettleReview reviewKey={reviewKey(r)} hint={current.invite.household} />
+                    </div>
+                  )}
                 </Notice>
               );
             })}
+            {(settledOf.get(current.invite.id) ?? []).map((r) => (
+              <div key={reviewKey(r)} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <Icon name="checkCircle" className="size-4 text-coming" />
+                Vyriešené: {FLAG[r.kind]}
+                <SettleReview reviewKey={reviewKey(r)} undo hint={`${FLAG[r.kind]}, ${current.invite.household}`} />
+              </div>
+            ))}
             {current.invite.potential && (
               <Notice tone="info">
                 <strong>Zatiaľ nepozvaní.</strong> Títo ľudia sa nerátajú do počtov ani rozdelení, kým pozvánku nepresuniete medzi aktívne.
@@ -471,13 +513,10 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 <span className="flex flex-wrap items-center gap-1.5">
                   <Badge variant={current.status}>{STATUS[current.status]}</Badge>
                   {current.status === "coming" && !current.invite.potential && (
-                    <span className="text-muted-foreground">
-                      {current.coming} z {invitedPlaces(current.invite, current.realized)}
-                    </span>
+                    <span className="text-muted-foreground">{ofPlaces(current.coming, invitedPlaces(current.invite, current.realized))}</span>
                   )}
-                  {openPotential(current.invite, current.realized) > 0 && (
-                    <PotentialBadge n={openPotential(current.invite, current.realized)} whole={current.invite.potential} />
-                  )}
+                  {current.status === "declined" && current.invite.potential && <Badge variant="declined">Odmietli</Badge>}
+                  {openPotential(current.invite, current) > 0 && <PotentialBadge n={openPotential(current.invite, current)} whole={current.invite.potential} />}
                 </span>
               </Detail>
               {current.invite.members.length > 0 && (
@@ -505,31 +544,37 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               )}
               {current.coming + current.pending > 0 && (
                 <Detail
-                  label={`Kto príde (${current.coming} z ${current.invite.potential ? 0 : invitedPlaces(current.invite, current.realized)}${current.pending ? `, ${current.pending} čaká na potvrdenie` : ""})`}
+                  label={`Kto príde (${current.invite.potential ? `${current.coming} z 0` : ofPlaces(current.coming, invitedPlaces(current.invite, current.realized))}${current.pending ? `, ${current.pending} čaká na potvrdenie` : ""})`}
                 >
                   <ul className="flex flex-col divide-y divide-border">
-                    {[...guests.people, ...guests.pending]
+                    {[...guests.people, ...guests.pending, ...guests.dropped]
                       .filter((p) => p.inviteId === current.invite.id)
                       .map((p, n) => (
                         <li key={`${p.answerId}-${n}`} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
                           <span className="flex flex-wrap items-center gap-1.5 font-semibold">
-                            {p.name}
+                            {p.dropped ? <s className="text-muted-foreground">{p.name}</s> : p.name}
                             {p.kid && <Badge variant="info">dieťa</Badge>}
                             <FitBadge person={p} invites={inviteById} />
                           </span>
-                          {p.pending === "place" && (
-                            <AddToInvite inviteId={current.invite.id} names={[p.name]} grow={false} confirm label="Potvrdiť" hint={p.name} variant="default" />
-                          )}
-                          {!p.pending && (p.fit === "extra" || p.fit === "slot") && (
-                            <AddToInvite
-                              inviteId={current.invite.id}
-                              names={[p.name]}
-                              grow={p.fit === "extra"}
-                              label={p.fit === "extra" ? "Pridať na pozvánku" : "Doplniť meno"}
-                              hint={p.name}
-                              variant={p.fit === "extra" ? "outline" : "ghost"}
-                            />
-                          )}
+                          <div className="flex flex-wrap items-start gap-1">
+                            {p.pending === "place" && (
+                              <AddToInvite inviteId={current.invite.id} names={[p.name]} grow={false} confirm label="Potvrdiť" hint={p.name} variant="default" />
+                            )}
+                            {/* Someone named on another invitation would end up on two. */}
+                            {!p.pending && !p.dropped && !p.alsoOn && (p.fit === "extra" || p.fit === "slot") && (
+                              <AddToInvite
+                                inviteId={current.invite.id}
+                                names={[p.name]}
+                                grow={p.fit === "extra"}
+                                label={p.fit === "extra" ? "Pridať na pozvánku" : "Doplniť meno"}
+                                hint={p.name}
+                                variant={p.fit === "extra" ? "outline" : "ghost"}
+                              />
+                            )}
+                            {(p.dropped === "excluded" || (!p.dropped && (p.fit === "extra" || p.pending === "place"))) && (
+                              <CountPerson answerId={p.answerId} name={p.name} counted={!p.dropped} />
+                            )}
+                          </div>
                         </li>
                       ))}
                   </ul>
@@ -537,22 +582,7 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
               )}
               <Detail label="Odpovede">
                 {current.answerIds.length ? (
-                  <ul className="flex flex-col gap-1">
-                    {current.answerIds
-                      .map((id) => answerById.get(id))
-                      .filter((a) => a !== undefined)
-                      .map((a) => (
-                        <li key={a.id}>
-                          <a href={`/admin/odpovede?id=${a.id}`} className="font-medium underline underline-offset-3">
-                            {a.name}
-                          </a>{" "}
-                          <span className="text-muted-foreground">
-                            {a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} · {ago(a.submittedAt)}
-                            {a.attending && guests.counted[a.id] < a.guests && ` · rátame ${guests.counted[a.id]}`}
-                          </span>
-                        </li>
-                      ))}
-                  </ul>
+                  <AnswerList answers={current.answerIds.map((id) => answerById.get(id)).filter((a) => a !== undefined)} guests={guests} />
                 ) : (
                   <span className="text-muted-foreground">Zatiaľ žiadna</span>
                 )}
@@ -597,6 +627,10 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 />
               </ActionBar.Danger>
               <MoveInvite key={current.invite.updatedAt} invite={current.invite} />
+              <Button type="button" variant="outline" onClick={() => setMode("answer")}>
+                <Icon name="answers" data-icon="inline-start" />
+                Zapísať odpoveď
+              </Button>
               {current.status === "waiting" && !current.invite.potential && (
                 <Button type="button" variant="outline" onClick={() => setMode("remind")}>
                   <Icon name="bell" data-icon="inline-start" />
@@ -612,6 +646,46 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
         ) : null}
       </Drawer>
     </>
+  );
+}
+
+/**
+ * An invitation's answers, newest first. With several, each says whether it is the
+ * newer or an older one; a replaced one can come back („Vrátiť“), and any one can be
+ * kept as the one that counts („Ponechať túto“).
+ */
+function AnswerList({ answers, guests }: { answers: StoredAnswer[]; guests: Guests }) {
+  const sorted = [...answers].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt) || b.id.localeCompare(a.id));
+  const live = sorted.filter((a) => !(a.id in guests.superseded));
+  return (
+    <ul className="flex flex-col divide-y divide-border">
+      {sorted.map((a, n) => {
+        const replaced = a.id in guests.superseded;
+        return (
+          <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+            <span className="min-w-0">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <a href={`/admin/odpovede?id=${a.id}`} className={replaced ? "text-muted-foreground underline underline-offset-3" : "font-medium underline underline-offset-3"}>
+                  {a.name}
+                </a>
+                {sorted.length > 1 && <Badge variant={n === 0 ? "info" : "outline"}>{n === 0 ? "novšia" : "staršia"}</Badge>}
+                {replaced && <Badge variant="outline">{guests.superseded[a.id] ? "Nahradená novšou" : "Odložená"}</Badge>}
+              </span>
+              <Sub className="mt-0.5">
+                {a.attending ? `${a.guests} ${plural(a.guests, ["osoba", "osoby", "osôb"])}` : "nepríde"} · {ago(a.submittedAt)}
+                {replaced ? " · nerátame" : a.attending && guests.counted[a.id] < a.guests && ` · rátame ${guests.counted[a.id]}`}
+              </Sub>
+            </span>
+            {(replaced || live.length > 1) && (
+              <div className="flex flex-wrap items-start gap-1">
+                <KeepAnswer answerId={a.id} only hint={`odpoveď ${a.name}, ${ago(a.submittedAt)}`} />
+                {replaced && <KeepAnswer answerId={a.id} hint={`odpoveď ${a.name}, ${ago(a.submittedAt)}`} />}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
