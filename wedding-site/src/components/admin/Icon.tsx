@@ -30,7 +30,9 @@ import {
   KidIcon,
   Leaf01Icon,
   LinkSquare02Icon,
+  Link01Icon,
   Loading03Icon,
+  MailAdd01Icon,
   Logout01Icon,
   Mail01Icon,
   MinusSignIcon,
@@ -44,8 +46,12 @@ import {
   Table01Icon,
   Tick02Icon,
   Undo02Icon,
+  UnfoldMoreIcon,
+  UserAdd01Icon,
   UserGroupIcon,
   UserIcon,
+  UserQuestion01Icon,
+  UserRemove01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
@@ -95,6 +101,12 @@ const icons = {
   bars: ChartBarStackedIcon,
   checklist: CheckListIcon,
   home: Home01Icon,
+  link: Link01Icon,
+  mailAdd: MailAdd01Icon,
+  unfold: UnfoldMoreIcon,
+  userAdd: UserAdd01Icon,
+  userQuestion: UserQuestion01Icon,
+  userRemove: UserRemove01Icon,
 } satisfies Record<string, IconSvgElement>;
 
 export type IconName = keyof typeof icons;

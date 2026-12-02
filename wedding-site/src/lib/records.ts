@@ -1,7 +1,7 @@
 // Guest records as /admin sees them, and the arithmetic over them: who is
 // coming, which invitation an answer belongs to, who still owes a reply.
 // Pure and safe for the client (no secrets, no database).
-import { fold, nameKey, personKey, suggestInvites, type Suggestion } from "./match";
+import { comparePerson, fold, isStrong, memberMatch, nameKey, personKey, suggestInvites, type Suggestion } from "./match";
 import type { RsvpAnswer, StayInterest } from "./rsvp";
 
 export interface StoredAnswer extends RsvpAnswer {
@@ -50,13 +50,13 @@ export const INVITE_LIMITS = { household: 100, members: 20, expectedMax: 20, gro
 const line = (v: FormDataEntryValue | null, max: number) =>
   typeof v === "string" ? v.normalize("NFC").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 
-/** Validates the invite form. Members come one per line in `members`. */
+/** Validates the invite form. Members come one per field, each named `member`; empty ones are dropped. */
 export function parseInvite(form: FormData):
   | { ok: true; invite: InviteInput }
   | { ok: false; errors: Partial<Record<keyof InviteInput, string>> } {
   const household = line(form.get("household"), INVITE_LIMITS.household + 1);
-  const membersRaw = form.get("members");
-  const members = (typeof membersRaw === "string" ? membersRaw.split(/\r?\n|,/) : [])
+  const members = form
+    .getAll("member")
     .map((m) => line(m, INVITE_LIMITS.household))
     .filter((m, i, all) => m.length > 0 && all.findIndex((x) => fold(x) === fold(m)) === i);
   const expectedRaw = line(form.get("expected"), 3);
@@ -134,6 +134,14 @@ export { fold } from "./match";
 export type InviteStatus = "coming" | "declined" | "waiting";
 export type LinkHow = "manual" | "name";
 
+/**
+ * Where a person coming stands against their invitation: `listed` is one of its
+ * names (or a known form of it), `slot` fills a place the invitation has without
+ * a name („Novákovci; 4“, a plus-one), `extra` is beyond what it is for, or
+ * someone it doesn't name while its places are taken. `null`: no invitation.
+ */
+export type Fit = "listed" | "slot" | "extra" | null;
+
 /** One person coming, after duplicates are dropped. */
 export interface Person {
   name: string;
@@ -146,6 +154,9 @@ export interface Person {
   dietary: string;
   side: Side | null;
   group: string;
+  fit: Fit;
+  /** Another invitation that names this person (they may be counted there too). */
+  alsoOn?: string;
 }
 
 /** Something the couple should look at: the numbers can't settle it alone. */
@@ -158,8 +169,13 @@ export type Review =
   | { kind: "duplicate"; inviteId: string | null; answerIds: string[]; people: string[] }
   /** One answer says yes and another no for the same invitation. */
   | { kind: "conflict"; inviteId: string; answerIds: string[] }
-  /** More people coming than the invitation is for. */
-  | { kind: "over"; inviteId: string; coming: number; expected: number };
+  /** More people coming than the invitation is for, all of them named on it. */
+  | { kind: "over"; inviteId: string; coming: number; expected: number }
+  /**
+   * People coming on this invitation that it doesn't name and has no free place for,
+   * or that another invitation names (`alsoOn`).
+   */
+  | { kind: "extra"; inviteId: string; coming: number; expected: number; people: { name: string; answerId: string; alsoOn?: string }[] };
 
 export interface InviteState {
   status: InviteStatus;
@@ -214,14 +230,14 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
     }
     if (invites.length === 0) continue;
     const found = suggestInvites([a.name, ...a.party], invites);
-    const exact = found.filter((s) => s.kind === "exact");
-    if (exact.length === 1) {
-      inviteOf[a.id] = exact[0].inviteId;
+    const sure = found.filter((s) => isStrong(s.kind));
+    if (sure.length === 1) {
+      inviteOf[a.id] = sure[0].inviteId;
       how[a.id] = "name";
       continue;
     }
     suggestions[a.id] = found.slice(0, 4);
-    reviews.push(exact.length > 1 ? { kind: "ambiguous", answerId: a.id } : { kind: "unlinked", answerId: a.id });
+    reviews.push(sure.length > 1 ? { kind: "ambiguous", answerId: a.id } : { kind: "unlinked", answerId: a.id });
   }
 
   // People, newest answer first, so a correction sent later wins.
@@ -258,6 +274,7 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
         dietary: perPerson ? (a.diets[i] ?? "") : a.dietary,
         side: inv?.side ?? null,
         group: inv?.group ?? "",
+        fit: null,
       });
     });
     for (const k of taken) if (!seen.has(k)) seen.set(k, a.id);
@@ -266,6 +283,39 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
   }
   for (const a of answers) counted[a.id] ??= 0;
   for (const r of repeats.values()) reviews.push({ kind: "duplicate", inviteId: r.inviteId, answerIds: [...r.answerIds], people: r.people });
+
+  // Each person against their invitation: named on it, on a free place, or extra.
+  const extras = new Map<string, Extract<Review, { kind: "extra" }>["people"]>();
+  for (const inv of invites) {
+    const mine = people.filter((p) => p.inviteId === inv.id);
+    if (!mine.length) continue;
+    // Each listed name stands for one person; sure matches claim theirs first.
+    const claimed = new Set<string>();
+    const unmatched = new Set(mine);
+    for (const strongOnly of [true, false])
+      for (const p of mine) {
+        if (!unmatched.has(p)) continue;
+        const m = memberMatch(p.name, inv.members.filter((x) => !claimed.has(x)));
+        if (!m || (strongOnly && !isStrong(m.kind) && m.kind !== "first")) continue;
+        claimed.add(m.listed);
+        unmatched.delete(p);
+        p.fit = "listed";
+      }
+    let free = Math.max(0, inv.expected - inv.members.length);
+    for (const p of mine) {
+      if (p.fit) continue;
+      const other = invites.find((o) => o.id !== inv.id && o.members.some((m) => isStrong(comparePerson(p.name, m))));
+      // Named on another invitation: never a free place here, so the couple sees it and it isn't counted twice unnoticed.
+      if (other) p.alsoOn = other.id;
+      if (free > 0 && !other) {
+        free--;
+        p.fit = "slot";
+      } else {
+        p.fit = "extra";
+        extras.set(inv.id, [...(extras.get(inv.id) ?? []), { name: p.name, answerId: p.answerId, ...(other ? { alsoOn: other.id } : {}) }]);
+      }
+    }
+  }
 
   // Each invitation: its answers, who is coming, and what doesn't add up.
   const states: Record<string, InviteState> = {};
@@ -282,7 +332,9 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
     st.status = st.coming > 0 ? "coming" : "declined";
     const own = st.answerIds.map((id) => answerById.get(id)!);
     if (own.some((a) => a.attending) && own.some((a) => !a.attending)) reviews.push({ kind: "conflict", inviteId: inv.id, answerIds: st.answerIds });
-    if (st.coming > inv.expected) reviews.push({ kind: "over", inviteId: inv.id, coming: st.coming, expected: inv.expected });
+    const extra = extras.get(inv.id);
+    if (extra) reviews.push({ kind: "extra", inviteId: inv.id, coming: st.coming, expected: inv.expected, people: extra });
+    else if (st.coming > inv.expected) reviews.push({ kind: "over", inviteId: inv.id, coming: st.coming, expected: inv.expected });
   }
 
   return { inviteOf, how, suggestions, invites: states, people, counted, reviews };
@@ -290,6 +342,7 @@ export function resolveGuests(answers: StoredAnswer[], invites: Invite[]): Guest
 
 /** The answers that give an answer's review its place on the screen. */
 export function reviewAnswers(r: Review): string[] {
+  if (r.kind === "extra") return [...new Set(r.people.map((p) => p.answerId))];
   return "answerId" in r ? [r.answerId] : "answerIds" in r ? r.answerIds : [];
 }
 

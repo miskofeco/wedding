@@ -5,6 +5,7 @@ import { removeInvite, toggleReminded } from "@/app/admin/actions";
 import { initialInviteState } from "@/lib/admin";
 import { fold, SIDES, type Guests, type Invite, type InviteStatus, type Review, type Side, type StoredAnswer } from "@/lib/records";
 import { AssignInvite } from "./AssignInvite";
+import { AddToInvite, FitBadge } from "./Matching";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -200,9 +201,10 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                 )}
                 {(reviewsOf.get(i.id)?.length ?? 0) > 0 && (
                   <span className="mt-1.5 flex flex-wrap gap-1">
-                    {[...new Set(reviewsOf.get(i.id)!.map((r) => r.kind))].map((k) => (
-                      <Badge key={k} variant="review">
-                        {FLAG[k]}
+                    {[...new Map(reviewsOf.get(i.id)!.map((r) => [r.kind, r])).values()].map((r) => (
+                      <Badge key={r.kind} variant="review">
+                        {FLAG[r.kind]}
+                        {r.kind === "extra" && ` ${r.people.length}`}
                       </Badge>
                     ))}
                   </span>
@@ -293,7 +295,34 @@ export function InvitesTable({ invites, answers, guests, initialStatus, initialO
                   </span>
                 )}
               </Detail>
-              {current.invite.members.length > 0 && <Detail label="Mená">{current.invite.members.join(", ")}</Detail>}
+              {current.invite.members.length > 0 && <Detail label="Mená na pozvánke">{current.invite.members.join(", ")}</Detail>}
+              {current.coming > 0 && (
+                <Detail label={`Kto príde (${current.coming} z ${current.invite.expected})`}>
+                  <ul className="flex flex-col divide-y divide-border">
+                    {guests.people
+                      .filter((p) => p.inviteId === current.invite.id)
+                      .map((p, n) => (
+                        <li key={`${p.answerId}-${n}`} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                          <span className="flex flex-wrap items-center gap-1.5 font-semibold">
+                            {p.name}
+                            {p.kid && <Badge variant="info">dieťa</Badge>}
+                            <FitBadge person={p} invites={inviteById} />
+                          </span>
+                          {(p.fit === "extra" || p.fit === "slot") && (
+                            <AddToInvite
+                              inviteId={current.invite.id}
+                              names={[p.name]}
+                              grow={p.fit === "extra"}
+                              label={p.fit === "extra" ? "Pridať na pozvánku" : "Doplniť meno"}
+                              hint={p.name}
+                              variant={p.fit === "extra" ? "outline" : "ghost"}
+                            />
+                          )}
+                        </li>
+                      ))}
+                  </ul>
+                </Detail>
+              )}
               <Detail label="Odpovede">
                 {current.answerIds.length ? (
                   <ul className="flex flex-col gap-1">

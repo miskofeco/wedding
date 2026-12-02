@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import { removeAnswer } from "@/app/admin/actions";
 import { initialAdminState } from "@/lib/admin";
-import { fold, looksLikeAllergy, reviewAnswers, type Guests, type Invite, type Review, type StoredAnswer } from "@/lib/records";
+import { fold, looksLikeAllergy, reviewAnswers, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
 import { AnswerEditor } from "./AnswerEditor";
 import { AssignInvite } from "./AssignInvite";
+import { InviteEditor } from "./InviteForms";
+import { AddToInvite, FitBadge, InvitePicker, ReviewQueue } from "./Matching";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { FieldDescription } from "@/components/ui/field";
 import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dash, Detail, DetailList, EmptyState, FilterChips, SearchBox, Sub, TableCard, Toolbar, ToolbarEnd } from "./DataTable";
 import { Drawer } from "./Drawer";
@@ -41,10 +42,19 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
   const [sort, setSort] = useState<Sort<Key>>({ key: "submitted", dir: "desc" });
   const [open, setOpen] = useState<string | null>(initialOpen);
   const [editing, setEditing] = useState(initialOpen === "new");
+  /** An answer whose new invitation is being written in the drawer. */
+  const [newInviteFor, setNewInviteFor] = useState<StoredAnswer | null>(null);
   const inviteById = useMemo(() => new Map(invites.map((i) => [i.id, i])), [invites]);
   const answerById = useMemo(() => new Map(answers.map((a) => [a.id, a])), [answers]);
   const { inviteOf, how, suggestions, counted } = guests;
 
+  const groups = useMemo(() => [...new Set(invites.map((i) => i.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")), [invites]);
+  // Answer id → its people as counted, with where each stands against the invitation.
+  const peopleOf = useMemo(() => {
+    const m = new Map<string, Person[]>();
+    for (const p of guests.people) m.set(p.answerId, [...(m.get(p.answerId) ?? []), p]);
+    return m;
+  }, [guests.people]);
   // Answer id → the reviews that concern it.
   const reviewsOf = useMemo(() => {
     const m = new Map<string, Review[]>();
@@ -86,10 +96,22 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
   const close = () => {
     setOpen(null);
     setEditing(false);
+    setNewInviteFor(null);
+  };
+  const openAnswer = (id: string) => {
+    setNewInviteFor(null);
+    setEditing(false);
+    setOpen(id);
+  };
+  const startInvite = (a: StoredAnswer) => {
+    setEditing(false);
+    setOpen(a.id);
+    setNewInviteFor(a);
   };
 
   return (
     <>
+      <ReviewQueue answers={answers} invites={invites} guests={guests} onOpenAnswer={openAnswer} onNewInvite={startInvite} />
       <Toolbar>
         <SearchBox placeholder="Hľadať meno, stravu, odkaz…" value={query} onChange={setQuery} />
         <FilterChips
@@ -138,17 +160,30 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
             return (
               <TableRow
                 key={a.id}
-                onClick={() => setOpen(a.id)}
+                onClick={() => openAnswer(a.id)}
                 data-state={open === a.id ? "selected" : undefined}
                 aria-selected={open === a.id || undefined}
                 className="cursor-pointer"
               >
                 <TableHead scope="row" className="h-auto min-w-44 py-2.5 font-semibold whitespace-normal">
                   <Named name={a.name} tone={a.attending ? "coming" : "declined"}>
-                    <button type="button" className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), setOpen(a.id))}>
+                    <button type="button" className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), openAnswer(a.id))}>
                       {a.name}
                     </button>
-                    {a.attending && a.party.length > 1 && <Sub>s {a.party.slice(1).join(", ")}</Sub>}
+                    {a.attending && a.party.length > 1 && (
+                      <Sub>
+                        s{" "}
+                        {a.party.slice(1).map((n, i) => {
+                          const fit = peopleOf.get(a.id)?.find((x) => x.name === n)?.fit;
+                          return (
+                            <span key={i}>
+                              {i > 0 && ", "}
+                              {fit === "extra" ? <strong className="font-semibold text-foreground">{n} (navyše)</strong> : n}
+                            </span>
+                          );
+                        })}
+                      </Sub>
+                    )}
                     {flags.length > 0 && (
                       <span className="mt-1.5 flex flex-wrap gap-1">
                         {[...new Set(flags.map((r) => r.kind))].map((k) => (
@@ -249,14 +284,18 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
       <Drawer
         open={open !== null && (open === "new" || current !== undefined)}
         onClose={close}
-        title={open === "new" ? "Nová odpoveď" : (current?.name ?? "")}
+        title={open === "new" ? "Nová odpoveď" : newInviteFor ? "Nová pozvánka" : (current?.name ?? "")}
         sub={
           open === "new"
             ? "Pre hostí, ktorí odpovedali telefonicky alebo osobne."
-            : current && `${current.source === "admin" ? "Pridané ručne" : "Z webu"} · ${formatStamp(current.submittedAt)}`
+            : newInviteFor
+              ? `Z odpovede ${newInviteFor.name}`
+              : current && `${current.source === "admin" ? "Pridané ručne" : "Z webu"} · ${formatStamp(current.submittedAt)}`
         }
       >
-        {open === "new" ? (
+        {newInviteFor ? (
+          <InviteEditor key={newInviteFor.id} fromAnswer={newInviteFor} groups={groups} onDone={() => setNewInviteFor(null)} />
+        ) : open === "new" ? (
           <AnswerEditor invites={invites} onDone={close} />
         ) : current && editing ? (
           <AnswerEditor answer={current} invites={invites} inviteId={inviteOf[current.id]} onDone={() => setEditing(false)} />
@@ -289,11 +328,14 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                   <ol className="flex flex-col divide-y divide-border">
                     {current.party.map((n, i) => {
                       const diet = current.diets[i] || (i === 0 && !current.diets.some(Boolean) ? current.dietary : "");
+                      const person = peopleOf.get(current.id)?.find((x) => x.name === n);
+                      const linkedTo = inviteOf[current.id];
                       return (
                         <li key={i} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
-                          <span className="flex items-center gap-1.5 font-semibold">
+                          <span className="flex flex-wrap items-center gap-1.5 font-semibold">
                             {n}
                             {current.kids[i] && <Badge variant="info">dieťa</Badge>}
+                            {person && <FitBadge person={person} invites={inviteById} />}
                           </span>
                           {diet ? (
                             <span className="flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
@@ -302,6 +344,21 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                             </span>
                           ) : (
                             <span className="text-muted-foreground">bez obmedzení</span>
+                          )}
+                          {person && linkedTo && (person.fit === "extra" || person.fit === "slot") && (
+                            <span className="flex flex-wrap items-center gap-2 py-1">
+                              <span className="text-xs text-muted-foreground">
+                                {person.fit === "extra" ? "Pozvánka s týmto hosťom nepočíta." : "Na voľnom mieste pozvánky, bez mena."}
+                              </span>
+                              <AddToInvite
+                                inviteId={linkedTo}
+                                names={[n]}
+                                grow={person.fit === "extra"}
+                                label={person.fit === "extra" ? "Pridať na pozvánku" : "Doplniť meno na pozvánku"}
+                                hint={n}
+                                variant={person.fit === "extra" ? "outline" : "ghost"}
+                              />
+                            </span>
                           )}
                         </li>
                       );
@@ -353,7 +410,22 @@ export function AnswersTable({ answers, invites, guests, initialOpen, initialFil
                       })}
                     </ul>
                   )}
-                  {!inviteOf[current.id] && <FieldDescription className="mt-1.5">Inú pozvánku vyberiete v úprave odpovede.</FieldDescription>}
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <InvitePicker
+                      answerId={current.id}
+                      invites={invites}
+                      guests={guests}
+                      current={inviteOf[current.id]}
+                      label={inviteOf[current.id] ? "Zmeniť pozvánku" : "Vybrať pozvánku"}
+                      variant={inviteOf[current.id] ? "ghost" : "outline"}
+                    />
+                    {!inviteOf[current.id] && (
+                      <Button type="button" variant="ghost" onClick={() => startInvite(current)}>
+                        <Icon name="mailAdd" data-icon="inline-start" />
+                        Nová pozvánka
+                      </Button>
+                    )}
+                  </div>
                 </Detail>
               )}
               {current.updatedAt && current.updatedAt !== current.submittedAt && <Detail label="Upravené">{formatStamp(current.updatedAt)}</Detail>}

@@ -1,6 +1,7 @@
 // Matching a guest's name to a name on the guest list, for Slovak names typed
-// by people in a hurry: no diacritics, surname first, „Hanka“ for „Hana“,
-// „Nováková“ against the household „Novákovci“, titles, a typo.
+// by people in a hurry: no diacritics, surname first, „Barča“ or „Baška“ for
+// „Barbora“, a first name alone next to someone with a surname, „Nováková“
+// against the household „Novákovci“, titles, a typo.
 // Pure and safe for the client.
 
 /** Lower case without diacritics, single spaces: „Ján  Novák“ and „jan novak“ match. */
@@ -22,6 +23,99 @@ export function words(name: string): string[] {
     .filter((w) => w.length > 0 && !NOISE.has(w));
 }
 
+/**
+ * Slovak first names and the forms people actually type for them, folded
+ * (no diacritics). Each group is one name: „Barča“, „Baška“ and „Bára“ are
+ * „Barbora“. Forms shared by two names („Peťa“, „Dano“/„Dani“, „Maťo“) are
+ * left out on purpose, so a lookup never joins two different people.
+ */
+const NICKNAMES: Record<string, string[]> = {
+  adam: ["adamko"],
+  adela: ["adelka"],
+  alena: ["alenka"],
+  alexandra: ["saska", "sasa", "alexa"],
+  andrea: ["andrejka"],
+  andrej: ["andrejko"],
+  anna: ["anka", "anicka", "ancka", "anca", "aninka"],
+  barbora: ["bara", "barca", "barka", "baska", "barborka", "barbi"],
+  beata: ["beatka", "bea"],
+  branislav: ["brano", "branko"],
+  daniel: ["danko", "danielko"],
+  daniela: ["danka", "danca", "danielka"],
+  david: ["davidko", "davo"],
+  denisa: ["deniska", "denca"],
+  dominik: ["dominiko", "domko"],
+  dominika: ["domca", "dominicka"],
+  ema: ["emka", "emicka"],
+  eva: ["evka", "evicka", "evca"],
+  filip: ["filipko", "fifo"],
+  frantisek: ["fero", "ferko", "franto", "frantisko"],
+  gabriela: ["gabika", "gabka", "gabi"],
+  hana: ["hanka", "hanicka", "hanca"],
+  helena: ["helenka", "hela"],
+  ivana: ["ivka", "ivanka"],
+  jakub: ["kubo", "kubko", "kuba", "jakubko"],
+  jan: ["jano", "janko", "janik", "janicko"],
+  jana: ["janka", "janicka", "janca"],
+  jozef: ["jozo", "jozko", "jozino"],
+  juraj: ["jurko", "juro", "jurik", "durko", "duro"],
+  katarina: ["katka", "kata", "katarinka", "kaca", "kacka"],
+  klaudia: ["klaudka", "klau"],
+  kristina: ["kika", "kristinka"],
+  ladislav: ["laco", "lacko", "lado"],
+  lubica: ["lubka", "luba"],
+  lubomir: ["lubo", "lubko"],
+  lucia: ["lucka", "luci", "lucinka"],
+  lukas: ["luki", "lukasko", "lukasik"],
+  magdalena: ["magda", "magdalenka", "majda"],
+  maria: ["majka", "marienka", "mara"],
+  marian: ["maros", "majo", "marianko"],
+  martina: ["martinka"],
+  martin: ["martinko", "tino"],
+  matej: ["matejko", "matko"],
+  michaela: ["misa", "miska", "michaelka"],
+  michal: ["miso", "misko", "michalko"],
+  miroslav: ["miro", "mirko"],
+  miroslava: ["mirka"],
+  monika: ["monca", "monka", "moni"],
+  natalia: ["nata", "natalka", "nati"],
+  nikola: ["niki", "nikolka"],
+  ondrej: ["ondro", "ondrejko", "ondris"],
+  patrik: ["pato", "patko"],
+  pavol: ["palo", "palko", "palino", "pavlik"],
+  peter: ["peto", "petko", "petrik"],
+  petra: ["petka", "petrulka"],
+  radoslav: ["rado", "radko"],
+  rastislav: ["rasto", "rastik"],
+  renata: ["renatka", "rena"],
+  richard: ["riso", "risko"],
+  robert: ["robo", "robko", "robi"],
+  samuel: ["samo", "samko"],
+  sara: ["sarka"],
+  silvia: ["silva", "silvka"],
+  simona: ["simonka", "simca"],
+  sona: ["sonka", "sonicka"],
+  stanislav: ["stano", "stanko"],
+  stefan: ["stevo", "stefko"],
+  tatiana: ["tana", "tanka", "tanicka"],
+  terezia: ["tereza", "terka", "terezka"],
+  tomas: ["tomi", "tomasko", "tomik", "tomo"],
+  veronika: ["veronka", "verca", "verka"],
+  viera: ["vierka"],
+  vladimir: ["vlado", "vladko"],
+  zdenka: ["zdena"],
+  zuzana: ["zuzka", "zuza", "zuzi", "zuzanka"],
+};
+
+const NICK = new Map<string, string>();
+for (const [name, forms] of Object.entries(NICKNAMES)) {
+  NICK.set(name, name);
+  for (const f of forms) NICK.set(f, name);
+}
+
+/** One first name for all its known forms: „barca“, „baska“ → „barbora“. Unknown words stay as they are. */
+export const firstKey = (word: string) => NICK.get(word) ?? word;
+
 /** Order-free key of a name: „Novák Ján“ and „Ing. Ján Novák“ give the same key. */
 export const nameKey = (name: string) => [...words(name)].sort().join(" ");
 
@@ -29,15 +123,16 @@ const GENERATION = new Set(["ml", "st", "mladsi", "starsi", "jr", "sr"]);
 
 /**
  * Who a typed name is, for counting people once: like `nameKey`, but „ml.“
- * and „st.“ stay (father and son are two people), and a single word („Jakub“,
- * „Dieťa“) is nobody in particular: "" means don't merge it with anyone.
+ * and „st.“ stay (father and son are two people), known nicknames become the
+ * name („Barča“ is „Barbora“), and a single word („Jakub“, „Dieťa“) is nobody
+ * in particular: "" means don't merge it with anyone.
  */
 export function personKey(name: string): string {
   const all = fold(name).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean);
   const kept = all.filter((w) => !NOISE.has(w) || GENERATION.has(w));
   const base = kept.filter((w) => !GENERATION.has(w));
   if (base.length < 2) return "";
-  return kept.map((w) => (w === "mladsi" ? "ml" : w === "starsi" ? "st" : w === "jr" ? "ml" : w === "sr" ? "st" : w)).sort().join(" ");
+  return kept.map((w) => (w === "mladsi" ? "ml" : w === "starsi" ? "st" : w === "jr" ? "ml" : w === "sr" ? "st" : firstKey(w))).sort().join(" ");
 }
 
 /**
@@ -89,14 +184,19 @@ export function sameSurname(a: string, b: string): boolean {
   return Math.min(sa.length, sb.length) >= 5 && distance(sa, sb, 1) <= 1;
 }
 
-export type MatchKind = "exact" | "similar" | "surname";
-export const MATCH_SCORE: Record<MatchKind, number> = { exact: 3, similar: 2, surname: 1 };
-
 /**
- * How well a typed person's name matches a name on the list.
- * exact: the same words in any order; similar: same surname and a likely
- * same first name; surname: only the family matches. `null`: no match.
+ * exact: the same words in any order. alias: the same person for sure enough to
+ * link on its own (a known nickname, or the same first name with another form of
+ * the surname). similar: same surname and a likely first name (a shared start, a
+ * typo): a guess to confirm. surname: only the family matches. first: a first
+ * name typed alone matches; only meaningful inside an invitation already found.
  */
+export type MatchKind = "exact" | "alias" | "similar" | "surname" | "first";
+export const MATCH_SCORE: Record<MatchKind, number> = { exact: 5, alias: 4, similar: 3, surname: 2, first: 1 };
+/** Kinds sure enough to link an answer without asking. */
+export const isStrong = (k: MatchKind | null | undefined) => k === "exact" || k === "alias";
+
+/** How well a typed person's name matches a name on the list; `null`: no match. */
 export function comparePerson(typed: string, listed: string): MatchKind | null {
   const a = words(typed);
   const b = words(listed);
@@ -111,10 +211,30 @@ export function comparePerson(typed: string, listed: string): MatchKind | null {
     [a[a.length - 1], a[0]],
   ]) {
     if (!sameSurname(al, bl)) continue;
-    if (sameFirst(af, bf)) return "similar";
-    best = "surname";
+    if (firstKey(af) === firstKey(bf)) return "alias";
+    if (sameFirst(af, bf)) best = "similar";
+    else best ??= "surname";
   }
   return best;
+}
+
+/**
+ * A first name typed alone („Barča“) against a listed person: "first" when it is
+ * their first name (or its known or likely form), else `null`. Never enough to
+ * find an invitation by itself.
+ */
+export function compareFirst(typed: string, listed: string): MatchKind | null {
+  const a = words(typed);
+  const b = words(listed);
+  if (a.length !== 1 || b.length === 0) return null;
+  const t = a[0];
+  // A one-word name on the list („Barča“, „Teta Mária“ reads as „teta maria“) matches its own form.
+  if (b.length === 1) return firstKey(t) === firstKey(b[0]) ? "first" : null;
+  const f = b[0];
+  if (firstKey(t) === firstKey(f) || (t.length >= 3 && sameFirst(t, f))) return "first";
+  // Listed surname first („Kováčová Barbora“): only a known first name may match the last word, so a surname typed alone never does.
+  if (NICK.has(t) && firstKey(t) === firstKey(b[b.length - 1])) return "first";
+  return null;
 }
 
 /**
@@ -150,28 +270,60 @@ export interface Suggestion {
 /**
  * Every invitation the names of one answer could belong to, best first.
  * Per invitation, its strongest match; ties go to more names matching.
+ * A one-word name borrows the surname of someone else in the answer
+ * („Barča“ with „Peter Kováč“ is tried as „Barča Kováč“); without one it can
+ * only hint ("first").
  */
 export function suggestInvites(names: string[], invites: ListedInvite[]): Suggestion[] {
   const typed = names.filter((n) => words(n).length > 0);
+  const surnames = [...new Set(typed.map(words).filter((w) => w.length > 1).map((w) => w[w.length - 1]))];
   const out: (Suggestion & { hits: number })[] = [];
   for (const inv of invites) {
     let best: Suggestion | null = null;
     let hits = 0;
     for (const t of typed) {
+      const single = words(t).length === 1;
       let mine: { kind: MatchKind; listed: string } | null = null;
+      const take = (k: MatchKind | null, listed: string) => {
+        if (k && (!mine || MATCH_SCORE[k] > MATCH_SCORE[mine.kind])) mine = { kind: k, listed };
+      };
       for (const m of inv.members) {
-        const k = comparePerson(t, m);
-        if (k && (!mine || MATCH_SCORE[k] > MATCH_SCORE[mine.kind])) mine = { kind: k, listed: m };
+        if (!single) take(comparePerson(t, m), m);
+        else {
+          take(compareFirst(t, m), m);
+          // The surname of a companion makes a nickname a full name; a weaker result stays a hint.
+          for (const sn of surnames) {
+            const k = comparePerson(`${t} ${sn}`, m);
+            if (isStrong(k)) take("alias", m);
+          }
+        }
       }
-      const hk = compareHousehold(t, inv.household);
-      if (hk && (!mine || MATCH_SCORE[hk] > MATCH_SCORE[mine.kind])) mine = { kind: hk, listed: inv.household };
+      take(compareHousehold(t, inv.household), inv.household);
       if (!mine) continue;
+      const found = mine as { kind: MatchKind; listed: string };
       hits++;
-      if (!best || MATCH_SCORE[mine.kind] > MATCH_SCORE[best.kind]) best = { inviteId: inv.id, kind: mine.kind, typed: t, listed: mine.listed };
+      if (!best || MATCH_SCORE[found.kind] > MATCH_SCORE[best.kind]) best = { inviteId: inv.id, kind: found.kind, typed: t, listed: found.listed };
     }
     if (best) out.push({ ...best, hits });
   }
   return out
     .sort((x, y) => MATCH_SCORE[y.kind] - MATCH_SCORE[x.kind] || y.hits - x.hits)
     .map((s) => ({ inviteId: s.inviteId, kind: s.kind, typed: s.typed, listed: s.listed }));
+}
+
+/**
+ * The listed name a person in an answer stands for, among an invitation's
+ * names: full names by `comparePerson` (not the surname alone), one-word names
+ * by `compareFirst`. `null` when none.
+ */
+export function memberMatch(name: string, members: string[]): { listed: string; kind: MatchKind } | null {
+  const single = words(name).length === 1;
+  let best: { listed: string; kind: MatchKind } | null = null;
+  const key = nameKey(name);
+  for (const m of members) {
+    const k = key && key === nameKey(m) ? "exact" : single ? compareFirst(name, m) : comparePerson(name, m);
+    if (!k || k === "surname") continue;
+    if (!best || MATCH_SCORE[k] > MATCH_SCORE[best.kind]) best = { listed: m, kind: k };
+  }
+  return best;
 }

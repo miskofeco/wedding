@@ -66,13 +66,63 @@ test("names in another order, without diacritics or with a title still link", ()
   assert.equal(g.inviteOf.a1, "i1");
 });
 
-test("a nickname or the surname alone is only a suggestion", () => {
-  const invites = [invite({ id: "u", household: "Ukážkovci", members: ["Hana Ukážková", "Gabriel Ukážka"] }), invite({ id: "o" , household: "Iní", members: ["Ján Iný"]})];
-  const g = resolveGuests([answer({ name: "Hanka Ukážková", party: ["Hanka Ukážková"], guests: 1, kids: [false], diets: [""] })], invites);
-  assert.equal(g.inviteOf.a1, undefined, "never linked without a confirmation");
-  assert.deepEqual(g.suggestions.a1.map((s) => [s.inviteId, s.kind]), [["u", "similar"]]);
-  assert.deepEqual(g.reviews, [{ kind: "unlinked", answerId: "a1" }]);
-  assert.equal(g.invites.u.status, "waiting");
+test("a known nickname with the surname links; a guess or the surname alone is only a suggestion", () => {
+  const invites = [invite({ id: "u", household: "Ukážkovci", members: ["Hana Ukážková", "Gabriel Ukážka"] }), invite({ id: "o", household: "Iní", members: ["Ján Iný"] })];
+  const solo = (name: string) => answer({ name, party: [name], guests: 1, kids: [false], diets: [""] });
+  const nick = resolveGuests([solo("Hanka Ukazkova")], invites);
+  assert.equal(nick.inviteOf.a1, "u");
+  const guess = resolveGuests([solo("Hanna Ukážková")], invites);
+  assert.equal(guess.inviteOf.a1, undefined, "never linked without a confirmation");
+  assert.deepEqual(guess.suggestions.a1.map((s) => [s.inviteId, s.kind]), [["u", "similar"]]);
+  assert.deepEqual(guess.reviews, [{ kind: "unlinked", answerId: "a1" }]);
+  assert.equal(guess.invites.u.status, "waiting");
+  const family = resolveGuests([solo("Rudolf Ukážka")], invites);
+  assert.equal(family.inviteOf.a1, undefined);
+  assert.equal(family.suggestions.a1[0].kind, "surname");
+});
+
+test("a one-word name never links alone, but rides on the person it came with", () => {
+  const invites = [invite({ id: "k", household: "Kováčovci", members: ["Barbora Kováčová"], expected: 1 }), invite({ id: "h", household: "Hudcovci", members: ["Barbora Hudcová"], expected: 1 })];
+  const alone = resolveGuests([answer({ name: "Barča", party: ["Barča"], guests: 1, kids: [false], diets: [""] })], invites);
+  assert.equal(alone.inviteOf.a1, undefined);
+  assert.equal(alone.reviews[0].kind, "unlinked");
+  // Her partner isn't invited, but his surname tells which Barbora she is.
+  const withPartner = resolveGuests([answer({ name: "Barča", party: ["Barča", "Peter Kováč"] })], invites);
+  assert.equal(withPartner.inviteOf.a1, "k");
+});
+
+test("people on the invitation, on a free place, and extra", () => {
+  const invites = [
+    invite({ id: "i1", members: ["Ján Novák", "Barbora Nováková"], expected: 3 }),
+    invite({ id: "i2", household: "Kováčovci", members: ["Eva Kováčová"], expected: 1 }),
+  ];
+  const party = ["Janko Novák", "Barča", "Lucia Malá", "Tomáš Veľký", "Eva Kováčová"];
+  const a = answer({ name: party[0], party, guests: 5, kids: party.map(() => false), diets: party.map(() => ""), inviteId: "i1" });
+  const g = resolveGuests([a], invites);
+  assert.deepEqual(
+    g.people.map((p) => [p.name, p.fit, p.alsoOn ?? null]),
+    [
+      ["Janko Novák", "listed", null],
+      ["Barča", "listed", null],
+      ["Lucia Malá", "slot", null],
+      ["Tomáš Veľký", "extra", null],
+      ["Eva Kováčová", "extra", "i2"],
+    ],
+  );
+  const extra = g.reviews.find((r) => r.kind === "extra");
+  assert.ok(extra && extra.kind === "extra");
+  assert.equal(extra.inviteId, "i1");
+  assert.deepEqual(extra.people.map((p) => p.name), ["Tomáš Veľký", "Eva Kováčová"]);
+  assert.ok(!g.reviews.some((r) => r.kind === "over"), "the extra review already says it");
+  assert.equal(extra.people[1].alsoOn, "i2");
+});
+
+test("without names on the invitation, everyone fills a place until it is full", () => {
+  const invites = [invite({ members: [], expected: 2 })];
+  const party = ["Jana Nováková", "Peter Novák", "Ema Nováková"];
+  const a = answer({ party, guests: 3, kids: [false, false, true], diets: ["", "", ""], inviteId: "i1" });
+  const g = resolveGuests([a], invites);
+  assert.deepEqual(g.people.map((p) => p.fit), ["slot", "slot", "extra"]);
 });
 
 test("a household answering twice counts its people once, from the newer answer", () => {
@@ -100,6 +150,7 @@ test("a yes and a no on one invitation, or more people than invited, go to revie
   const no = answer({ id: "a2", name: "Peter Novák", attending: false, guests: 0, party: [], kids: [], diets: [] });
   const g = resolveGuests([yes, no], invites);
   assert.deepEqual(g.reviews.map((r) => r.kind).sort(), ["conflict", "over"]);
+  // Everyone who came is on the invitation, so only the count is over.
   assert.equal(g.invites.i1.status, "coming");
 });
 
@@ -181,17 +232,17 @@ test("bulk entry takes other separators and skips households already listed", ()
 });
 
 test("the invite form drops repeated names and refuses fewer places than names", () => {
-  const form = (members: string, expected: string) => {
+  const form = (members: string[], expected: string) => {
     const f = new FormData();
     f.set("household", "Novákovci");
-    f.set("members", members);
+    for (const m of members) f.append("member", m);
     f.set("expected", expected);
     f.set("side", "bride");
     return f;
   };
-  const ok = parseInvite(form("Ján Novák\njan novak\nEva Nováková", ""));
+  const ok = parseInvite(form(["Ján Novák", "jan novak", " ", "Eva Nováková"], ""));
   assert.ok(ok.ok && ok.invite.members.length === 2 && ok.invite.expected === 2);
-  const short = parseInvite(form("Ján Novák, Eva Nováková, Ema Nováková", "2"));
+  const short = parseInvite(form(["Ján Novák", "Eva Nováková", "Ema Nováková"], "2"));
   assert.ok(!short.ok && short.errors.expected);
 });
 

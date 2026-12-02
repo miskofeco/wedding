@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { addInvitesInBulk, saveInvite } from "@/app/admin/actions";
 import { initialInviteState, type InviteFormState } from "@/lib/admin";
 import { guard } from "./guard";
-import { INVITE_GROUPS, INVITE_LIMITS, SIDES, type Invite, type Side } from "@/lib/records";
+import { INVITE_GROUPS, INVITE_LIMITS, SIDES, type Invite, type Side, type StoredAnswer } from "@/lib/records";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSeparator, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { Icon } from "./Icon";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
 
@@ -62,10 +63,137 @@ function Actions({ pending, label, busy, onCancel }: { pending: boolean; label: 
   );
 }
 
-/** Add or edit one invitation. */
-export function InviteEditor({ invite, groups, onDone }: { invite?: Invite; groups: string[]; onDone: () => void }) {
+let rowSeq = 0;
+const row = (value = "") => ({ key: ++rowSeq, value });
+
+/**
+ * The names on an invitation, one field each. Enter in a name adds the next
+ * row (or moves to it); removing a row moves focus to its neighbour.
+ */
+function MemberRows({ initial, error, onCount }: { initial: string[]; error?: string; onCount: (n: number) => void }) {
+  const [rows, setRows] = useState(() => (initial.length ? initial : [""]).map(row));
+  const list = useRef<HTMLOListElement>(null);
+  const focusRow = (i: number) => requestAnimationFrame(() => list.current?.querySelectorAll<HTMLInputElement>("input")[i]?.focus());
+  const update = (next: ReturnType<typeof row>[]) => {
+    setRows(next);
+    onCount(next.filter((r) => r.value.trim()).length);
+  };
+  const add = (at = rows.length) => {
+    if (rows.length >= INVITE_LIMITS.members) return;
+    update([...rows.slice(0, at), row(), ...rows.slice(at)]);
+    focusRow(at);
+  };
+  const remove = (i: number) => {
+    const next = rows.length > 1 ? rows.filter((_, j) => j !== i) : [row()];
+    update(next);
+    focusRow(Math.max(0, i - 1));
+  };
+  return (
+    <FieldSet className="gap-2" data-invalid={error ? true : undefined}>
+      <FieldLegend variant="label">Mená na pozvánke</FieldLegend>
+      <FieldDescription className="-mt-1">Každý človek vo vlastnom riadku. Podľa mien sa odpovede priradia k pozvánke samy, aj keď hosť napíše „Barča“ namiesto „Barbora“.</FieldDescription>
+      <ol ref={list} className="flex flex-col gap-1.5">
+        {rows.map((r, i) => (
+          <li key={r.key} className="flex items-center gap-1.5">
+            <Input
+              name="member"
+              aria-label={`${i + 1}. meno`}
+              placeholder={i === 0 ? "napríklad Ján Novák" : "Meno a priezvisko"}
+              autoComplete="off"
+              maxLength={INVITE_LIMITS.household}
+              value={r.value}
+              aria-invalid={error ? true : undefined}
+              onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                if (i < rows.length - 1) focusRow(i + 1);
+                else if (r.value.trim()) add();
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground"
+              aria-label={`Odstrániť ${r.value.trim() || `${i + 1}. meno`}`}
+              disabled={rows.length === 1 && !r.value}
+              onClick={() => remove(i)}
+            >
+              <Icon name="userRemove" />
+            </Button>
+          </li>
+        ))}
+      </ol>
+      <Button type="button" variant="outline" className="w-fit" onClick={() => add()} disabled={rows.length >= INVITE_LIMITS.members}>
+        <Icon name="userAdd" data-icon="inline-start" />
+        Pridať meno
+      </Button>
+      {error && <FieldError>{error}</FieldError>}
+    </FieldSet>
+  );
+}
+
+/** Places on the invitation: follows the number of names until set by hand (`value` null). */
+function PlacesField({ p, named, value, onChange, error, invalid }: {
+  p: string;
+  named: number;
+  value: string | null;
+  onChange: (v: string) => void;
+  error: React.ReactNode;
+  invalid: object;
+}) {
+  const shown = value ?? String(Math.max(1, named));
+  const n = Number.parseInt(shown, 10) || 0;
+  const set = (v: number) => onChange(String(Math.min(INVITE_LIMITS.expectedMax, Math.max(1, v))));
+  const free = n - named;
+  return (
+    <Field data-invalid={error ? true : undefined}>
+      <FieldLabel htmlFor={`${p}-expected`}>Počet miest</FieldLabel>
+      <div className="flex w-fit items-center gap-1.5">
+        <Button type="button" variant="secondary" size="icon" aria-label="O miesto menej" disabled={n <= 1} onClick={() => set(n - 1)}>
+          <Icon name="minus" />
+        </Button>
+        <Input
+          className="w-16 text-center tabular-nums"
+          id={`${p}-expected`}
+          name="expected"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={INVITE_LIMITS.expectedMax}
+          value={shown}
+          onChange={(e) => onChange(e.target.value)}
+          {...invalid}
+        />
+        <Button type="button" variant="secondary" size="icon" aria-label="O miesto viac" disabled={n >= INVITE_LIMITS.expectedMax} onClick={() => set(n + 1)}>
+          <Icon name="plus" />
+        </Button>
+      </div>
+      <FieldDescription aria-live="polite">
+        {n < 1
+          ? "Zadajte počet miest."
+          : free > 0
+          ? `${free} ${free === 1 ? "miesto" : free < 5 ? "miesta" : "miest"} bez mena, napríklad pre partnera alebo deti.`
+          : free < 0
+            ? "Menej miest ako mien."
+            : "Presne pre ľudí na pozvánke."}
+      </FieldDescription>
+      {error}
+    </Field>
+  );
+}
+
+/**
+ * Add or edit one invitation. `fromAnswer` starts a new one with that answer's
+ * people, and saving assigns the answer to it.
+ */
+export function InviteEditor({ invite, fromAnswer, groups, onDone }: { invite?: Invite; fromAnswer?: StoredAnswer; groups: string[]; onDone: () => void }) {
   const [state, action, pending] = useSave(saveInvite, onDone);
-  const p = invite ? `i-${invite.id}` : "i-new";
+  const p = invite ? `i-${invite.id}` : fromAnswer ? `i-from-${fromAnswer.id}` : "i-new";
+  const startNames = invite?.members ?? (fromAnswer ? (fromAnswer.attending && fromAnswer.party.length ? fromAnswer.party : [fromAnswer.name]) : []);
+  const [named, setNamed] = useState(startNames.length);
+  const [places, setPlaces] = useState<string | null>(invite ? String(invite.expected) : null);
   const err = (f: keyof InviteFormState["errors"]) => (state.errors[f] ? <FieldError id={`${p}-${f}-error`}>{state.errors[f]}</FieldError> : null);
   const invalid = (f: keyof InviteFormState["errors"]) =>
     state.errors[f] ? { "aria-invalid": true as const, "aria-describedby": `${p}-${f}-error` } : {};
@@ -74,8 +202,14 @@ export function InviteEditor({ invite, groups, onDone }: { invite?: Invite; grou
     <form action={action} noValidate>
       <input type="hidden" name="id" value={invite?.id ?? ""} />
       <input type="hidden" name="updatedAt" value={invite?.updatedAt ?? ""} />
+      {fromAnswer && <input type="hidden" name="assign" value={fromAnswer.id} />}
       <FieldGroup>
         {state.status === "error" && <Notice>{state.message}</Notice>}
+        {fromAnswer && (
+          <Notice tone="info">
+            Vytvára sa z odpovede <strong>{fromAnswer.name}</strong>. Po uložení sa k nej odpoveď priradí.
+          </Notice>
+        )}
         <Field data-invalid={state.errors.household ? true : undefined}>
           <FieldLabel htmlFor={`${p}-household`}>Domácnosť</FieldLabel>
           <Input
@@ -84,40 +218,20 @@ export function InviteEditor({ invite, groups, onDone }: { invite?: Invite; grou
             required
             maxLength={INVITE_LIMITS.household}
             placeholder="napríklad Novákovci"
-            defaultValue={invite?.household}
+            defaultValue={invite?.household ?? fromAnswer?.name}
             {...invalid("household")}
           />
+          <FieldDescription>Ako ju poznáte vy. Hosťom sa nezobrazuje.</FieldDescription>
           {err("household")}
         </Field>
-        <Field data-invalid={state.errors.members ? true : undefined}>
-          <FieldLabel htmlFor={`${p}-members`}>Mená na pozvánke</FieldLabel>
-          <Textarea id={`${p}-members`} name="members" rows={3} defaultValue={invite?.members.join("\n")} {...invalid("members")} />
-          <FieldDescription>Jedno meno na riadok. Podľa nich sa odpovede priradia k pozvánke samy.</FieldDescription>
-          {err("members")}
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
-          <Field data-invalid={state.errors.expected ? true : undefined}>
-            <FieldLabel htmlFor={`${p}-expected`}>Počet pozvaných</FieldLabel>
-            <Input
-              className="tabular-nums"
-              id={`${p}-expected`}
-              name="expected"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={INVITE_LIMITS.expectedMax}
-              defaultValue={invite?.expected}
-              placeholder="podľa mien"
-              {...invalid("expected")}
-            />
-            {err("expected")}
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${p}-group`}>Skupina</FieldLabel>
-            <GroupSelect id={`${p}-group`} groups={groups} value={invite?.group} />
-          </Field>
-        </div>
+        <MemberRows initial={startNames} error={state.errors.members} onCount={setNamed} />
+        <PlacesField p={p} named={named} value={places} onChange={setPlaces} error={err("expected")} invalid={invalid("expected")} />
+        <FieldSeparator />
         <SidePick value={invite?.side ?? "both"} error={state.errors.side} />
+        <Field>
+          <FieldLabel htmlFor={`${p}-group`}>Skupina</FieldLabel>
+          <GroupSelect id={`${p}-group`} groups={groups} value={invite?.group} />
+        </Field>
         <Field>
           <FieldLabel htmlFor={`${p}-contact`}>Telefón alebo e-mail</FieldLabel>
           <Input id={`${p}-contact`} name="contact" maxLength={INVITE_LIMITS.contact} autoComplete="off" defaultValue={invite?.contact} />
@@ -127,7 +241,7 @@ export function InviteEditor({ invite, groups, onDone }: { invite?: Invite; grou
           <FieldLabel htmlFor={`${p}-note`}>Poznámka</FieldLabel>
           <Textarea id={`${p}-note`} name="note" rows={2} maxLength={INVITE_LIMITS.note} defaultValue={invite?.note} />
         </Field>
-        <Actions pending={pending} label={invite ? "Uložiť zmeny" : "Pridať pozvánku"} busy="Ukladám…" onCancel={onDone} />
+        <Actions pending={pending} label={invite ? "Uložiť zmeny" : fromAnswer ? "Vytvoriť a priradiť" : "Pridať pozvánku"} busy="Ukladám…" onCancel={onDone} />
       </FieldGroup>
     </form>
   );

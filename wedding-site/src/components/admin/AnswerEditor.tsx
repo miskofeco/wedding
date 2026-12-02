@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { saveAnswer } from "@/app/admin/actions";
 import { initialAdminState, type AdminFormState } from "@/lib/admin";
 import { guard } from "./guard";
@@ -24,6 +24,15 @@ interface Props {
   onDone: () => void;
 }
 
+let rowSeq = 0;
+interface GuestRow {
+  key: number;
+  name: string;
+  kid: boolean;
+  diet: string;
+}
+const guestRow = (name = "", kid = false, diet = ""): GuestRow => ({ key: ++rowSeq, name, kid, diet });
+
 /** Edit an answer, or add one received by phone or in person. */
 export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   const [state, action, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
@@ -33,38 +42,40 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
   }, initialAdminState);
   const p = answer ? `e-${answer.id}` : "new";
   const [attending, setAttending] = useState(answer ? answer.attending : true);
-  const [guests, setGuests] = useState(answer?.attending ? answer.guests : 1);
-  // Names of guests 2…N; the first guest is the person in „Meno a priezvisko“.
-  const [names, setNames] = useState(() => Array.from({ length: LIMITS.guestsMax - 1 }, (_, i) => answer?.party?.[i + 1] ?? ""));
-  const [kids, setKids] = useState(() => Array.from({ length: LIMITS.guestsMax - 1 }, (_, i) => answer?.kids?.[i + 1] ?? false));
-  // One diet per person, the respondent first. An answer from before per-person notes starts with its household text on the respondent.
+  // An answer from before per-person notes starts with its household text on the respondent.
   const legacy = answer && !answer.diets.some(Boolean) ? answer.dietary.slice(0, LIMITS.diet) : "";
-  const [diets, setDiets] = useState(() => Array.from({ length: LIMITS.guestsMax }, (_, i) => answer?.diets?.[i] || (i === 0 ? legacy : "")));
-  const [name, setName] = useState(answer?.name ?? "");
+  // Everyone coming, the respondent first; field names follow the position, so removing a row never shifts another's details.
+  const [rows, setRows] = useState<GuestRow[]>(() => {
+    const party = answer?.attending && answer.party.length ? answer.party : [answer?.name ?? ""];
+    return party.map((n, i) => guestRow(i === 0 ? (answer?.name ?? n) : n, i > 0 && (answer?.kids?.[i] ?? false), answer?.diets?.[i] || (i === 0 ? legacy : "")));
+  });
+  const list = useRef<HTMLOListElement>(null);
   const err = (f: keyof AdminFormState["errors"]) => (state.errors[f] ? <FieldError id={`${p}-${f}-error`}>{state.errors[f]}</FieldError> : null);
   const invalid = (f: keyof AdminFormState["errors"]) =>
     state.errors[f] ? { "aria-invalid": true as const, "aria-describedby": `${p}-${f}-error` } : {};
   const bad = (f: keyof AdminFormState["errors"]) => (state.errors[f] ? true : undefined);
 
+  const set = (i: number, patch: Partial<GuestRow>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const focusName = (i: number) => requestAnimationFrame(() => list.current?.querySelectorAll<HTMLInputElement>("[data-guest-name]")[i]?.focus());
+  const add = () => {
+    if (rows.length >= LIMITS.guestsMax) return;
+    setRows((all) => [...all, guestRow()]);
+    focusName(rows.length);
+  };
+  const remove = (i: number) => {
+    setRows((all) => all.filter((_, j) => j !== i));
+    focusName(i - 1);
+  };
+  const shown = attending ? rows : rows.slice(0, 1);
+  const kids = rows.slice(1).filter((r) => r.kid).length;
+
   return (
     <form action={action} noValidate>
       <input type="hidden" name="id" value={answer?.id ?? ""} />
       <input type="hidden" name="updatedAt" value={answer?.updatedAt ?? ""} />
+      <input type="hidden" name="guests" value={attending ? rows.length : ""} />
       <FieldGroup>
         {state.status === "error" && <Notice>{state.message}</Notice>}
-        <Field data-invalid={bad("name")}>
-          <FieldLabel htmlFor={`${p}-name`}>Meno a priezvisko</FieldLabel>
-          <Input
-            id={`${p}-name`}
-            name="name"
-            required
-            maxLength={LIMITS.name}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            {...invalid("name")}
-          />
-          {err("name")}
-        </Field>
 
         <FieldSet className="gap-0">
           <FieldLegend variant="label">Príde?</FieldLegend>
@@ -80,123 +91,106 @@ export function AnswerEditor({ answer, invites, inviteId, onDone }: Props) {
           {err("attending")}
         </FieldSet>
 
-        {attending && (
-          <>
-            <Field data-invalid={bad("guests")}>
-              <FieldLabel htmlFor={`${p}-guests`}>Počet hostí spolu</FieldLabel>
-              <div className="flex w-fit items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  aria-label="Menej"
-                  disabled={guests <= 1}
-                  onClick={() => setGuests((g) => Math.max(1, g - 1))}
-                >
-                  <Icon name="minus" />
-                </Button>
-                <Input
-                  className="w-16 text-center tabular-nums"
-                  id={`${p}-guests`}
-                  name="guests"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={LIMITS.guestsMax}
-                  value={guests}
-                  onChange={(e) => setGuests(Math.min(LIMITS.guestsMax, Math.max(1, Number.parseInt(e.target.value, 10) || 1)))}
-                  {...invalid("guests")}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  aria-label="Viac"
-                  disabled={guests >= LIMITS.guestsMax}
-                  onClick={() => setGuests((g) => Math.min(LIMITS.guestsMax, g + 1))}
-                >
-                  <Icon name="plus" />
-                </Button>
-              </div>
-              {err("guests")}
-            </Field>
-
-            {guests > 1 && (
-              <FieldSet className="gap-0">
-                <FieldLegend variant="label">Ďalší hostia</FieldLegend>
-                <ol className="flex flex-col gap-2">
-                  {names.slice(0, guests - 1).map((value, i) => {
-                    const field = `party-${i + 2}` as const;
-                    return (
-                      <li key={field} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
-                        <label className="sr-only" htmlFor={`${p}-${field}`}>
-                          {i + 2}. hosť
-                        </label>
-                        <Input
-                          id={`${p}-${field}`}
-                          name="party"
-                          required
-                          autoComplete="off"
-                          placeholder={`${i + 2}. hosť`}
-                          maxLength={LIMITS.name}
-                          value={value}
-                          onChange={(e) => setNames((all) => all.map((x, j) => (j === i ? e.target.value : x)))}
-                          {...invalid(field)}
-                        />
-                        <KidPick
-                          field={`kid-${i + 2}`}
-                          value={kids[i]}
-                          onChange={(kid) => setKids((all) => all.map((k, j) => (j === i ? kid : k)))}
-                          guest={value.trim() || `${i + 2}. hosť`}
-                        />
-                        {state.errors[field] && (
-                          <FieldError className="col-span-2" id={`${p}-${field}-error`}>
-                            {state.errors[field]}
-                          </FieldError>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </FieldSet>
+        <FieldSet className="gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <FieldLegend variant="label" className="mb-0">
+              {attending ? "Kto príde" : "Kto odpovedá"}
+            </FieldLegend>
+            {attending && (
+              <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+                {rows.length} {rows.length === 1 ? "hosť" : rows.length < 5 ? "hostia" : "hostí"}
+                {kids > 0 && `, z toho ${kids} ${kids === 1 ? "dieťa" : kids < 5 ? "deti" : "detí"}`}
+              </span>
             )}
-
-            <FieldSet className="gap-0">
-              <FieldLegend variant="label">Strava a alergie</FieldLegend>
-              <ol className="flex flex-col gap-2">
-                {diets.slice(0, guests).map((value, i) => {
-                  const field = `diet-${i + 1}` as const;
-                  const who = (i === 0 ? name : names[i - 1]).trim() || `${i + 1}. hosť`;
-                  return (
-                    <li key={field} className="flex flex-col gap-1">
-                      <label className={guests > 1 ? "text-xs text-muted-foreground" : "sr-only"} htmlFor={`${p}-${field}`}>
-                        {who}
+          </div>
+          <ol ref={list} className="flex flex-col gap-2">
+            {shown.map((r, i) => {
+              const n = i + 1;
+              const nameField = i === 0 ? "name" : (`party-${n}` as const);
+              const dietField = `diet-${n}` as const;
+              const who = r.name.trim() || (i === 0 ? "Odpovedajúci" : `${n}. hosť`);
+              return (
+                <li key={r.key} className="flex flex-col gap-2 rounded-lg bg-background p-3" aria-label={who}>
+                  <div className="flex items-center gap-1.5">
+                    <Field data-invalid={bad(nameField)} className="min-w-0 flex-1 gap-1">
+                      <FieldLabel htmlFor={`${p}-${nameField}`} className="text-xs text-muted-foreground">
+                        {i === 0 ? "Meno a priezvisko (odpovedá)" : `${n}. hosť`}
+                      </FieldLabel>
+                      <Input
+                        data-guest-name=""
+                        id={`${p}-${nameField}`}
+                        name={i === 0 ? "name" : "party"}
+                        required
+                        autoComplete="off"
+                        maxLength={LIMITS.name}
+                        placeholder={i === 0 ? "napríklad Ján Novák" : "Meno a priezvisko"}
+                        value={r.name}
+                        onChange={(e) => set(i, { name: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key !== "Enter" || e.nativeEvent.isComposing || !attending) return;
+                          e.preventDefault();
+                          if (i < rows.length - 1) focusName(i + 1);
+                          else if (r.name.trim()) add();
+                        }}
+                        {...invalid(nameField)}
+                      />
+                    </Field>
+                    {i > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="mt-5 text-muted-foreground"
+                        aria-label={`Odstrániť ${who}`}
+                        onClick={() => remove(i)}
+                      >
+                        <Icon name="userRemove" />
+                      </Button>
+                    )}
+                  </div>
+                  {err(nameField)}
+                  {attending && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {i > 0 && <KidPick field={`kid-${n}`} value={r.kid} onChange={(kid) => set(i, { kid })} guest={who} />}
+                      <label className="sr-only" htmlFor={`${p}-${dietField}`}>
+                        {who}: strava a alergie
                       </label>
                       <Input
-                        id={`${p}-${field}`}
-                        name={field}
+                        className="min-w-0 flex-1 basis-48"
+                        id={`${p}-${dietField}`}
+                        name={dietField}
                         autoComplete="off"
                         maxLength={LIMITS.diet}
-                        value={value}
-                        onChange={(e) => setDiets((all) => all.map((x, j) => (j === i ? e.target.value : x)))}
-                        {...invalid(field)}
+                        placeholder="Strava, alergie (nepovinné)"
+                        value={r.diet}
+                        onChange={(e) => set(i, { diet: e.target.value })}
+                        {...invalid(dietField)}
                       />
-                      {err(field)}
-                    </li>
-                  );
-                })}
-              </ol>
-            </FieldSet>
+                    </div>
+                  )}
+                  {attending && err(dietField)}
+                </li>
+              );
+            })}
+          </ol>
+          {attending && (
+            <Button type="button" variant="outline" className="w-fit" onClick={add} disabled={rows.length >= LIMITS.guestsMax}>
+              <Icon name="userAdd" data-icon="inline-start" />
+              {rows.length >= LIMITS.guestsMax ? `Najviac ${LIMITS.guestsMax} hostí` : "Pridať hosťa"}
+            </Button>
+          )}
+          {err("guests")}
+        </FieldSet>
 
-            <Field>
-              <FieldLabel htmlFor={`${p}-stay`}>Záujem o penzión (nezáväzne)</FieldLabel>
-              <NativeSelect id={`${p}-stay`} name="stay" defaultValue={answer?.stay ?? ""} className="w-full">
-                <NativeSelectOption value="">Neodpovedali</NativeSelectOption>
-                <NativeSelectOption value="yes">Áno</NativeSelectOption>
-                <NativeSelectOption value="no">Nie</NativeSelectOption>
-              </NativeSelect>
-            </Field>
-          </>
+        {attending && (
+          <Field>
+            <FieldLabel htmlFor={`${p}-stay`}>Záujem o penzión (nezáväzne)</FieldLabel>
+            <NativeSelect id={`${p}-stay`} name="stay" defaultValue={answer?.stay ?? ""} className="w-full">
+              <NativeSelectOption value="">Neodpovedali</NativeSelectOption>
+              <NativeSelectOption value="yes">Áno</NativeSelectOption>
+              <NativeSelectOption value="no">Nie</NativeSelectOption>
+            </NativeSelect>
+          </Field>
         )}
 
         <Field data-invalid={bad("message")}>

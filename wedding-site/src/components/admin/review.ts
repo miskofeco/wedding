@@ -12,8 +12,10 @@ export interface ReviewText {
 
 export const MATCH_LABEL: Record<MatchKind, string> = {
   exact: "rovnaké meno",
+  alias: "to isté meno inak",
   similar: "podobné meno",
   surname: "rovnaké priezvisko",
+  first: "len krstné meno",
 };
 
 /** Short labels for flags on a row. */
@@ -23,6 +25,7 @@ export const FLAG: Record<Review["kind"], string> = {
   duplicate: "Opakovaná odpoveď",
   conflict: "Áno aj nie",
   over: "Viac ľudí",
+  extra: "Navyše",
 };
 
 export function describeReview(r: Review, answers: Map<string, StoredAnswer>, invites: Map<string, Invite>): ReviewText {
@@ -76,6 +79,16 @@ export function describeReview(r: Review, answers: Map<string, StoredAnswer>, in
         title: inv?.household ?? "Pozvánka",
         detail: `Prídu ${r.coming} ${plural(r.coming, ["človek", "ľudia", "ľudí"])}, pozvánka je pre ${r.expected}. Zvýšte počet na pozvánke, alebo sa ozvite hosťom.`,
         href: `/admin/pozvani?id=${r.inviteId}`,
+      };
+    }
+    case "extra": {
+      const inv = invites.get(r.inviteId);
+      const names = r.people.map((p) => (p.alsoOn ? `${p.name} (aj na pozvánke ${invites.get(p.alsoOn)?.household ?? "?"})` : p.name)).join(", ");
+      return {
+        key: `x-${r.inviteId}`,
+        title: inv?.household ?? "Pozvánka",
+        detail: `Prídu aj ľudia, s ktorými pozvánka nepočíta: ${names}. Pridajte ich na pozvánku, alebo sa ozvite hosťom.`,
+        href: `/admin/odpovede?filter=kontrola`,
       };
     }
   }

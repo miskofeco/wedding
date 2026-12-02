@@ -13,7 +13,7 @@ import { createInvites, deleteInvite, listInvites, markReminded, updateInvite } 
 import { check, resetContent, saveContent } from "@/lib/content";
 import { syncPending, type SyncResult } from "@/lib/mirror";
 import { postgresConfigured } from "@/lib/postgres";
-import { isSide, parseBulk, parseInvite } from "@/lib/records";
+import { fold, INVITE_LIMITS, isSide, parseBulk, parseInvite } from "@/lib/records";
 import { CONTENT_KEYS, type ContentKey } from "@/lib/site-content";
 import type { AdminFormState, ContentFormState, InviteFormState, LoginState } from "@/lib/admin";
 
@@ -132,12 +132,55 @@ export async function assignInvite(_prev: AdminFormState, form: FormData): Promi
 
 // ---- invites ----
 
+/**
+ * Adds or edits one invitation. A new one made from an answer (`assign`, the answer's id)
+ * gets that answer assigned to it in the same step.
+ */
 export async function saveInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
   await requireAdmin();
   const parsed = parseInvite(form);
   if (!parsed.ok) return { status: "invalid", errors: parsed.errors, at: stamp() };
   const inviteId = id(form);
   const result = inviteId ? await updateInvite(inviteId, parsed.invite, version(form)) : await createInvites([parsed.invite]);
+  if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
+  const answerId = !inviteId ? id(form, "assign") : "";
+  const created = Array.isArray(result.data) ? result.data[0] : undefined;
+  if (answerId && created) {
+    const linked = await setAnswerInvite(answerId, created);
+    if (!linked.ok) {
+      changed();
+      return { status: "saved", errors: {}, message: "Pozvánka je uložená, ale odpoveď sa k nej nepodarilo priradiť. Priraďte ju v Odpovediach.", at: stamp() };
+    }
+  }
+  changed();
+  return { status: "saved", errors: {}, at: stamp() };
+}
+
+/**
+ * Puts people from an answer on its invitation („Prijať“): their names join the invitation's,
+ * and with `grow` (they were beyond its places) the number of places rises by as many.
+ */
+export async function addToInvite(_prev: InviteFormState, form: FormData): Promise<InviteFormState> {
+  await requireAdmin();
+  const inviteId = id(form, "invite");
+  if (!inviteId) return { status: "error", errors: {}, message: "Chýba ID pozvánky.", at: stamp() };
+  const names = form
+    .getAll("name")
+    .map((n) => (typeof n === "string" ? n.normalize("NFC").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, INVITE_LIMITS.household) : ""))
+    .filter((n) => n.length >= 2)
+    .slice(0, INVITE_LIMITS.members);
+  if (!names.length) return { status: "error", errors: {}, message: "Chýba meno.", at: stamp() };
+  const current = await listInvites();
+  if (!current.ok) return { status: "error", errors: {}, message: storeMessage[current.error], at: stamp() };
+  const inv = current.data.find((i) => i.id === inviteId);
+  if (!inv) return { status: "error", errors: {}, message: storeMessage.not_found, at: stamp() };
+  const added = names.filter((n, i) => !inv.members.some((m) => fold(m) === fold(n)) && names.findIndex((x) => fold(x) === fold(n)) === i);
+  const members = [...inv.members, ...added];
+  if (members.length > INVITE_LIMITS.members) return { status: "error", errors: {}, message: `Na pozvánke môže byť najviac ${INVITE_LIMITS.members} mien.`, at: stamp() };
+  const grow = form.get("grow") === "1" ? added.length : 0;
+  const expected = Math.min(INVITE_LIMITS.expectedMax, Math.max(inv.expected + grow, members.length));
+  const { household, side, group, contact, note } = inv;
+  const result = await updateInvite(inv.id, { household, members, expected, side, group, contact, note }, inv.updatedAt);
   if (!result.ok) return { status: "error", errors: {}, message: storeMessage[result.error], at: stamp() };
   changed();
   return { status: "saved", errors: {}, at: stamp() };
