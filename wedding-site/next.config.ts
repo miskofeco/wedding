@@ -16,6 +16,9 @@ const assetCache = { key: "Cache-Control", value: "public, max-age=86400, stale-
 
 // Both projects use Vercel's Production environment. The test project explicitly
 // opts into the full invitation; the public project keeps the launch switch.
+// Unset means public, as in .env.example and src/lib/postgres.ts: the deploy check
+// requires an explicit value in both projects, and each database role works only
+// in its own schema, so a missing value can't open the test data.
 const variant = process.env.SITE_VARIANT || "public";
 if (variant !== "public" && variant !== "test") throw new Error("SITE_VARIANT must be public or test.");
 // The password is validated by the request gate, not while building: Vercel
