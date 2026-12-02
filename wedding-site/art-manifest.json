@@ -326,6 +326,14 @@
         "black"
       ],
       "role": "Pár prosieb: the confetti rule"
+    },
+    {
+      "name": "tent",
+      "source": "151-175 (Invitation & Venue)/SVG/F_wedding reception tent.svg",
+      "inks": [
+        "black"
+      ],
+      "role": "Zlatá hodina: the day's weather"
     }
   ]
 }

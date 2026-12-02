@@ -41,17 +41,7 @@ export const lightIntro = {
   /** {sunset} and {hill} are filled in from the data. */
   lead: "Zlatník má zlato už v mene. Slnko zapadá o {sunset}, za kopec nad dedinou sa však schová už okolo {hill}.",
   slider: "Posuňte čas alebo potiahnite slnko v kruhu",
-  whereTitle: "Odkiaľ bude svietiť",
-  /** {azimuth} is the sunset's direction in degrees. */
-  where: "Koncom mája zapadá slnko ďaleko na severozápade ({azimuth}°) a večer svieti šikmo cez presklenú západnú stenu do sály. Okolo ôsmej zájde za kopec a dvor ostane v mäkkom svetle.",
 };
-
-/** Practical tips under the compass; {at22} and {low22} are the usual and the cool temperature at ten. */
-export const lightTips: { title: string; text: string; drawing: "couple-cool" | "camera" | "lantern"; tint: ["peony" | "butter" | "blue", "butter" | "apricot" | "sage"] }[] = [
-  { title: "Okuliare sa zídu", text: "Podvečer bude slnko nízko a priamo v očiach, keď sa pozriete na západ k jazierku a sadu.", drawing: "couple-cool", tint: ["peony", "butter"] },
-  { title: "Fotky medzi 19:30 a 20:00", text: "Vtedy sú tiene dlhé a teplé. Po ôsmej je svetlo mäkké, dobré na portréty.", drawing: "camera", tint: ["butter", "apricot"] },
-  { title: "Sveter do auta", text: "Po západe slnka sa rýchlo ochladí, o jedenástej býva len 14 až 16\u00a0°C.", drawing: "lantern", tint: ["blue", "sage"] },
-];
 
 export interface WeatherSlot {
   at: string;

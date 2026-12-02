@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { lightIntro, lightMoments, lightPhases, lightTips, sunDay, weather } from "@/content";
+import { lightIntro, lightMoments, lightPhases, sunDay, weather } from "@/content";
 import { art } from "@/lib/art";
 import { tie } from "@/lib/format";
 import { clock } from "@/lib/sun";
@@ -17,12 +17,11 @@ const wxY = (t: number) => ((WX_HI - t) / (WX_HI - WX_LO)) * 100;
 /**
  * „Zlatá hodina v Zlatníku“: the light on the wedding evening at the barn, from real data (content/sun.ts). The
  * sky is the evening to scale, one flat palette field per phase of light; the sun walks the page's dashed road
- * and sets behind the real hill. Between the palette and the night's stay.
+ * and sets behind the real hill. Then the day's usual weather. Between the palette and the night's stay.
  */
 export function GoldenHour() {
   const e = sunDay.events;
   const lead = fill(lightIntro.lead, { sunset: clock(e.sunset.at), hill: clock(Math.round(e.behindHill.at / 5) * 5) });
-  const where = fill(lightIntro.where, { azimuth: String(Math.round(e.sunset.azimuth)) });
   const values = { moon: clock(sunDay.moonrise.at) };
   const wxRoad = weather.slots.map((w, n) => `${(n + 0.5) * 100},${wxY((w.lo + w.hi) / 2).toFixed(1)}`).join(" ");
 
@@ -49,34 +48,10 @@ export function GoldenHour() {
         </p>
       </div>
 
-      <SunLive day={sunDay} phases={lightPhases} sliderLabel={lightIntro.slider} moments={moments} lantern={art("lantern", "white")}>
-        <div className="where__copy" data-rv-group="">
-          <h3 className="rv rv--write">
-            <Write text={lightIntro.whereTitle} />
-          </h3>
-          <p className="rv rv--write" style={{ "--d": "350ms" } as CSSProperties}>
-            <Write mode="prose" text={tie(where)} />
-          </p>
-        </div>
-        <ul className="tips" data-rv-stagger="110">
-          {lightTips.map((t) => (
-            <li key={t.title} className="tip rv">
-              <Tint className="sticker" src={art(t.drawing, "black")} c={t.tint[0]} c2={t.tint[1]} />
-              <div className="rv rv--write" style={{ "--d": "300ms" } as CSSProperties}>
-                <h4>
-                  <Write text={tie(t.title)} />
-                </h4>
-                <p>
-                  <Write mode="prose" text={tie(fill(t.text, values))} start={250} />
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </SunLive>
+      <SunLive day={sunDay} phases={lightPhases} sliderLabel={lightIntro.slider} moments={moments} lantern={art("lantern", "white")} />
 
-      {/* the day's weather: each time of day a capsule of its usual range on one scale, the evening cooling
-          along the page's dashed road */}
+      {/* the day's weather: the party tent under string lights over a chart of four times of day, each a capsule
+          of its usual range on one scale, the evening cooling along the page's dashed road */}
       <div className="wrap wx">
         <div className="wx__copy" data-rv-group="">
           <h3 className="rv rv--write">
@@ -95,6 +70,7 @@ export function GoldenHour() {
           </ul>
         </div>
         <div className="wx__chart">
+          <Tint className="sticker wx__tent" src={art("tent", "black")} c="butter" c2="blue" />
           <svg className="wx__road" viewBox={`0 0 ${weather.slots.length * 100} 100`} preserveAspectRatio="none" aria-hidden="true">
             <polyline points={wxRoad} />
           </svg>

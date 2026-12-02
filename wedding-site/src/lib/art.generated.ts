@@ -91,5 +91,8 @@ export const drawings = {
   ],
   "confetti": [
     "black"
+  ],
+  "tent": [
+    "black"
   ]
 } as const;

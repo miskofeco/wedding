@@ -50,8 +50,6 @@ interface SunLiveProps {
   moments: ReactNode;
   /** White lantern drawing for the night field. */
   lantern: string;
-  /** The words beside the compass. */
-  children: ReactNode;
 }
 
 /**
@@ -61,7 +59,7 @@ interface SunLiveProps {
  * slider takes over until the guest scrolls the stage on; on the wedding day itself, between the first and last
  * minute shown, the sun stands where the real one is. Without JavaScript or motion it waits at 19:45.
  */
-export function SunLive({ day, phases, sliderLabel, moments, lantern, children }: SunLiveProps) {
+export function SunLive({ day, phases, sliderLabel, moments, lantern }: SunLiveProps) {
   const runRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const skyRef = useRef<HTMLDivElement>(null);
@@ -315,8 +313,6 @@ export function SunLive({ day, phases, sliderLabel, moments, lantern, children }
       </div>
 
       {moments}
-
-      <div className="wrap where">{children}</div>
     </>
   );
 }

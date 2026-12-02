@@ -35,7 +35,7 @@ Every unconfirmed fact is `null` in `src/content/` and shows a Slovak placeholde
 | Privacy note under the RSVP button (who sees it, what the kitchen gets, where, when it's deleted; the form adds how to ask for corrections) | `src/content/rsvp.ts` | `privacy` |
 | Photo captions | `src/content/photos.ts` | `caption` |
 | Palette meanings, dress-code wording | `src/content/palette.ts` | `paletteIntro`, `meaning` |
-| „Zlatá hodina v Zlatníku“ wording (phases, moments, tips) | `src/content/light.ts` | `lightIntro`, `lightPhases`, `lightMoments`, `lightTips` |
+| „Zlatá hodina v Zlatníku“ wording (phases, moments, weather) | `src/content/light.ts` | `lightIntro`, `lightPhases`, `lightMoments`, `weather` |
 
 Only add a `mapUrl` you have opened and checked. The ceremony is in Skrabské's only church; if it ever moves, update `places.ts`, the roads in `routes.ts` and the map layout in `Journey.tsx` together. The programme in `events.ts` is a proposal until replaced; the road on the page follows the array order.
 
