@@ -111,6 +111,8 @@ export function Nav({ mark }: { mark: string }) {
           </button>
         </div>
       </nav>
+      {/* Dims and blurs the page under the open menu; a tap on it closes the menu (the pointerdown handler above). */}
+      <div className="menu-scrim" hidden={!open} aria-hidden="true" />
       <div className="menu-panel" id="menu-panel" hidden={!open}>
         {sections.map((s, i) => (
           <a key={s.id} href={`${base}#${s.id}`} style={{ "--i": i } as CSSProperties} onClick={() => setOpen(false)}>

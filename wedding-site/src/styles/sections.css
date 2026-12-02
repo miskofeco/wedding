@@ -17,6 +17,9 @@
 .nav__menu { display: none; --c: var(--ivory); --btn-h: 44px; padding: 10px 18px; font-size: var(--text-small); }
 .menu-panel { position: fixed; inset: var(--nav-h) 0 auto 0; z-index: 49; background: var(--white); padding: 8px var(--gutter) 24px; box-shadow: 0 1px 0 var(--ivory); }
 .menu-panel[hidden] { display: none; }
+/* the page under the open menu: dimmed and softly blurred, so the eye stays on the menu; the nav above stays sharp */
+.menu-scrim { position: fixed; inset: var(--nav-h) 0 0 0; z-index: 48; background: rgb(17 17 17 / 0.32); backdrop-filter: blur(5px) saturate(0.9); -webkit-backdrop-filter: blur(5px) saturate(0.9); }
+.menu-scrim[hidden] { display: none; }
 .menu-panel a { display: block; padding: 14px 0; font-family: var(--font-display); font-weight: 500; font-size: 1.375rem; text-decoration: none; border-bottom: 1px solid var(--ivory); }
 /* the answer is the menu's one action: the same peony pill as the desktop nav, apart from the section links */
 .menu-panel .menu-panel__cta {
@@ -28,7 +31,7 @@
   .nav__links, .nav__cta { display: none; }
   .nav__menu { display: inline-flex; }
 }
-@media (min-width: 761px) { .menu-panel { display: none; } }
+@media (min-width: 761px) { .menu-panel, .menu-scrim { display: none; } }
 
 /* ===== hero ===== */
 /* The opening screen: drawings, names, date and both buttons fit the first viewport;

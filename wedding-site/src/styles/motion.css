@@ -120,10 +120,13 @@ html.mo :is(.hero, .soon, .reply__art, .reply-end) .tint::after { animation: spl
 html.mo .menu-panel { transition: opacity 160ms var(--ease-out), translate 160ms var(--ease-out), display 160ms allow-discrete; }
 html.mo .menu-panel:not([hidden]) { transition-duration: 220ms; }
 html.mo .menu-panel[hidden] { opacity: 0; translate: 0 -8px; }
+html.mo .menu-scrim { transition: opacity 220ms var(--ease-out), display 220ms allow-discrete; }
+html.mo .menu-scrim[hidden] { opacity: 0; }
 html.mo .menu-panel a { transition: opacity 220ms var(--ease-out) calc(40ms + var(--i, 0) * 30ms), translate 220ms var(--ease-out) calc(40ms + var(--i, 0) * 30ms); }
 @starting-style {
   html.mo .menu-panel:not([hidden]) { opacity: 0; translate: 0 -8px; }
   html.mo .menu-panel:not([hidden]) a { opacity: 0; translate: 0 -6px; }
+  html.mo .menu-scrim:not([hidden]) { opacity: 0; }
 }
 
 /* ===== hero: the invitation is drawn in front of the guest, names and date readable by 1.6 s, all by 2.8 s ===== */
