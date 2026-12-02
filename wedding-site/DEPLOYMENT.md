@@ -26,7 +26,7 @@ This creates a separate project in the existing team. In the Vercel dashboard, o
 2. Under **Settings → Environment Variables**, add the values below. Select **Production** for each. The test project uses Vercel's Production environment because its custom domain should always follow its latest release.
 3. Under **Settings → Domains**, add **test.baskamisko.sk**, assigned to **Production**, with no redirect. Copy the exact CNAME value Vercel shows for it; you need it in step 3.
 
-Do not attach `test.baskamisko.sk` to the existing `wedding-site` project: that would serve its coming-soon build.
+Do not attach `test.baskamisko.sk` to the existing `wedding-site` project: that would serve its public build, without the password gate.
 
 ## 2. Set the two projects' environment variables
 
@@ -65,7 +65,7 @@ The application supplies this password gate on Hobby. Vercel's separate [built-i
 
 ### Local builds and Secrets
 
-Set `SITE_VARIANT` and `NEXT_PUBLIC_SITE_URL` as **Config**. Keep passwords, session secrets and database URLs as **Secret**. Vercel doesn't return a Secret's value when pulling Production settings; the CLI writes `[SENSITIVE]`. The deploy script recognizes that marker, so the test password can remain a Secret. It is needed only at runtime, where Vercel supplies the actual value. For a write-only password, the setup check confirms presence; the deployed gate enforces its minimum length.
+Set `SITE_VARIANT` and `NEXT_PUBLIC_SITE_URL` as **Config**. Keep passwords, session secrets and database URLs as **Secret**. Vercel doesn't return a Secret's value when pulling Production settings; the CLI writes `[SENSITIVE]`. The deploy script recognizes that marker, so the test password, `RSVP_CODE`, `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` can remain Secrets. They are needed only at runtime, where Vercel supplies the actual values. For a write-only value, the setup check confirms presence; the deployed site enforces its minimum length.
 
 Database credentials can also stay as Secrets. Put the matching `SUPABASE_DATABASE_URL` in the ignored `.vercel/build-public.env` or `.vercel/build-test.env` to include existing admin content edits in the initial static build. Without the local file the build uses source defaults. Vercel supplies the runtime credential for RSVP and admin, and a save in admin refreshes the guest pages. The deploy script reads only the database credentials from these files and only when Vercel returns `[SENSITIVE]`. Keep the files out of git and restrict their permissions to your user.
 
@@ -104,7 +104,7 @@ npm run deploy:check
 npm run deploy
 ```
 
-`deploy:check` pulls and checks both projects' Production settings without building or deploying. It reports missing project settings, including the Supabase secret, RSVP code and test password. The project names and team are in `deploy-targets.json`.
+`deploy:check` pulls and checks both projects' Production settings without building or deploying. It reports missing project settings, including the Supabase secret, RSVP code, admin password, admin session secret and test password. The project names and team are in `deploy-targets.json`.
 
 `deploy` requires committed, pushed site changes. It checks both projects first, then builds and deploys the test site, followed by the public site, recording the same commit on both. Each build uses its own project's variables. It restores this computer's original Vercel settings afterwards. A local lock prevents overlapping deploy/check commands from mixing their build output. If an interrupted command leaves `.vercel/deploy.lock` behind, remove that empty folder after confirming no deploy is still running.
 
