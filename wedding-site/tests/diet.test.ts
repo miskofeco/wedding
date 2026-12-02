@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readDiet, summarizeDiets } from "../src/lib/diet.ts";
+import { looksLikeAllergy } from "../src/lib/records.ts";
 
 test("an empty note is the standard menu with nothing to watch", () => {
   assert.deepEqual(readDiet(""), { menu: "standard", needs: [], allergens: [], alert: false, other: false, noted: false });
@@ -82,4 +83,24 @@ test("the summary counts menus by age and each need once per person", () => {
   assert.equal(s.alert, 2); // bezlepková and the nut allergy (looksLikeAllergy)
   assert.equal(s.other, 1);
   assert.equal(s.noted, 5);
+});
+
+test("a note that says there is nothing is no note at all", () => {
+  for (const note of ["nič", "Nemám", "-", "–", "žiadne alergie", "Bez alergií", "Nemám žiadne obmedzenia", "jem všetko", "nie"]) {
+    const d = readDiet(note);
+    assert.deepEqual(
+      { noted: d.noted, alert: d.alert, other: d.other, menu: d.menu, allergens: d.allergens },
+      { noted: false, alert: false, other: false, menu: "standard", allergens: [] },
+      note,
+    );
+  }
+  assert.equal(summarizeDiets([{ kid: false, dietary: "žiadne alergie" }]).noted, 0);
+});
+
+test("one rule for an allergy: the badge, the CSV column and the marks agree", () => {
+  for (const note of ["bez vajíčok", "mandle", "kešu", "bezlepková", "intolerancia laktózy", "vegetarián", "nejem huby", "žiadne alergie", "Alergia na orechy"]) {
+    assert.equal(looksLikeAllergy(note), readDiet(note).alert, note);
+  }
+  assert.equal(looksLikeAllergy("bez vajíčok"), true);
+  assert.equal(looksLikeAllergy("žiadne alergie"), false);
 });

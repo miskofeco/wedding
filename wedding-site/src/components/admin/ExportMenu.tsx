@@ -17,14 +17,16 @@ export function ExportMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="adm-noprint">
+        {/* asChild hands the trigger its own data-slot, so the button rules for taps and press are added here. */}
+        <Button variant="outline" className="adm-noprint adm-press max-md:min-h-11">
           <Icon name="download" data-icon="inline-start" />
           Exportovať
           <Icon name="chevronDown" data-icon="inline-end" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem onSelect={() => window.print()}>
+        {/* Print once the menu has closed and released the page, or the dialog captures the open menu. */}
+        <DropdownMenuItem className="max-md:min-h-11" onSelect={() => window.setTimeout(() => window.print(), 150)}>
           <Icon name="print" />
           Vytlačiť túto stránku
         </DropdownMenuItem>
@@ -36,7 +38,7 @@ export function ExportMenu() {
             { href: "/admin/export/kuchyna", label: "Pre kuchyňu", icon: "cutlery" as const },
             { href: "/admin/export/penzion", label: "Záujem o penzión", icon: "bed" as const },
           ].map((x) => (
-            <DropdownMenuItem key={x.href} asChild>
+            <DropdownMenuItem key={x.href} asChild className="max-md:min-h-11">
               <a href={x.href} download>
                 <Icon name={x.icon} />
                 {x.label}

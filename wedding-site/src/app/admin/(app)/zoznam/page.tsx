@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { site } from "@/content";
-import { GUEST_FILTERS, MENU_LABEL, readDiet, type Menu } from "@/lib/diet";
+import { MENU_LABEL, readDiet, type Menu } from "@/lib/diet";
 import { formatDay, plural } from "@/components/admin/format";
 import { Icon } from "@/components/admin/Icon";
 import { Dash, TableCard } from "@/components/admin/DataTable";
@@ -28,15 +28,13 @@ const MENU_ORDER: Record<Menu, number> = { vegan: 0, vegetarian: 1, standard: 2 
  * Everyone coming, one row per person (each person once), the kitchen list per
  * person, and the guesthouse interest: for the venue, the caterer and the seating plan.
  */
-export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function PeoplePage() {
   const board = await loadBoard();
-  const asked = (await searchParams).strava;
-  const initialFilter = GUEST_FILTERS.find((f) => f === asked) ?? "all";
   const s = board.summary;
   const people = [...board.guests.people].sort((a, b) => sk(a.household, b.household) || Number(a.kid) - Number(b.kid));
   const kitchen = people
-    .filter((p) => p.dietary.trim() !== "")
     .map((p) => ({ ...p, diet: readDiet(p.dietary) }))
+    .filter((p) => p.diet.noted)
     .sort(
       (a, b) =>
         Number(b.diet.alert) - Number(a.diet.alert) ||
@@ -113,7 +111,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         title="Všetci hostia"
         description="Každý človek raz. Filtre počítajú skupiny podľa stravy, zoskupenie ukáže veľkosť a potreby každej domácnosti či skupiny."
       >
-        <GuestList key={initialFilter} people={people} withInvites={withInvites} initialFilter={initialFilter} />
+        <GuestList people={people} withInvites={withInvites} />
       </Panel>
 
       <Panel

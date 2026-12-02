@@ -190,7 +190,7 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
 }
 
 /* ---- phones ---- */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   /* 44px taps. Mira is sized for a mouse. */
   .adm :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"], [data-slot="input-group"]),
   [data-slot="sheet-content"] :is([data-slot="button"], [data-slot="toggle-group-item"], [data-slot="input"], [data-slot="native-select"]),

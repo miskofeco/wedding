@@ -83,7 +83,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
       rows = [
         ["Meno", "Vek", "Menu", "Úpravy", "Alergény", "Možná alergia", "Strava a alergie (text hosťa)", "Domácnosť"],
         ...g.people
-          .filter((p) => p.dietary.trim() !== "")
+          .filter((p) => readDiet(p.dietary).noted)
           .map((p) => {
             const d = readDiet(p.dietary);
             return [

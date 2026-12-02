@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { fold, SIDES, type Person } from "@/lib/records";
 import { GUEST_FILTERS, readDiet, type Diet, type GuestFilter } from "@/lib/diet";
 import { Badge } from "@/components/ui/badge";
@@ -53,8 +54,17 @@ const NO_GROUP: Record<Exclude<GroupBy, "none">, string> = { household: "Bez dom
  * Everyone coming, one row per person, with what each eats marked. Filters count every diet group,
  * and grouping by household, invite group or side shows each group's size and needs at a glance.
  */
-export function GuestList({ people, withInvites, initialFilter = "all" }: { people: Person[]; withInvites: boolean; initialFilter?: GuestFilter }) {
-  const [filter, setFilter] = useState<GuestFilter>(initialFilter);
+export function GuestList({ people, withInvites }: { people: Person[]; withInvites: boolean }) {
+  // The filter lives in the address (?strava=), so the overview's links, back/forward and a shared link all agree with the chips.
+  const params = useSearchParams();
+  const asked = params.get("strava");
+  const filter: GuestFilter = GUEST_FILTERS.find((f) => f === asked) ?? "all";
+  const setFilter = (f: GuestFilter) => {
+    const url = new URL(window.location.href);
+    if (f === "all") url.searchParams.delete("strava");
+    else url.searchParams.set("strava", f);
+    window.history.replaceState(null, "", url);
+  };
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState<GroupBy>("household");
   const rows = useMemo(() => people.map((p) => ({ p, d: readDiet(p.dietary) })), [people]);
@@ -118,6 +128,7 @@ export function GuestList({ people, withInvites, initialFilter = "all" }: { peop
       {shown.length === 0 ? (
         <EmptyState
           action={
+            people.length > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -128,6 +139,7 @@ export function GuestList({ people, withInvites, initialFilter = "all" }: { peop
             >
               Zobraziť všetkých
             </Button>
+            )
           }
         >
           {people.length === 0 ? "Zatiaľ nikto nepotvrdil účasť." : "Tomuto výberu nezodpovedá nikto."}

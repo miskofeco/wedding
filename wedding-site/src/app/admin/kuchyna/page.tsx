@@ -29,8 +29,8 @@ export default async function KitchenReport() {
   const s = summarizeDiets(people);
   const today = formatDay(slovakDay(new Date()));
   const noted: Row[] = people
-    .filter((p) => p.dietary.trim() !== "")
     .map((p) => ({ ...p, diet: readDiet(p.dietary) }))
+    .filter((p) => p.diet.noted)
     .sort((a, b) => sk(a.name, b.name));
   const sections: { id: string; title: string; note: string; rows: Row[] }[] = [
     { id: "alert", title: "Alergie a intolerancie", note: "Prosíme o osobitnú pozornosť pri príprave a podávaní.", rows: noted.filter((r) => r.diet.alert) },
@@ -80,7 +80,7 @@ export default async function KitchenReport() {
           <p className="text-muted-foreground">Zatiaľ nikto nepotvrdil účasť. Podklady sa naplnia s prvými odpoveďami.</p>
         ) : (
           <>
-            <dl className="grid grid-cols-3 gap-[3mm] sm:grid-cols-5 print:grid-cols-5">
+            <dl className="adm-ink grid grid-cols-3 gap-[3mm] sm:grid-cols-5 print:grid-cols-5">
               {[
                 { label: "hostí spolu", value: s.total },
                 { label: plural(s.adults, ["dospelý", "dospelí", "dospelých"]), value: s.adults },
@@ -179,21 +179,26 @@ export default async function KitchenReport() {
                 <p className="text-muted-foreground">Nikto neuviedol stravu ani alergiu. Všetci dostanú bežné menu.</p>
               ) : (
                 sections.map((sec) => (
-                  <div key={sec.id} className="adm-report__group flex flex-col gap-[1mm]">
-                    <h3 className={cn("flex items-center gap-[1.5mm] text-[9pt] font-semibold", sec.id === "alert" && "text-destructive")}>
-                      {sec.id === "alert" && <Icon name="warning" size={14} />}
-                      {sec.title} <span className="font-normal text-muted-foreground tabular-nums">· {sec.rows.length}</span>
-                      {sec.note && <span className="font-normal text-muted-foreground">· {sec.note}</span>}
-                    </h3>
-                    <table className="w-full table-fixed">
+                  <div key={sec.id} className="adm-report__group">
+                    {/* The section title sits in the table head, so it never ends a page alone and repeats when the section runs on. */}
+                    <table className="w-full table-fixed" aria-labelledby={`r-${sec.id}`}>
                       <colgroup>
                         <col className="w-[7mm]" />
                         <col className="w-[44mm]" />
                         <col className="w-[26mm]" />
                         <col />
                       </colgroup>
-                      <thead className="sr-only">
+                      <thead>
                         <tr>
+                          <th colSpan={4} className="pt-[2mm] pb-[1mm] text-left font-normal">
+                            <h3 id={`r-${sec.id}`} className={cn("flex items-center gap-[1.5mm] text-[9pt] font-semibold", sec.id === "alert" && "text-destructive")}>
+                              {sec.id === "alert" && <Icon name="warning" size={14} />}
+                              {sec.title} <span className="font-normal text-muted-foreground tabular-nums">· {sec.rows.length}</span>
+                              {sec.note && <span className="font-normal text-muted-foreground">· {sec.note}</span>}
+                            </h3>
+                          </th>
+                        </tr>
+                        <tr className="sr-only">
                           <th scope="col">Poradie</th>
                           <th scope="col">Meno</th>
                           <th scope="col">Menu</th>

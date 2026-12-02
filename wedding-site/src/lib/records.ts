@@ -1,6 +1,7 @@
 // Guest records as /admin sees them, and the arithmetic over them: who is
 // coming, which invitation an answer belongs to, who still owes a reply.
 // Pure and safe for the client (no secrets, no database).
+import { readDiet } from "./diet";
 import { compareHousehold, comparePerson, fold, isStrong, memberMatch, nameKey, personKey, suggestInvites, type Suggestion } from "./match";
 import type { RsvpAnswer, StayInterest } from "./rsvp";
 
@@ -583,7 +584,7 @@ export function summarize(answers: StoredAnswer[], invites: Invite[], g = resolv
     guests: g.people.length,
     adults: g.people.length - kids,
     kids,
-    diets: g.people.filter((p) => p.dietary.trim() !== "").length,
+    diets: g.people.filter((p) => readDiet(p.dietary).noted).length,
     stayHouseholds: staying.length,
     stayPeople: staying.reduce((n, u) => n + u.people, 0),
     invitedHouseholds,
@@ -662,9 +663,8 @@ export function peopleComing(answers: StoredAnswer[], invites: Invite[], g = res
   return g.people;
 }
 
-/** Words that usually mean an allergy rather than a preference, for the kitchen's attention. */
-const ALLERGY = /alerg|anafyl|celiak|lepok|lepk|gluten|orech|arasid|laktoz|mliek|vajc|ryb|morsk|krevet|sezam|horcic|zeler|soj|histamin|epipen|intoler/;
-export const looksLikeAllergy = (note: string) => ALLERGY.test(fold(note));
+/** Allergies and diets are read in one place (diet.ts), so every screen and export agrees. */
+export { looksLikeAllergy } from "./diet";
 
 /** Days from `now` (Slovak date) to an ISO day; negative once it has passed. */
 export function daysUntil(isoDay: string, now = new Date()): number {

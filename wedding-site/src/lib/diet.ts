@@ -1,7 +1,6 @@
 // What the kitchen needs to know, read from each guest's free-text diet note.
 // The marks are an estimate from words in the note: the kitchen always gets the full text too.
 import { fold } from "./match";
-import { looksLikeAllergy } from "./records";
 
 /** The main course a person gets. Exclusive: vegan wins over vegetarian. */
 export type Menu = "standard" | "vegetarian" | "vegan";
@@ -14,7 +13,7 @@ export interface Diet {
   menu: Menu;
   needs: Need[];
   allergens: Allergen[];
-  /** Words that usually mean an allergy or intolerance (`looksLikeAllergy`): the kitchen's attention first. */
+  /** Words that usually mean an allergy or intolerance, or a named allergen: the kitchen's attention first. */
   alert: boolean;
   /** Something the categories above don't cover („nejem huby“): read the note. */
   other: boolean;
@@ -67,6 +66,13 @@ const ALLERGEN_RULES: [Allergen, RegExp][] = [
   ["celery", word("zeler")],
   ["mustard", word("horcic")],
 ];
+/** Words that usually mean an allergy rather than a preference, for the kitchen's attention. Covers every allergen stem below. */
+const ALLERGY =
+  /alerg|anafyl|celiak|lepok|lepk|gluten|orech|orisk|lieskov|mandl|kesu|pistac|arasid|laktoz|mliek|mliec|vajc|vajic|vajec|ryb|morsk|krevet|korys|korovc|makkys|musl|kalamar|sezam|horcic|zeler|soj|histamin|epipen|intoler/;
+/** A whole note that says there is nothing: „nič“, „-“, „žiadne alergie“, „jem všetko“. */
+const NOTHING =
+  /^(?:|nic|nie|ok|x|n a|(?:ja |my )?(?:jem|jeme) vsetko|vsetko|(?:nemam|nemame|ziadn[aeyu]|nic)(?: ziadn[aeyu])?(?: (?:alergi[aeu]|obmedzeni[ae]|poziadav(?:k[ay]|iek)|intoleranci[aeu]|specialn[aeu] (?:strav[auy]|poziadav(?:k[ay]|iek))))?|bez (?:alergii|obmedzeni|poziadaviek|intolerancii))$/;
+
 /** Words that carry no request of their own once the categories are read. */
 const FILLER = new Set(
   (
@@ -81,6 +87,10 @@ const FILLER = new Set(
 /** One person's note → menu, adjustments, allergens and whether anything is left to read. */
 export function readDiet(note: string): Diet {
   let rest = fold(note);
+  if (NOTHING.test(rest.replace(/[^a-z0-9]+/g, " ").trim())) {
+    return { menu: "standard", needs: [], allergens: [], alert: false, other: false, noted: false };
+  }
+  const allergyWords = ALLERGY.test(rest);
   const take = (re: RegExp) => {
     let hit = false;
     rest = rest.replace(re, () => {
@@ -98,11 +108,14 @@ export function readDiet(note: string): Diet {
     menu: vegan ? "vegan" : vegetarian ? "vegetarian" : "standard",
     needs,
     allergens,
-    alert: note.trim() !== "" && (looksLikeAllergy(note) || allergens.length > 0),
+    alert: allergyWords || allergens.length > 0,
     other,
-    noted: note.trim() !== "",
+    noted: true,
   };
 }
+
+/** The one test for „needs the kitchen's attention“, shared by every badge, list, count and CSV column. */
+export const looksLikeAllergy = (note: string) => readDiet(note).alert;
 
 export interface DietSummary {
   total: number;
