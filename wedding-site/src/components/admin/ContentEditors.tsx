@@ -359,7 +359,7 @@ export function ProgrammeEditor({ initial, updatedAt }: { initial: ProgrammeEven
               </div>
               <FieldGroup className="gap-3.5">
                 <div className="-mb-1 flex items-center justify-between gap-3">
-                  <span className="font-heading text-lg font-semibold">{e.time ?? e.relativeTime ?? "Čas upresníme"}</span>
+                  <span className="font-heading text-lg font-semibold">{e.time ?? e.relativeTime ?? "Bez času"}</span>
                   <ItemTools
                     index={i}
                     total={items.length}
@@ -372,7 +372,7 @@ export function ProgrammeEditor({ initial, updatedAt }: { initial: ProgrammeEven
                   {(p) => <Input className="font-semibold" {...p} value={e.title} onChange={(x) => set(i, { title: x.target.value })} />}
                 </Field>
                 <div className="grid gap-3.5 sm:grid-cols-2">
-                  <Field label="Čas" path={`${i}.time`} errors={ed.errors} hint="Prázdne: „Čas upresníme“">
+                  <Field label="Čas" path={`${i}.time`} errors={ed.errors} hint="Prázdne: bez času">
                     {(p) => <Input type="time" {...p} value={e.time ?? ""} onChange={(x) => set(i, { time: x.target.value || null })} />}
                   </Field>
                   <Field label="Namiesto času" path={`${i}.relativeTime`} errors={ed.errors} hint="Napríklad „Po obrade“">
