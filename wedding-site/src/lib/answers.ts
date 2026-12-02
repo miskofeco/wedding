@@ -8,6 +8,7 @@ import { postgresConfigured, updatedAtSql, validPostgresVersion } from "./postgr
 import { withGuestDiet, type RsvpAnswer } from "./rsvp";
 import type { Standing, StoredAnswer } from "./records";
 import { sheetConfigured, sheetDelete, sheetUpsert } from "./sheet";
+import { logError } from "./log";
 
 export type StoreResult<T = true> = { ok: true; data: T } | { ok: false; error: "not_configured" | "not_found" | "conflict" | "failed" };
 
@@ -65,7 +66,7 @@ async function guarded<T>(what: string, fn: () => Promise<StoreResult<T>>): Prom
     return await fn();
   } catch (err) {
     // The message can carry SQL, never answer data: statements use parameters.
-    console.error(`Answers ${what} failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError(`Answers ${what} failed`, err);
     return { ok: false, error: "failed" };
   }
 }
@@ -291,7 +292,7 @@ export async function mirrorAnswer(id: string): Promise<boolean> {
     });
     return true;
   } catch (err) {
-    console.error(`Answer mirror failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Answer mirror failed", err);
     return false;
   }
 }

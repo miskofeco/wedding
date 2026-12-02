@@ -1,5 +1,6 @@
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
+import { sha256 } from "./secrets";
 
 /** Browser HTTP Basic authentication for the entire test deployment. */
 export function testSiteAuthorized(authorization: string | null, password: string): boolean {
@@ -7,6 +8,5 @@ export function testSiteAuthorized(authorization: string | null, password: strin
   const match = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(authorization);
   if (!match) return false;
   const supplied = Buffer.from(match[1], "base64");
-  const hash = (value: string | Buffer) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(hash(supplied), hash(`test:${password}`));
+  return timingSafeEqual(sha256(supplied), sha256(`test:${password}`));
 }

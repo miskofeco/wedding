@@ -3,9 +3,10 @@
 // without a valid one the form refuses every answer instead of opening up.
 // Server-only.
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { createAttemptLimiter } from "./attempts";
 import { dbConfigured } from "./db";
+import { sha256 } from "./secrets";
 
 /** Shortest code accepted, counted after normalising. */
 export const MIN_CODE = 6;
@@ -27,11 +28,9 @@ export function configuredCode(raw: string | undefined = process.env.RSVP_CODE):
   return code.length >= MIN_CODE ? code : null;
 }
 
-const digest = (s: string) => createHash("sha256").update(s, "utf8").digest();
-
 /** True when what the guest typed is the code, compared in constant time. */
 export function codeMatches(typed: unknown, expected: string): boolean {
-  return timingSafeEqual(digest(normalizeCode(typed)), digest(expected));
+  return timingSafeEqual(sha256(normalizeCode(typed)), sha256(expected));
 }
 
 // Guesses per address, counted in the database so every server instance shares the count; the right code

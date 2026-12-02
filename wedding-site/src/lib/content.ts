@@ -7,6 +7,7 @@ import { events, faq, places, requests, requestsIntro, rsvp, site } from "@/cont
 import type { Place, Rsvp } from "@/content/types";
 import { db, dbConfigured, nowIso } from "./db";
 import { updatedAtSql, validPostgresVersion } from "./postgres";
+import { logError } from "./log";
 import {
   checkDetails,
   checkFaq,
@@ -69,7 +70,7 @@ export const readContent = cache(async (): Promise<StoredContent> => {
       (content as unknown as Record<ContentKey, unknown>)[key] = checked.value;
     }
   } catch (err) {
-    console.error(`Content read failed, showing the defaults: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Content read failed, showing the defaults", err);
   }
   return { content, updatedAt };
 });
@@ -118,7 +119,7 @@ export async function saveContent<K extends ContentKey>(key: K, value: EditableC
     );
     return res.rowsAffected ? "saved" : "conflict";
   } catch (err) {
-    console.error(`Content save failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Content save failed", err);
     return "failed";
   }
 }
@@ -130,7 +131,7 @@ export async function resetContent(key: ContentKey): Promise<boolean> {
     await (await db()).execute({ sql: "DELETE FROM content WHERE key = ?", args: [key] });
     return true;
   } catch (err) {
-    console.error(`Content reset failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Content reset failed", err);
     return false;
   }
 }

@@ -1,14 +1,16 @@
 // Admin session: one shared password (ADMIN_PASSWORD) and an HMAC-signed,
 // HttpOnly cookie (ADMIN_SESSION_SECRET). Server-only.
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createAttemptLimiter } from "./attempts";
 import { db, dbConfigured, nowIso } from "./db";
 import { createLimiter } from "./limit";
+import { sessionSecret, sha256 } from "./secrets";
 import { createToken, verifyToken } from "./session";
+import { logError } from "./log";
 
 const COOKIE = "bm_admin";
 // Only /admin reads the cookie; the guest pages never receive it.
@@ -16,11 +18,6 @@ const COOKIE_PATH = "/admin";
 const MAX_AGE_S = 60 * 60 * 24 * 7; // a week
 /** The login is the only lock on the guest list, so a short password counts as not set up. */
 export const MIN_PASSWORD = 12;
-
-function sessionSecret(): string | null {
-  const s = process.env.ADMIN_SESSION_SECRET ?? "";
-  return s.length >= 32 ? s : null;
-}
 
 function adminPassword(): string | null {
   const p = process.env.ADMIN_PASSWORD ?? "";
@@ -31,12 +28,10 @@ export function adminConfigured(): boolean {
   return adminPassword() !== null && sessionSecret() !== null;
 }
 
-const digest = (s: string) => createHash("sha256").update(s, "utf8").digest();
-
 export function passwordMatches(candidate: string): boolean {
   const expected = adminPassword();
   if (!expected) return false;
-  return timingSafeEqual(digest(candidate), digest(expected));
+  return timingSafeEqual(sha256(candidate), sha256(expected));
 }
 
 export async function startSession(): Promise<void> {
@@ -69,7 +64,7 @@ const sessionsAfter = cache(async (): Promise<number> => {
     const { rows } = await (await db()).execute({ sql: "SELECT value FROM content WHERE key = ?", args: [CUTOFF_KEY] });
     return Number(rows[0]?.value ?? 0) || 0;
   } catch (err) {
-    console.error(`Session cut-off unavailable: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Session cut-off unavailable", err);
     return 0;
   }
 });
@@ -84,7 +79,7 @@ export async function revokeSessions(): Promise<boolean> {
     });
     return true;
   } catch (err) {
-    console.error(`Session cut-off not saved: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Session cut-off not saved", err);
     return false;
   }
 }

@@ -2,16 +2,23 @@
 // `after`) and from the „Synchronizovať“ button in /admin. With no Sheet
 // connected it only removes deleted rows for good. Server-only.
 import "server-only";
+import { after } from "next/server";
 import { mirrorAnswer, pendingAnswerIds, purgeDeletedAnswers } from "./answers";
 import { mirrorInvite, pendingInviteIds, purgeDeletedInvites } from "./invites";
 import { sheetConfigured } from "./sheet";
 import { postgresConfigured } from "./postgres";
+import { logError } from "./log";
 
 export interface SyncResult {
   done: number;
   left: number;
   /** The pass stopped early (database or Sheet error): `left` doesn't count what it never reached. */
   failed: boolean;
+}
+
+/** After a write: copy what changed to the Sheet once the reply is sent. Postgres sites have no Sheet copy. */
+export function syncAfterWrite(): void {
+  if (!postgresConfigured()) after(() => syncPending());
 }
 
 let running: Promise<SyncResult> | null = null;
@@ -54,7 +61,7 @@ async function pass(): Promise<SyncResult> {
     }
     return { done, left, failed: false };
   } catch (err) {
-    console.error(`Sheet sync failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Sheet sync failed", err);
     return { done, left, failed: true };
   }
 }

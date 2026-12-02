@@ -8,6 +8,7 @@ import { postgresConfigured, updatedAtSql, validPostgresVersion } from "./postgr
 import { isSide, type Invite, type InviteInput } from "./records";
 import { sheetConfigured, sheetDelete, sheetUpsert } from "./sheet";
 import { missed, type StoreResult } from "./answers";
+import { logError } from "./log";
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -48,7 +49,7 @@ async function guarded<T>(what: string, fn: () => Promise<StoreResult<T>>): Prom
   try {
     return await fn();
   } catch (err) {
-    console.error(`Invites ${what} failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError(`Invites ${what} failed`, err);
     return { ok: false, error: "failed" };
   }
 }
@@ -191,7 +192,7 @@ export async function mirrorInvite(id: string): Promise<boolean> {
     });
     return true;
   } catch (err) {
-    console.error(`Invite mirror failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    logError("Invite mirror failed", err);
     return false;
   }
 }
