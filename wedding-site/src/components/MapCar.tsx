@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
+import { delay } from "./delay";
+import { clamp, FOLLOW, passage } from "./scroll";
 
-const clamp = (n: number) => Math.min(1, Math.max(0, n));
-const ease = (t: number) => t * t * (3 - 2 * t); // smoothstep: pull away gently, arrive gently
 const MAX_TILT = 18;
-const FOLLOW = 0.12; // share of the gap closed per frame: the car coasts instead of jumping with each scroll tick
 const AHEAD = 0.035; // the road is drawn this far ahead of the car
 const BOB = 1.5; // dirt-road bounce at full speed, in map units
 
@@ -74,13 +73,8 @@ export function MapCar({
       minor?.style.setProperty("stroke-dashoffset", String(1 - clamp((t - 0.5) * 2)));
     };
 
-    const target = () => {
-      const box = svg.getBoundingClientRect();
-      const vh = window.innerHeight;
-      // Halfway when the map is centred on screen; at the barn as it leaves.
-      const centre = box.top + box.height / 2;
-      return ease(clamp((vh * 0.92 - centre) / (vh * 0.84)));
-    };
+    // Halfway when the map is centred on screen; at the barn as it leaves.
+    const target = () => passage(svg.getBoundingClientRect());
 
     let now = target();
     let goal = now;
@@ -124,7 +118,7 @@ export function MapCar({
     <g
       ref={ref}
       className="map__car map__fade"
-      style={{ "--d": "150ms" } as CSSProperties}
+      style={delay(150)}
       transform={`translate(${parked[0].toFixed(1)} ${parked[1].toFixed(1)})`}
       aria-hidden="true"
     >

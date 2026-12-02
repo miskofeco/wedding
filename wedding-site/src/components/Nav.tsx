@@ -4,18 +4,34 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { art } from "@/lib/art";
+import { SECTION, type SectionId } from "./sections/ids";
 import { Tint } from "./Tint";
 
 const sections = [
-  { id: "program", label: "Program" },
-  { id: "miesta", label: "Miesta" },
-  { id: "farby", label: "Farby" },
-  { id: "ubytovanie", label: "Ubytovanie" },
-  { id: "otazky", label: "Otázky" },
-] as const;
+  { id: SECTION.programme, label: "Program" },
+  { id: SECTION.places, label: "Miesta" },
+  { id: SECTION.palette, label: "Farby" },
+  { id: SECTION.stay, label: "Ubytovanie" },
+  { id: SECTION.faq, label: "Otázky" },
+] as const satisfies readonly { id: SectionId; label: string }[];
 
-// Sections without a link of their own keep the underline on the link they belong to.
-const partOf: Record<string, string> = { prosby: "miesta", mapa: "miesta" };
+type LinkId = (typeof sections)[number]["id"];
+
+// The link each section underlines: sections without a link of their own keep it on the link before them, so the
+// underline stays on from the programme to the end; the hero has none.
+const underline: Record<SectionId, LinkId | null> = {
+  [SECTION.intro]: null,
+  [SECTION.programme]: SECTION.programme,
+  [SECTION.places]: SECTION.places,
+  [SECTION.requests]: SECTION.places,
+  [SECTION.map]: SECTION.places,
+  [SECTION.palette]: SECTION.palette,
+  [SECTION.goldenHour]: SECTION.palette,
+  [SECTION.stay]: SECTION.stay,
+  [SECTION.faq]: SECTION.faq,
+  [SECTION.rsvp]: SECTION.faq,
+  [SECTION.photos]: SECTION.faq,
+};
 
 export function Nav({ mark }: { mark: string }) {
   const pathname = usePathname();
@@ -23,7 +39,7 @@ export function Nav({ mark }: { mark: string }) {
   const onRsvp = pathname === "/rsvp";
   const base = home ? "" : "/";
   const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState<string | null>(null);
+  const [current, setCurrent] = useState<LinkId | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const links = useRef<HTMLUListElement>(null);
 
@@ -31,7 +47,7 @@ export function Nav({ mark }: { mark: string }) {
   useEffect(() => {
     if (!home) return;
     const observer = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setCurrent(partOf[e.target.id] ?? e.target.id)),
+      (entries) => entries.forEach((e) => e.isIntersecting && setCurrent(underline[e.target.id as SectionId] ?? null)),
       { rootMargin: "-40% 0px -55% 0px" },
     );
     document.querySelectorAll("main section[id]").forEach((s) => observer.observe(s));
@@ -81,7 +97,7 @@ export function Nav({ mark }: { mark: string }) {
     <>
       <nav className="nav" aria-label="Hlavná navigácia">
         <div className="wrap nav__inner">
-          <a className="nav__mark" href={home ? "#uvod" : "/"}>
+          <a className="nav__mark" href={home ? `#${SECTION.intro}` : "/"}>
             {mark.split("&").map((part, i) => (
               <Fragment key={i}>
                 {i > 0 && <span className="nav__amp">&amp;</span>}
