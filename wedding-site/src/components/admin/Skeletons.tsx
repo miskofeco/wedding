@@ -44,7 +44,7 @@ export function SkeletonPage({
         {actions > 0 && (
           <div className="flex gap-2">
             {Array.from({ length: actions }, (_, i) => (
-              <Bone key={i} className={cn("h-11 rounded-full md:h-7", i === actions - 1 ? "w-36 md:w-32" : "w-24 md:w-20")} />
+              <Bone key={i} className={cn("h-11 rounded-full md:h-9", i === actions - 1 ? "w-36 md:w-32" : "w-24 md:w-20")} />
             ))}
           </div>
         )}
@@ -94,16 +94,16 @@ export function CardBone({
 export function ToolbarBone({ chips = 4, buttons = 2, select }: { chips?: number; buttons?: number; select?: boolean }) {
   return (
     <div aria-hidden="true" className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
-      <Bone className="h-11 w-full rounded-lg md:h-8 md:w-72" />
-      <div className="flex h-12 gap-1 overflow-hidden rounded-full bg-muted p-0.5 md:h-8">
+      <Bone className="h-11 w-full rounded-full md:h-9 md:w-56 2xl:w-72" />
+      <div className="flex h-12 gap-1 overflow-hidden rounded-full bg-muted p-0.5 md:h-9 md:p-1">
         {Array.from({ length: chips }, (_, i) => (
           <Bone key={i} className={cn("h-full rounded-full", i === 0 ? "w-20 bg-card" : "w-18")} />
         ))}
       </div>
-      {select && <Bone className="h-11 w-full rounded-lg md:h-8 md:w-40" />}
+      {select && <Bone className="h-11 w-full rounded-full md:h-9 md:w-40" />}
       <div className="flex gap-2 md:ml-auto">
         {Array.from({ length: buttons }, (_, i) => (
-          <Bone key={i} className={cn("h-11 rounded-full md:h-7", i === buttons - 1 ? "flex-1 md:w-36 md:flex-none" : "w-20")} />
+          <Bone key={i} className={cn("h-11 rounded-full md:h-9", i === buttons - 1 ? "flex-1 md:w-36 md:flex-none" : "w-20")} />
         ))}
       </div>
     </div>

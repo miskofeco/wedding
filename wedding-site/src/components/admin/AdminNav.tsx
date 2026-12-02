@@ -38,13 +38,13 @@ export function AdminNav({ badges }: { badges: NavBadgesPromise }) {
     <SidebarGroup>
       <SidebarGroupContent>
         <nav aria-label="Sekcie">
-          <SidebarMenu>
+          <SidebarMenu className="gap-0.5">
             {items.map((it) => (
               <SidebarMenuItem key={it.href}>
                 <SidebarMenuButton
                   asChild
                   isActive={current(it)}
-                  className="h-10 gap-2.5 px-3 text-[0.8125rem] transition-colors duration-150 data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-accent-foreground data-active:[&>svg]:text-sidebar-ring"
+                  className="h-10 gap-3 rounded-xl px-3 text-[0.8125rem] transition-[background-color,color,box-shadow] duration-150 [&>svg]:size-[1.125rem] data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-accent-foreground data-active:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_1px_2px_rgb(0_0_0/0.3)] data-active:[&>svg]:text-sidebar-ring"
                 >
                   <Link href={it.href} aria-current={current(it) ? "page" : undefined}>
                     <Icon name={it.icon} />
@@ -67,7 +67,7 @@ function SidebarCount({ badges, href }: { badges: NavBadgesPromise; href: string
   const b = use(badges)[href];
   if (!b?.n) return null;
   return (
-    <SidebarMenuBadge className="adm-fade rounded-full peer-data-[size=default]/menu-button:top-2.5 bg-sidebar-accent px-1.5 text-sidebar-accent-foreground tabular-nums peer-data-active/menu-button:bg-sidebar-ring peer-data-active/menu-button:text-primary">
+    <SidebarMenuBadge className="adm-fade peer-data-[size=default]/menu-button:top-2.5 bg-sidebar-accent text-sidebar-accent-foreground tabular-nums peer-data-active/menu-button:bg-sidebar-ring peer-data-active/menu-button:text-primary">
       {b.n}
       <span className="sr-only"> {b.unit}</span>
     </SidebarMenuBadge>

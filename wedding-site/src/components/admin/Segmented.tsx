@@ -42,7 +42,7 @@ export function useSlidingPill(ref: RefObject<HTMLElement | null>, selector: str
 
 /** The track's classes for `useSlidingPill`: positioned, with the pill drawn under the options. */
 export const pillTrack =
-  "relative before:pointer-events-none before:absolute before:top-0 before:left-0 before:hidden before:h-(--pill-h) before:w-(--pill-w) before:translate-x-(--pill-x) before:translate-y-(--pill-y) before:rounded-sm before:bg-card before:shadow-xs data-pill:before:block data-[pill=move]:before:transition-[translate,width,height] data-[pill=move]:before:duration-(--adm-dur-state) data-[pill=move]:before:ease-(--adm-ease-out) motion-reduce:before:transition-none";
+  "relative before:pointer-events-none before:absolute before:top-0 before:left-0 before:hidden before:h-(--pill-h) before:w-(--pill-w) before:translate-x-(--pill-x) before:translate-y-(--pill-y) before:rounded-full before:bg-card before:shadow-[0_1px_2px_rgb(17_17_17/0.08),0_0_0_0.5px_rgb(17_17_17/0.06)] data-pill:before:block data-[pill=move]:before:transition-[translate,width,height] data-[pill=move]:before:duration-(--adm-dur-state) data-[pill=move]:before:ease-(--adm-ease-out) motion-reduce:before:transition-none";
 
 /**
  * A choice of two to four options drawn like a shadcn ToggleGroup, but built on
@@ -76,12 +76,12 @@ export function Segmented<V extends string>({
       role={label ? "radiogroup" : undefined}
       aria-label={label}
       onChange={(e) => setPicked((e.target as HTMLInputElement).value as V)}
-      className={cn("group/seg inline-flex w-fit flex-wrap gap-0.5 rounded-md bg-muted p-0.5", pillTrack, className)}
+      className={cn("group/seg inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-1 touch:p-0.5 phone:p-0.5", pillTrack, className)}
     >
       {options.map((o) => (
         <label
           key={o.value}
-          className="adm-seg__opt relative inline-flex h-6 cursor-pointer items-center rounded-sm px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring group-data-pill/seg:has-checked:bg-transparent group-data-pill/seg:has-checked:shadow-none"
+          className="adm-seg__opt relative inline-flex h-7 cursor-pointer items-center rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring group-data-pill/seg:has-checked:bg-transparent group-data-pill/seg:has-checked:shadow-none"
         >
           <input
             type="radio"

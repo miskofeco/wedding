@@ -42,7 +42,7 @@ export function LoginForm() {
           />
           {state.error && <FieldError id="login-error">{state.error}</FieldError>}
         </Field>
-        <Button type="submit" size="lg" className="h-9 w-full" disabled={pending}>
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {pending ? "Overujem…" : "Prihlásiť sa"}
         </Button>
       </FieldGroup>

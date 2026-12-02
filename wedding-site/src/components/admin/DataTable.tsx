@@ -43,7 +43,7 @@ export function SearchBox({
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <InputGroup className={cn("w-full bg-card md:w-72", className)}>
+    <InputGroup className={cn("w-full bg-card md:w-56 2xl:w-72", className)}>
       <InputGroupAddon>
         <Icon name="search" />
       </InputGroupAddon>
@@ -115,7 +115,7 @@ export function FilterChips<F extends string>({
       // A single toggle group lets the active item be switched off; a filter always has one on.
       onValueChange={(v) => v && onChange(v as F)}
       className={cn(
-        "group/chips max-w-full snap-x snap-proximity scroll-px-0.5 overflow-x-auto rounded-md bg-muted p-0.5 [scrollbar-width:none] max-md:w-full [&::-webkit-scrollbar]:hidden",
+        "group/chips max-w-full snap-x snap-proximity scroll-px-0.5 overflow-x-auto rounded-full bg-muted p-1 touch:p-0.5 phone:p-0.5 [scrollbar-width:none] max-md:w-full [&::-webkit-scrollbar]:hidden",
         pillTrack,
         className,
       )}
@@ -124,8 +124,8 @@ export function FilterChips<F extends string>({
         <ToggleGroupItem
           key={o.id}
           value={o.id}
-          // Same size and inset as Segmented: 24px items in a 2px-padded track, so it lines up with 28px fields.
-          className="relative h-6! shrink-0 snap-start gap-1.5 rounded-sm! px-2.5! text-muted-foreground hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs group-data-pill/chips:data-[state=on]:bg-transparent group-data-pill/chips:data-[state=on]:shadow-none"
+          // Same size and inset as Segmented: 28px pills in a 4px-padded track, so it lines up with 36px fields.
+          className="relative h-7! shrink-0 snap-start gap-1.5 rounded-full! px-2.5! text-muted-foreground hover:bg-card/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs group-data-pill/chips:data-[state=on]:bg-transparent group-data-pill/chips:data-[state=on]:shadow-none"
         >
           {o.label}
           {o.alert ? (
