@@ -20,7 +20,10 @@ function useCurrent() {
 }
 
 /** Section links in the desktop sidebar. */
-export function AdminNav({ badges }: { badges: Record<string, number> }) {
+/** A count next to a nav item, with the unit screen readers say after it („17 odpovedí“). */
+export type NavBadges = Record<string, { n: number; unit: string }>;
+
+export function AdminNav({ badges }: { badges: NavBadges }) {
   const current = useCurrent();
   return (
     <SidebarGroup>
@@ -39,9 +42,10 @@ export function AdminNav({ badges }: { badges: Record<string, number> }) {
                     <span>{it.label}</span>
                   </Link>
                 </SidebarMenuButton>
-                {badges[it.href] ? (
+                {badges[it.href]?.n ? (
                   <SidebarMenuBadge className="rounded-full peer-data-[size=default]/menu-button:top-2.5 bg-sidebar-accent px-1.5 text-sidebar-accent-foreground tabular-nums peer-data-active/menu-button:bg-sidebar-ring peer-data-active/menu-button:text-primary">
-                    {badges[it.href]}
+                    {badges[it.href].n}
+                    <span className="sr-only"> {badges[it.href].unit}</span>
                   </SidebarMenuBadge>
                 ) : null}
               </SidebarMenuItem>
@@ -54,7 +58,7 @@ export function AdminNav({ badges }: { badges: Record<string, number> }) {
 }
 
 /** The same sections as a bottom tab bar on phones and tablets. */
-export function AdminTabBar({ badges }: { badges: Record<string, number> }) {
+export function AdminTabBar({ badges }: { badges: NavBadges }) {
   const current = useCurrent();
   return (
     <nav
@@ -83,10 +87,10 @@ export function AdminTabBar({ badges }: { badges: Record<string, number> }) {
                   <Icon name={it.icon} />
                 </span>
                 {it.short}
-                {badges[it.href] ? (
+                {badges[it.href]?.n ? (
                   <span className="absolute top-0.5 left-[calc(50%+0.625rem)] min-w-4.5 rounded-full bg-sidebar-primary px-1 text-center text-[0.625rem] leading-4 font-semibold text-primary ring-2 ring-sidebar">
-                    {badges[it.href]}
-                    <span className="sr-only"> nových</span>
+                    {badges[it.href].n}
+                    <span className="sr-only"> {badges[it.href].unit}</span>
                   </span>
                 ) : null}
               </Link>

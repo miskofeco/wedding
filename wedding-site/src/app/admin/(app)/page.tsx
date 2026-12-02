@@ -2,7 +2,7 @@ import Link from "next/link";
 import { site } from "@/content";
 import { readContent } from "@/lib/content";
 import { daysUntil, invitedPlaces, looksLikeAllergy, repliesByDay } from "@/lib/records";
-import { formatDay, plural, ago } from "@/components/admin/format";
+import { formatDay, plural, ago, things } from "@/components/admin/format";
 import { Icon, type IconName } from "@/components/admin/Icon";
 import { Initials } from "@/components/admin/Initials";
 import { EmptyLine, IconTile, Notice, Page, PageHead, Panel, PanelLink } from "@/components/admin/PageHead";
@@ -128,7 +128,7 @@ export default async function OverviewPage() {
   const replyRate = s.invitedHouseholds ? Math.round(((s.invitedHouseholds - s.waitingHouseholds) / s.invitedHouseholds) * 100) : null;
   const g = board.guests;
   const waiting = board.invites.filter((i) => !i.potential && g.invites[i.id]?.status === "waiting");
-  const onPotentialInvites = board.invites.reduce((n, i) => n + (i.potential ? i.expected : 0), 0);
+  const onPotentialInvites = s.potentialOnInvites;
   const onActiveInvites = s.potentialPeople - onPotentialInvites;
   const answerById = new Map(board.answers.map((a) => [a.id, a]));
   const inviteById = new Map(board.invites.map((i) => [i.id, i]));
@@ -288,7 +288,7 @@ export default async function OverviewPage() {
           className="bg-review-soft/45"
           title={
             <>
-              Na kontrolu <Badge className="tabular-nums">{reviews.length}</Badge>
+              Na kontrolu <Badge className="tabular-nums">{things(reviews.length)}</Badge>
             </>
           }
           description="Veci, ktoré čísla samé nevyriešia. Počty vyššie už rátajú každého človeka iba raz."
@@ -344,7 +344,7 @@ export default async function OverviewPage() {
             )}
             {s.unlinked > 0 && (
               <p className="mt-4 text-xs text-muted-foreground">
-                {s.unlinked} {plural(s.unlinked, ["odpoveď nie je", "odpovede nie sú", "odpovedí nie je"])} priradených k pozvánke.
+                {s.unlinked} {plural(s.unlinked, ["odpoveď nie je priradená", "odpovede nie sú priradené", "odpovedí nie je priradených"])} k pozvánke.
               </p>
             )}
           </CardContent>
