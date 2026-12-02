@@ -62,7 +62,7 @@ export async function endSession(): Promise<void> {
 // takes effect at once on every server instance, with no deploy.
 const CUTOFF_KEY = "admin_sessions_after";
 
-/** The cut-off, read once per request. 0 if never set; also if the database can't answer, as nothing else works then either. */
+/** The cut-off, read once per request. 0 if never set. */
 const sessionsAfter = cache(async (): Promise<number> => {
   if (!dbConfigured()) return 0;
   try {
@@ -70,6 +70,9 @@ const sessionsAfter = cache(async (): Promise<number> => {
     return Number(rows[0]?.value ?? 0) || 0;
   } catch (err) {
     console.error(`Session cut-off unavailable: ${err instanceof Error ? err.message : "unknown error"}`);
+    // Fails open on purpose. In an outage a revoked session gains nothing, as every admin
+    // page needs this database too; but if only this read fails, a revoked cookie gets
+    // that one request. Failing closed would instead sign the couple out mid-edit.
     return 0;
   }
 });

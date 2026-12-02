@@ -15,7 +15,8 @@ let database: Database | undefined;
 export function postgresDatabase(): Database {
   if (database) return database;
   const connectionString = process.env.SUPABASE_DATABASE_URL;
-  const variant = process.env.SITE_VARIANT || "test";
+  // Same fallback as next.config.ts, which freezes the variant into every build.
+  const variant = process.env.SITE_VARIANT || "public";
   if (!connectionString || (variant !== "public" && variant !== "test")) {
     throw new Error("Invalid wedding Postgres configuration");
   }

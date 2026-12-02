@@ -14,29 +14,31 @@ const hashBoot = async () => {
   return `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`;
 };
 
+// Every test-site response, the refusals included: never cached, never indexed.
+const TEST_HEADERS = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive" };
+const privateResponse = (response: NextResponse) => {
+  for (const [key, value] of Object.entries(TEST_HEADERS)) response.headers.set(key, value);
+  return response;
+};
+
 export async function proxy(request: NextRequest) {
   const testSite = process.env.SITE_VARIANT === "test";
+  const finish = (response: NextResponse) => (testSite ? privateResponse(response) : response);
   if (testSite) {
     const password = process.env.TEST_SITE_PASSWORD || "";
-    const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive" };
-    if (password.length < 16) return new NextResponse("Test site password is not configured.", { status: 503, headers });
+    if (password.length < 16) return finish(new NextResponse("Heslo testovacej stránky nie je nastavené.", { status: 503 }));
     if (!testSiteAuthorized(request.headers.get("authorization"), password)) {
-      return new NextResponse("Enter the test site password to continue.", {
+      // Header values must be Latin-1, and browsers decode the realm inconsistently,
+      // so the realm stays plain ASCII; the page text below carries the diacritics.
+      return finish(new NextResponse("Ak chcete pokračovať, zadajte heslo testovacej stránky.", {
         status: 401,
-        headers: { ...headers, "WWW-Authenticate": 'Basic realm="Baska a Misko - test", charset="UTF-8"' },
-      });
+        headers: { "WWW-Authenticate": 'Basic realm="Svadba - test", charset="UTF-8"' },
+      }));
     }
   }
 
   const isAdmin = request.nextUrl.pathname === "/admin" || request.nextUrl.pathname.startsWith("/admin/");
-  if (!isAdmin) {
-    const response = NextResponse.next();
-    if (testSite) {
-      response.headers.set("Cache-Control", "private, no-store");
-      response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-    }
-    return response;
-  }
+  if (!isAdmin) return finish(NextResponse.next());
 
   const nonce = btoa(crypto.randomUUID());
   const policy = adminCsp(nonce, await (bootHash ??= hashBoot()), process.env.NODE_ENV === "development");
@@ -45,13 +47,11 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", policy);
-  if (testSite) {
-    response.headers.set("Cache-Control", "private, no-store");
-    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-  }
-  return response;
+  return finish(response);
 }
 
+// Every path, not only /admin: the test site's password gate must cover it all.
+// On the public site that is one cheap pass-through per request.
 export const config = {
   matcher: "/:path*",
 };
