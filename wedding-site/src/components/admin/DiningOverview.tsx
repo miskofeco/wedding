@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { ALLERGEN_LABEL, MENU_LABEL, MENUS, readDiet, summarizeDiets, type Diet, type GuestFilter } from "@/lib/diet";
 import type { Person } from "@/lib/records";
 import { CardContent, CardFooter } from "@/components/ui/card";
-import { MENU_FILL, MENU_ICON, NEED_ICON } from "./DietMarks";
+import { MARK_TONE, MENU_FILL, MENU_ICON, NEED_ICON, type MarkTone } from "./DietMarks";
 import { plural } from "./format";
 import { Icon, type IconName } from "./Icon";
 
@@ -20,18 +20,18 @@ export function DiningOverview({ people }: { people: Person[] }) {
   const names = (test: (d: Diet) => boolean) => read.filter((r) => test(r.d)).map((r) => who(r.p));
   const menuTotal = (m: (typeof MENUS)[number]) => s.menu[m].adults + s.menu[m].kids;
 
-  const needs: { id: GuestFilter; label: string; icon: IconName; tone: string; people: string[]; extra?: string }[] = [
+  const needs: { id: GuestFilter; label: string; icon: IconName; tone: MarkTone; people: string[]; extra?: string }[] = [
     {
       id: "alert",
       label: "Alergie a intolerancie",
       icon: "warning",
-      tone: "bg-declined-soft",
+      tone: "alert",
       people: names((d) => d.alert),
       extra: s.allergens.map((a) => `${ALLERGEN_LABEL[a.id]} ${a.count}`).join(" · "),
     },
-    { id: "gluten", label: "Bez lepku", icon: NEED_ICON.gluten, tone: "bg-waiting-soft", people: names((d) => d.needs.includes("gluten")) },
-    { id: "lactose", label: "Bez laktózy", icon: NEED_ICON.lactose, tone: "bg-info-soft", people: names((d) => d.needs.includes("lactose")) },
-    { id: "other", label: "Iné požiadavky", icon: "message", tone: "bg-neutral-soft", people: names((d) => d.other) },
+    { id: "gluten", label: "Bez lepku", icon: NEED_ICON.gluten, tone: "gluten", people: names((d) => d.needs.includes("gluten")) },
+    { id: "lactose", label: "Bez laktózy", icon: NEED_ICON.lactose, tone: "lactose", people: names((d) => d.needs.includes("lactose")) },
+    { id: "other", label: "Iné požiadavky", icon: "message", tone: "other", people: names((d) => d.other) },
   ];
 
   if (s.total === 0) {
@@ -140,7 +140,7 @@ export function DiningOverview({ people }: { people: Person[] }) {
               const count = n.people.length;
               const body = (
                 <>
-                  <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-[10px] text-foreground", count > 0 ? n.tone : "bg-muted text-muted-foreground")}>
+                  <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-[10px] text-foreground", count > 0 ? MARK_TONE[n.tone] : "bg-muted text-muted-foreground")}>
                     <Icon name={n.icon} size={17} />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">

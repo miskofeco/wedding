@@ -20,11 +20,12 @@ export const ALLERGEN_ICON: Record<Allergen, IconName> = {
 export const MENU_FILL: Record<Menu, string> = { standard: "bg-menu-standard", vegetarian: "bg-menu-vegetarian", vegan: "bg-menu-vegan" };
 
 export type MarkTone = "plant" | "gluten" | "lactose" | "alert" | "other";
-const TONE: Record<MarkTone, string> = {
+/** The tint of each kind of mark, shared with the dining overview's icon tiles. */
+export const MARK_TONE: Record<MarkTone, string> = {
   plant: "bg-coming-soft",
   gluten: "bg-waiting-soft",
   lactose: "bg-info-soft",
-  alert: "bg-declined-soft font-semibold",
+  alert: "bg-declined-soft",
   other: "bg-neutral-soft",
 };
 
@@ -34,7 +35,8 @@ export function Mark({ tone, icon, children, className }: { tone: MarkTone; icon
     <span
       className={cn(
         "inline-flex h-6 shrink-0 items-center gap-1 rounded-full pr-2 pl-1.5 text-[0.6875rem] font-medium whitespace-nowrap text-foreground print:h-auto print:py-px print:ring-1 print:ring-foreground/40",
-        TONE[tone],
+        MARK_TONE[tone],
+        tone === "alert" && "font-semibold",
         className,
       )}
     >
