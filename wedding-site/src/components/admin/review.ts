@@ -67,14 +67,12 @@ export function describeReview(r: Review, answers: Map<string, StoredAnswer>, in
       const inv = r.inviteId ? invites.get(r.inviteId) : undefined;
       // The first id is the newer answer, the one counted; open an older one, the likely leftover.
       const older = r.answerIds[r.answerIds.length - 1];
+      // Always two answers or more: a name repeated within one answer counts each time (records.ts `Guests.people`).
       const n = r.answerIds.length;
       return {
         key,
         title: inv?.household ?? r.people[0] ?? "Odpoveď",
-        detail:
-          n > 1
-            ? `${n} ${plural(n, ["odpoveď", "odpovede", "odpovedí"])} od rôznych ľudí menujú tých istých hostí (${r.people.join(", ")}). Každého rátame raz, z novšej odpovede. Ak to sedí, označte to ako vyriešené.`
-            : `V jednej odpovedi je to isté meno dvakrát (${r.people.join(", ")}). Rátame ho raz.`,
+        detail: `${n} ${plural(n, ["odpoveď", "odpovede", "odpovedí"])} od rôznych ľudí menujú tých istých hostí (${r.people.join(", ")}). Každého rátame raz, z novšej odpovede. Ak to sedí, označte to ako vyriešené.`,
         href: `/admin/odpovede?id=${older}`,
       };
     }
