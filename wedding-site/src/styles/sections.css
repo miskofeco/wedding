@@ -18,6 +18,12 @@
 .menu-panel { position: fixed; inset: var(--nav-h) 0 auto 0; z-index: 49; background: var(--white); padding: 8px var(--gutter) 24px; box-shadow: 0 1px 0 var(--ivory); }
 .menu-panel[hidden] { display: none; }
 .menu-panel a { display: block; padding: 14px 0; font-family: var(--font-display); font-weight: 500; font-size: 1.375rem; text-decoration: none; border-bottom: 1px solid var(--ivory); }
+/* the answer is the menu's one action: the same peony pill as the desktop nav, apart from the section links */
+.menu-panel .menu-panel__cta {
+  --c: var(--peony); --btn-h: 56px; display: flex; width: 100%; margin-top: 20px; padding: 14px 24px; border-bottom: 0;
+  font: 600 1.0625rem/1 var(--font-text);
+}
+.menu-panel .menu-panel__cta[aria-current="page"] { --c: var(--ivory); }
 @media (max-width: 760px) {
   .nav__links, .nav__cta { display: none; }
   .nav__menu { display: inline-flex; }

@@ -118,6 +118,7 @@ export function Nav({ mark }: { mark: string }) {
           </a>
         ))}
         <Link
+          className="btn menu-panel__cta"
           href="/rsvp"
           aria-current={onRsvp ? "page" : undefined}
           style={{ "--i": sections.length } as CSSProperties}
