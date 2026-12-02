@@ -50,6 +50,9 @@ export function nextField(e: React.KeyboardEvent<HTMLInputElement>) {
 /** Edit an answer, or add one received by phone or in person. */
 export function AnswerEditor({ answer, invites, inviteId, onDone, onDirty }: Props) {
   const draft = useDraft(onDirty);
+  // The version the editor opened, not the latest props: a refresh while it's open (coming
+  // back to the app) must not let an old draft overwrite someone else's newer save.
+  const [openedAt] = useState(answer?.updatedAt ?? "");
   const [state, action, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
     const result = await guard(() => saveAnswer(prev, form));
     if (result.status === "saved") {
@@ -102,7 +105,7 @@ export function AnswerEditor({ answer, invites, inviteId, onDone, onDirty }: Pro
   return (
     <form action={action} noValidate onChange={draft.edit}>
       <input type="hidden" name="id" value={answer?.id ?? ""} />
-      <input type="hidden" name="updatedAt" value={answer?.updatedAt ?? ""} />
+      <input type="hidden" name="updatedAt" value={openedAt} />
       <input type="hidden" name="guests" value={attending ? rows.length : ""} />
       <FieldGroup>
         {state.status === "error" && <Notice>{state.message}</Notice>}

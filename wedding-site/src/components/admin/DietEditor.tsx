@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { saveGuestDiet } from "@/app/admin/actions";
 import { initialAdminState, type AdminFormState } from "@/lib/admin";
 import { DIET_CHIPS, readDiet } from "@/lib/diet";
@@ -36,6 +36,10 @@ export function DietEditor({ answerId, slot, version, name, diet }: { answerId: 
   // Decided when it opens, so the server render and every row stay the same and no listener runs per row.
   const [mode, setMode] = useState<"popover" | "sheet" | null>(null);
   const [text, setText] = useState(diet);
+  // The version the editor opened, not the latest props: a refresh while it's open (coming
+  // back to the app) must not let an old draft overwrite someone else's newer save.
+  const [openedAt, setOpenedAt] = useState(version);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const fieldId = useId();
   const [state, action, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
     const result = await guard(() => saveGuestDiet(prev, form));
@@ -58,7 +62,7 @@ export function DietEditor({ answerId, slot, version, name, diet }: { answerId: 
     <>
       <input type="hidden" name="id" value={answerId} />
       <input type="hidden" name="slot" value={slot} />
-      <input type="hidden" name="updatedAt" value={version} />
+      <input type="hidden" name="updatedAt" value={openedAt} />
     </>
   );
 
@@ -147,11 +151,13 @@ export function DietEditor({ answerId, slot, version, name, diet }: { answerId: 
           if (!o) return close();
           // Each opening starts from what is saved, not from an abandoned draft.
           setText(diet);
+          setOpenedAt(version);
           setMode(window.matchMedia(PHONE).matches ? "sheet" : "popover");
         }}
       >
         <PopoverTrigger asChild>
           <Button
+            ref={triggerRef}
             type="button"
             variant="ghost"
             size={hadNote ? "icon-sm" : "sm"}
@@ -184,7 +190,7 @@ export function DietEditor({ answerId, slot, version, name, diet }: { answerId: 
       </Popover>
 
       {/* Phones: the same editor in a sheet. A changed draft keeps it open against a stray swipe. */}
-      <Drawer open={sheet} onClose={close} title="Strava a alergie" sub={name} keep={changed}>
+      <Drawer open={sheet} onClose={close} title="Strava a alergie" sub={name} keep={changed} returnFocus={triggerRef}>
         <form action={action} className="flex flex-col gap-4">
           {hidden}
           {fields}

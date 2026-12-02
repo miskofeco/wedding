@@ -30,7 +30,11 @@ export function useDraft(onDirty?: (dirty: boolean) => void) {
       edited.current = true;
       onDirty?.(true);
     },
-    saved: () => onDirty?.(false),
+    saved: () => {
+      // A save that keeps the form open (a note to show) must guard the next edits again.
+      edited.current = false;
+      onDirty?.(false);
+    },
   };
 }
 
@@ -332,6 +336,8 @@ export function InviteEditor({
   onDirty?: (dirty: boolean) => void;
 }) {
   const draft = useDraft(onDirty);
+  // The version the form opened (see DietEditor): a refresh must not move it under an old draft.
+  const [openedAt] = useState(invite?.updatedAt ?? "");
   const [state, action, pending] = useSave(saveInvite, onDone, true, draft.saved);
   const p = invite ? `i-${invite.id}` : fromAnswer ? `i-from-${fromAnswer.id}` : "i-new";
   const startNames = invite?.members ?? (fromAnswer ? (fromAnswer.attending && fromAnswer.party.length ? fromAnswer.party : [fromAnswer.name]) : []);
@@ -357,7 +363,7 @@ export function InviteEditor({
   return (
     <form action={action} noValidate onChange={draft.edit}>
       <input type="hidden" name="id" value={invite?.id ?? ""} />
-      <input type="hidden" name="updatedAt" value={invite?.updatedAt ?? ""} />
+      <input type="hidden" name="updatedAt" value={openedAt} />
       {fromAnswer && <input type="hidden" name="assign" value={fromAnswer.id} />}
       <FieldGroup>
         {state.status === "error" && <Notice>{state.message}</Notice>}

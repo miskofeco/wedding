@@ -22,9 +22,12 @@ export function Drawer({
   title,
   sub,
   keep,
+  returnFocus,
   children,
 }: {
   keep?: boolean;
+  /** Where focus goes when it closes, for a sheet opened without a Dialog trigger (a popover's button). */
+  returnFocus?: React.RefObject<HTMLElement | null>;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -38,6 +41,11 @@ export function Drawer({
         data-locked={keep ? "" : undefined}
         onInteractOutside={(e) => keep && e.preventDefault()}
         onEscapeKeyDown={(e) => keep && e.preventDefault()}
+        onCloseAutoFocus={(e) => {
+          if (!returnFocus?.current) return;
+          e.preventDefault();
+          returnFocus.current.focus({ preventScroll: true });
+        }}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           titleRef.current?.focus({ preventScroll: true });

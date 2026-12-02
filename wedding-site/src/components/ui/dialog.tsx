@@ -61,6 +61,9 @@ function useSwipeDown(ref: React.RefObject<HTMLDivElement | null>, close: React.
     // `data-locked`: the sheet holds unsaved changes (Drawer `keep`), so only its X closes it.
     if (!el || e.button !== 0 || "locked" in el.dataset || !window.matchMedia("(max-width: 767px)").matches) return
     const target = e.target as HTMLElement
+    // React bubbles pointer events through portals: a sheet opened on top of this one
+    // must not move (and close) this one, only itself.
+    if (target.closest("[data-slot=dialog-content]") !== el) return
     if (!target.closest("[data-sheet-grabber], [data-slot=dialog-header]") || target.closest("button, a, input, textarea, select, [role=button]")) return
     drag.current = { y: e.clientY, t: e.timeStamp, dy: 0, id: e.pointerId }
     el.setPointerCapture(e.pointerId)
@@ -85,14 +88,24 @@ function useSwipeDown(ref: React.RefObject<HTMLDivElement | null>, close: React.
     if (e.type === "pointerup" && (d.dy > DISMISS_PX || (d.dy > 24 && speed > DISMISS_SPEED))) {
       // Finish the slide from where the finger left it, then close without Radix's
       // own exit animation (it would restart from the top).
+      let finished = false
       const done = () => {
+        if (finished) return
+        finished = true
+        el.removeEventListener("transitionend", onEnd)
         el.dataset.swiped = ""
         close.current?.click()
+      }
+      // Only the sheet's own slide counts (a child's transition bubbles here too); and if the
+      // slide never reports its end (the app went to the background), close anyway.
+      const onEnd = (ev: TransitionEvent) => {
+        if (ev.target === el && ev.propertyName === "transform") done()
       }
       if (reduce) return done()
       el.style.transition = "transform 180ms cubic-bezier(0.55, 0, 1, 0.45)"
       el.style.transform = "translateY(100%)"
-      el.addEventListener("transitionend", done, { once: true })
+      el.addEventListener("transitionend", onEnd)
+      setTimeout(done, 260)
       return
     }
     el.style.transition = reduce ? "none" : "transform 260ms cubic-bezier(0.34, 1.36, 0.64, 1)"

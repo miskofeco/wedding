@@ -220,9 +220,18 @@ function PersonRow({
   const k = `${l.key}-${reset}`;
   const [confirming, setConfirming] = useState(false);
   const confirmRef = useRef<HTMLTableCellElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
   useEffect(() => {
-    // Focus the quiet „Nie“, so the button that opened this isn't lost and Enter doesn't remove anyone.
-    if (confirming) confirmRef.current?.querySelector<HTMLButtonElement>("button[type=button]")?.focus();
+    // Focus the quiet „Nie“, so the button that opened this isn't lost and Enter doesn't remove anyone;
+    // after „Nie“, focus goes back to the × that asked.
+    if (confirming) {
+      asked.current = true;
+      confirmRef.current?.querySelector<HTMLButtonElement>("button[type=button]")?.focus();
+    } else if (asked.current) {
+      asked.current = false;
+      removeRef.current?.focus();
+    }
   }, [confirming]);
 
   if (confirming) {
@@ -301,6 +310,7 @@ function PersonRow({
           type="button"
           variant="ghost"
           size="icon-sm"
+          ref={removeRef}
           onClick={() => setConfirming(true)}
           aria-label={`Odobrať z ubytovania: ${l.name}`}
           title="Odobrať z ubytovania"

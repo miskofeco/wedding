@@ -38,8 +38,9 @@ export function AdminChrome() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-        // Under 80px it's the browser's own chrome or a zoom, not a keyboard.
-        if (kb > 80) {
+        // A pinch-zoom shrinks the visual viewport too, but the keyboard never changes its
+        // scale; and under 80px it's the browser's own chrome, not a keyboard.
+        if (vv.scale < 1.01 && kb > 80) {
           root.style.setProperty("--adm-kb", `${kb}px`);
           root.dataset.kb = "";
         } else {

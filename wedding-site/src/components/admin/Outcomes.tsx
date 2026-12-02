@@ -3,7 +3,7 @@
 // The couple's decisions on what the counts can't settle alone: a review marked
 // as settled, a person not counted, an answer restored or chosen over others.
 // Each is one tap and can be undone; the page refreshes with the new counts.
-import { useActionState, useEffect } from "react";
+import { useActionState } from "react";
 import { countPerson, keepAnswer, settleReview } from "@/app/admin/actions";
 import { initialAdminState, type AdminFormState } from "@/lib/admin";
 import { Button } from "@/components/ui/button";
@@ -30,10 +30,13 @@ function OneTap({
   done: string;
   variant?: "default" | "outline" | "ghost";
 }) {
-  const [state, dispatch, pending] = useActionState(action, initialAdminState);
-  useEffect(() => {
-    if (state.status === "saved") toast(done);
-  }, [state, done]);
+  // The toast text is the one shown when tapped: after the save the props flip
+  // („Nepočítať“ becomes „Počítať“), and a later refresh must not toast again.
+  const [state, dispatch, pending] = useActionState(async (prev: AdminFormState, form: FormData) => {
+    const result = await action(prev, form);
+    if (result.status === "saved") toast(done);
+    return result;
+  }, initialAdminState);
   return (
     <form action={dispatch} className="inline-flex flex-col items-start gap-1" onClick={(e) => e.stopPropagation()}>
       {Object.entries(fields).map(([k, v]) => (

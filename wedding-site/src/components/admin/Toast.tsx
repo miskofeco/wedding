@@ -31,7 +31,8 @@ export function Toaster() {
     return () => clearTimeout(t);
   }, [current]);
   return (
-    <div role="status" aria-live="polite" className="contents">
+    // A real (empty) box: WebKit drops `display: contents` elements from the accessibility tree.
+    <div role="status" aria-live="polite">
       {current && (
         // Keyed, so a second toast replays the entrance instead of silently swapping text.
         <p key={current.id} className="adm-toast">
