@@ -29,12 +29,12 @@ export const MARK_TONE: Record<MarkTone, string> = {
   other: "bg-neutral-soft",
 };
 
-/** One mark: a tinted pill with a glyph and a word, so colour is never the only cue. Keeps an outline on paper. */
+/** One mark: a tinted pill with a glyph and a word, so colour is never the only cue. Keeps an outline on paper; 12px on phones. */
 export function Mark({ tone, icon, children, className }: { tone: MarkTone; icon: IconName; children: React.ReactNode; className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full pr-2 pl-1.5 text-[0.6875rem] font-medium whitespace-nowrap text-foreground print:h-auto print:py-px print:ring-1 print:ring-foreground/40",
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full pr-2 pl-1.5 text-[0.6875rem] font-medium whitespace-nowrap text-foreground phone:text-xs print:h-auto print:py-px print:ring-1 print:ring-foreground/40",
         MARK_TONE[tone],
         tone === "alert" && "font-semibold",
         className,

@@ -48,16 +48,17 @@ export default async function KitchenReport() {
 
   return (
     <div className="adm-report min-h-svh bg-background pb-16 print:bg-white print:pb-0">
-      <div className="adm-noprint sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[210mm] flex-wrap items-center gap-2 px-4 py-3">
-          <Button variant="ghost" size="sm" asChild>
+      {/* Outside the admin shell: this bar pads for the notch and the landscape insets itself, and sizes its own taps. */}
+      <div className="adm-noprint sticky top-0 z-10 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[210mm] flex-wrap items-center gap-2 py-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
+          <Button variant="ghost" size="sm" asChild className="phone:min-h-11">
             <Link href="/admin/zoznam#strava">
               <Icon name="chevron" className="rotate-180" data-icon="inline-start" />
               Späť na hostí
             </Link>
           </Button>
           <p className="order-last w-full text-xs text-muted-foreground sm:order-none sm:ml-auto sm:w-auto">V dialógu tlače vyberte „Uložiť ako PDF“.</p>
-          <PrintButton label="Uložiť ako PDF" />
+          <PrintButton label="Uložiť ako PDF" className="phone:min-h-11" />
         </div>
       </div>
 
@@ -181,20 +182,21 @@ export default async function KitchenReport() {
                 sections.map((sec) => (
                   <div key={sec.id} className="adm-report__group">
                     {/* The section title sits in the table head, so it never ends a page alone and repeats when the section runs on. */}
-                    <table className="w-full table-fixed" aria-labelledby={`r-${sec.id}`}>
-                      <colgroup>
+                    {/* Phones stack each row (name and menu, then the note under them): the A4 columns would leave the note ~70px. Screen only, so paper keeps the table. */}
+                    <table className="w-full table-fixed phone:block" aria-labelledby={`r-${sec.id}`}>
+                      <colgroup className="phone:hidden">
                         <col className="w-[7mm]" />
                         <col className="w-[44mm]" />
                         <col className="w-[26mm]" />
                         <col />
                       </colgroup>
-                      <thead>
-                        <tr>
-                          <th colSpan={4} className="pt-[2mm] pb-[1mm] text-left font-normal">
-                            <h3 id={`r-${sec.id}`} className={cn("flex items-center gap-[1.5mm] text-[9pt] font-semibold", sec.id === "alert" && "text-destructive")}>
+                      <thead className="phone:block">
+                        <tr className="phone:block">
+                          <th colSpan={4} className="pt-[2mm] pb-[1mm] text-left font-normal phone:block">
+                            <h3 id={`r-${sec.id}`} className={cn("flex items-center gap-[1.5mm] text-[9pt] font-semibold phone:flex-wrap phone:text-sm", sec.id === "alert" && "text-destructive")}>
                               {sec.id === "alert" && <Icon name="warning" size={14} />}
                               {sec.title} <span className="font-normal text-muted-foreground tabular-nums">· {sec.rows.length}</span>
-                              {sec.note && <span className="font-normal text-muted-foreground">· {sec.note}</span>}
+                              {sec.note && <span className="font-normal text-muted-foreground phone:basis-full phone:text-xs">· {sec.note}</span>}
                             </h3>
                           </th>
                         </tr>
@@ -205,18 +207,24 @@ export default async function KitchenReport() {
                           <th scope="col">Úpravy a poznámka hosťa</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="phone:block">
                         {sec.rows.map((r) => {
                           n++;
                           return (
-                            <tr key={`${r.answerId}-${r.name}-${n}`} className={cn("border-t border-border align-top [&>*]:py-[1.6mm]", r.diet.alert && "adm-ink bg-declined-soft/45")}>
+                            <tr
+                              key={`${r.answerId}-${r.name}-${n}`}
+                              className={cn(
+                                "border-t border-border align-top [&>*]:py-[1.6mm] phone:grid phone:grid-cols-[1.75rem_minmax(0,1fr)_auto] phone:gap-x-2 phone:px-1",
+                                r.diet.alert && "adm-ink bg-declined-soft/45",
+                              )}
+                            >
                               <td className="pl-[1mm] text-muted-foreground tabular-nums">{n}</td>
                               <th scope="row" className="pr-[2mm] text-left font-semibold">
                                 {r.name}
                                 {r.kid && <span className="ml-[1.5mm] text-[8pt] font-normal text-muted-foreground">dieťa</span>}
                               </th>
-                              <td className="pr-[2mm]">{MENU_LABEL[r.diet.menu]}</td>
-                              <td className="pr-[1mm]">
+                              <td className="pr-[2mm] phone:text-right">{MENU_LABEL[r.diet.menu]}</td>
+                              <td className="pr-[1mm] phone:col-[2/-1] phone:pt-0!">
                                 <span className="flex flex-col gap-[1mm]">
                                   <DietMarks diet={r.diet} className="adm-ink" />
                                   <span className="whitespace-pre-line [overflow-wrap:anywhere]">„{r.dietary.trim()}“</span>

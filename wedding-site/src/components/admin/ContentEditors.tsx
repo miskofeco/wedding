@@ -21,12 +21,14 @@ import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field as UiField, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatStamp } from "@/lib/format";
 import { guestHref } from "@/lib/guest-url";
 import { Icon } from "./Icon";
+import { InlineConfirm } from "./InlineConfirm";
 import { Notice } from "./PageHead";
 
 type Errors = Partial<Record<string, string>>;
@@ -58,7 +60,7 @@ function Field({
       <div className="flex items-baseline justify-between gap-2">
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
         {max !== undefined && count !== undefined && count > max * 0.7 && (
-          <span className={cn("text-[0.6875rem] tabular-nums text-muted-foreground", count > max && "font-semibold text-destructive")}>
+          <span className={cn("text-xs tabular-nums text-muted-foreground", count > max && "font-semibold text-destructive")}>
             {count}/{max}
           </span>
         )}
@@ -91,10 +93,11 @@ function PicturePick({
         <span className="w-24 md:w-27">
           <Tint src={art(value, "black")} c={tint[0]} c2={tint[1]} reveal={false} />
         </span>
-        <span className="text-[0.6875rem] font-medium text-muted-foreground">Zmeniť obrázok</span>
+        <span className="text-xs font-medium text-muted-foreground">Zmeniť obrázok</span>
       </button>
       {open && (
-        <div className="grid grid-cols-3 gap-1 rounded-md bg-background p-1.5" role="radiogroup" aria-label="Obrázok">
+        // Fades in, so the grid reads as opening from the button rather than jumping in.
+        <div className="adm-fade grid grid-cols-3 gap-1 rounded-md bg-background p-1.5" role="radiogroup" aria-label="Obrázok">
           {PICTURES.map((p) => (
             <button
               key={p}
@@ -155,7 +158,10 @@ function TintPick({ value, onChange }: { value: [Colour, Colour]; onChange: (v: 
     <div className="flex flex-col gap-2">
       {(["Hlavná farba", "Malá škvrna"] as const).map((label, slot) => (
         <fieldset key={label} className="flex flex-wrap gap-0.5 md:gap-1.5">
-          <legend className="mb-1 w-full text-[0.6875rem] font-medium text-muted-foreground">{label}</legend>
+          {/* The chosen colour by name, so it isn't told by the swatch alone (or by a hover title a phone never shows). */}
+          <legend className="mb-1 w-full text-xs font-medium text-muted-foreground">
+            {label}: <span className="text-foreground">{TINT_NAMES[value[slot]]}</span>
+          </legend>
           {TINTS.map((c) => (
             /* A 44px tap area on phones around the 24px swatch. */
             <label
@@ -199,7 +205,8 @@ function ItemTools({
   label: string;
 }) {
   return (
-    <div className="flex gap-0.5">
+    // Apart on touch screens, so a move never lands on the trash next to it.
+    <div className="flex gap-0.5 touch:gap-2">
       <Button
         type="button"
         variant="ghost"
@@ -282,19 +289,30 @@ function SaveBar({
   updatedAt: string | null;
   preview: string;
 }) {
-  const [reset, resetAction, resetting] = useActionState(resetSiteContent, initialContentState);
+  const [confirming, setConfirming] = useState(false);
+  const [reset, resetAction, resetting] = useActionState(async (prev: ContentFormState, form: FormData) => {
+    const r = await resetSiteContent(prev, form);
+    if (r.status === "saved") setConfirming(false);
+    return r;
+  }, initialContentState);
   const [retry, retryAction, retrying] = useActionState(retryGuestRefresh, initialContentState);
   // The newest of a save, a reset and a retry; the reset form is gone once the content is back to the defaults.
   const latest = [state, reset, retry].reduce((a, b) => (b.at > a.at ? b : a));
   const warning = latest.status === "saved" ? latest.warning : undefined;
+  const canReset = !!updatedAt && !dirty;
   return (
-    <Card className="sticky bottom-20 z-10 gap-2 py-2.5 shadow-lg ring-1 ring-foreground/10 lg:bottom-4">
+    // Clears the tab bar and the home indicator on phones; floats just above the page edge from lg up.
+    <Card className="sticky bottom-[calc(var(--adm-tabbar-h)+var(--adm-safe-bottom)+0.5rem)] z-10 gap-2 py-2.5 shadow-lg ring-1 ring-foreground/10 lg:bottom-4">
       <CardContent className="flex flex-col gap-1.5">
         <form action={action} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="key" value={k} />
           <input type="hidden" name="value" value={JSON.stringify(value)} />
           <input type="hidden" name="updatedAt" value={updatedAt ?? ""} />
-          <p className={cn("flex-[1_1_200px] text-xs", dirty ? "font-medium text-foreground" : "text-muted-foreground")} role="status">
+          {/* Phones keep one row: the status shares it with the save button and „Ďalšie“. */}
+          <p
+            className={cn("min-w-0 flex-[1_1_200px] text-xs phone:flex-[1_1_0%]", dirty ? "font-medium text-foreground" : "text-muted-foreground")}
+            role="status"
+          >
             {pending ? (
               "Ukladám…"
             ) : state.status === "invalid" || state.status === "error" ? (
@@ -317,37 +335,78 @@ function SaveBar({
               {retrying ? "Obnovujem…" : "Obnoviť web znova"}
             </Button>
           )}
-          <Button variant="ghost" asChild>
+          <Button variant="ghost" asChild className="phone:hidden">
             <a href={guestHref(preview)} target="_blank" rel="noopener">
               <Icon name="external" data-icon="inline-start" />
               Pozrieť na webe
             </a>
           </Button>
           {dirty && (
-            <Button type="button" variant="outline" onClick={revert} disabled={pending}>
+            <Button type="button" variant="outline" onClick={revert} disabled={pending} className="phone:hidden">
               Zahodiť zmeny
             </Button>
           )}
           <Button type="submit" disabled={!dirty || pending}>
             {pending ? "Ukladám…" : "Uložiť a zverejniť"}
           </Button>
+          {/* The menu is portaled out of this form, so its items only navigate or set state, never submit. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              {/* asChild hands the trigger its own data-slot, so the tap size and press are added here. */}
+              <Button type="button" variant="ghost" size="icon" aria-label="Ďalšie" className="adm-press hidden min-h-11 min-w-11 phone:inline-flex">
+                <Icon name="more" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top" className="w-60">
+              <DropdownMenuItem asChild className="min-h-11">
+                <a href={guestHref(preview)} target="_blank" rel="noopener">
+                  <Icon name="external" />
+                  Pozrieť na webe
+                </a>
+              </DropdownMenuItem>
+              {dirty && (
+                <DropdownMenuItem className="min-h-11" disabled={pending} onSelect={revert}>
+                  <Icon name="close" />
+                  Zahodiť zmeny
+                </DropdownMenuItem>
+              )}
+              {canReset && (
+                <DropdownMenuItem className="min-h-11" disabled={resetting} onSelect={() => setConfirming(true)}>
+                  <Icon name="undo" />
+                  Vrátiť na pôvodný obsah
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </form>
-        {updatedAt && !dirty && (
-          <form
-            action={resetAction}
-            className="flex items-center gap-2"
-            onSubmit={(e) => {
-              if (!window.confirm("Vrátiť túto časť webu na pôvodný obsah zo súborov? Vaše úpravy sa stratia.")) e.preventDefault();
-            }}
-          >
-            <input type="hidden" name="key" value={k} />
-            <Button type="submit" variant="link" size="sm" className="px-0 text-muted-foreground" disabled={resetting}>
+        {canReset &&
+          (confirming ? (
+            // A sibling of the save form: InlineConfirm is a form of its own.
+            <InlineConfirm
+              action={resetAction}
+              label="Vrátiť na pôvodný obsah"
+              question="Vrátiť túto časť na pôvodný obsah zo súborov? Vaše úpravy sa stratia."
+              confirm="Áno, vrátiť"
+              busy="Vraciam…"
+              pending={resetting}
+              onCancel={() => setConfirming(false)}
+              footer={reset.status === "error" && <FieldError className="basis-full">{reset.message}</FieldError>}
+            >
+              <input type="hidden" name="key" value={k} />
+            </InlineConfirm>
+          ) : (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="w-fit px-0 text-muted-foreground phone:hidden"
+              disabled={resetting}
+              onClick={() => setConfirming(true)}
+            >
               <Icon name="undo" data-icon="inline-start" />
               Vrátiť na pôvodný obsah
             </Button>
-            {reset.status === "error" && <FieldError>{reset.message}</FieldError>}
-          </form>
-        )}
+          ))}
       </CardContent>
     </Card>
   );
@@ -645,14 +704,26 @@ export function DetailsEditor({ initial, updatedAt, weddingDay }: { initial: Det
             hint="Po tomto dni sa formulár zatvorí. Ukazuje sa aj v pozvánke na odpoveď."
           >
             {(p) => (
-              <Input
-                className="w-48"
-                type="date"
-                max={weddingDay}
-                {...p}
-                value={d.deadline ?? ""}
-                onChange={(x) => set({ deadline: x.target.value || null })}
-              />
+              // iOS draws an empty date field as a short blank pill: a plain field look, a line's height and a hint fix it.
+              <span className="relative block w-48 phone:w-full">
+                <Input
+                  className="w-full appearance-none [&::-webkit-date-and-time-value]:min-h-[1.5em] [&::-webkit-date-and-time-value]:text-left"
+                  type="date"
+                  max={weddingDay}
+                  {...p}
+                  value={d.deadline ?? ""}
+                  onChange={(x) => set({ deadline: x.target.value || null })}
+                />
+                {/* Only iOS leaves an empty date field blank; other browsers show their own dd.mm.rrrr. */}
+                {!d.deadline && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-[9px] hidden items-center text-base text-muted-foreground supports-[-webkit-touch-callout:none]:flex"
+                  >
+                    Vyberte dátum
+                  </span>
+                )}
+              </span>
             )}
           </Field>
         </CardContent>

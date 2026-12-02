@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Drawer } from "./Drawer";
+import { ActionBar, Drawer } from "./Drawer";
 import { EmptyLine, Notice } from "./PageHead";
 import { SearchBox } from "./DataTable";
 import { guard } from "./guard";
@@ -113,8 +113,12 @@ function FromGuests({ candidates, onDone }: { candidates: Candidate[]; onDone: (
       {[...picked].map((k) => (
         <input key={k} type="hidden" name="t" value={k} />
       ))}
-      <SearchBox value={query} onChange={setQuery} placeholder="Meno alebo domácnosť…" />
-      <div className="flex max-h-[45vh] flex-col gap-1 overflow-y-auto overscroll-contain rounded-lg bg-background/70 p-1.5 sm:max-h-80">
+      {/* The sheet is outside .adm, whose touch rules size an input group; this one is sized here. */}
+      <div className="max-md:[&_[data-slot=input-group]]:min-h-11 touch:[&_[data-slot=input-group]]:min-h-11">
+        <SearchBox value={query} onChange={setQuery} placeholder="Meno alebo domácnosť…" />
+      </div>
+      {/* On phones the list flows in the sheet, which scrolls; a box scrolling inside it traps the thumb. */}
+      <div className="flex flex-col gap-1 rounded-lg bg-background/70 p-1.5 md:max-h-80 md:overflow-y-auto md:overscroll-contain">
         {shown.length === 0 && <EmptyLine className="p-2">Nikto takýto.</EmptyLine>}
         {shown.map((g) => {
           const keys = g.items.map((c) => c.key);
@@ -147,10 +151,13 @@ function FromGuests({ candidates, onDone }: { candidates: Candidate[]; onDone: (
       </div>
       <Choices prefix="guests" />
       {state.status === "error" && <Notice>{state.message}</Notice>}
-      <Button type="submit" disabled={pending || picked.size === 0} className="adm-press self-end max-md:min-h-11 max-md:w-full">
-        {pending ? <Icon name="loader" className="adm-spin" data-icon="inline-start" /> : <Icon name="plus" data-icon="inline-start" />}
-        {picked.size ? `Pridať (${picked.size})` : "Vyberte hostí"}
-      </Button>
+      {/* Pinned to the sheet's bottom while this list is in view; the section below has its own bar. */}
+      <ActionBar className="mt-2 mb-0">
+        <Button type="submit" disabled={pending || picked.size === 0} className="adm-press">
+          {pending ? <Icon name="loader" className="adm-spin" data-icon="inline-start" /> : <Icon name="plus" data-icon="inline-start" />}
+          {picked.size ? `Pridať (${picked.size})` : "Vyberte hostí"}
+        </Button>
+      </ActionBar>
     </form>
   );
 }
@@ -192,10 +199,12 @@ function ByName({ onDone }: { onDone: () => void }) {
       </div>
       <Choices prefix="name" />
       {state.status === "error" && <Notice>{state.message}</Notice>}
-      <Button type="submit" variant="outline" disabled={pending} className="adm-press self-end max-md:min-h-11 max-md:w-full">
-        {pending ? <Icon name="loader" className="adm-spin" data-icon="inline-start" /> : <Icon name="plus" data-icon="inline-start" />}
-        Pridať na ubytovanie
-      </Button>
+      <ActionBar>
+        <Button type="submit" variant="outline" disabled={pending} className="adm-press">
+          {pending ? <Icon name="loader" className="adm-spin" data-icon="inline-start" /> : <Icon name="plus" data-icon="inline-start" />}
+          Pridať na ubytovanie
+        </Button>
+      </ActionBar>
     </form>
   );
 }

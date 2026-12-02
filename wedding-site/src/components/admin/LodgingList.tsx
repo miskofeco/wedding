@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { saveLodging } from "@/app/admin/actions";
 import { initialAdminState } from "@/lib/admin";
@@ -16,10 +16,12 @@ import { EmptyState, FilterChips, SearchBox, TableCard, Toolbar, ToolbarEnd } fr
 import { plural } from "./format";
 import { guard } from "./guard";
 import { Icon } from "./Icon";
+import { InlineConfirm } from "./InlineConfirm";
 import { Named } from "./Initials";
 import { PLACE_FILL } from "./LodgingOverview";
 import { Notice } from "./PageHead";
 import { Segmented } from "./Segmented";
+import { toast } from "./Toast";
 
 type GroupBy = "household" | "place" | "none";
 
@@ -52,30 +54,72 @@ function useSave() {
   const [error, setError] = useState<string | null>(null);
   // Bumped after a failed save, so the controls drop the choice that didn't stick.
   const [reset, setReset] = useState(0);
-  const save = (op: "set" | "add" | "remove", targets: string[], fields: Partial<Record<"place" | "placeNote" | "payer", string>> = {}) =>
+  // Whose rows are saving now and whose were just saved: a small mark beside their names.
+  const [busy, setBusy] = useState<readonly string[]>([]);
+  const [done, setDone] = useState<{ keys: readonly string[]; at: number } | null>(null);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(null), 1600);
+    return () => clearTimeout(t);
+  }, [done]);
+  const save = (op: "set" | "add" | "remove", targets: string[], fields: Partial<Record<"place" | "placeNote" | "payer", string>> = {}) => {
+    setBusy((b) => [...b, ...targets]);
     start(async () => {
       const form = new FormData();
       form.set("op", op);
       for (const t of targets) form.append("t", t);
       for (const [k, v] of Object.entries(fields)) form.set(k, v ?? "");
       const result = await guard(() => saveLodging(initialAdminState, form));
+      setBusy((b) => b.filter((k) => !targets.includes(k)));
       if (result.status === "error" || result.status === "invalid") {
         setError(result.message ?? "Uloženie zlyhalo. Skúste to znova.");
         setReset((n) => n + 1);
-      } else setError(null);
+        // The row may be far below the message at the top of the list.
+        toast("Zmena sa neuložila");
+      } else {
+        setError(null);
+        setDone({ keys: targets, at: Date.now() });
+      }
     });
-  return { pending, error, reset, save, dismiss: () => setError(null) };
+  };
+  const mark = (key: string): Mark => (busy.includes(key) ? "saving" : done?.keys.includes(key) ? done.at : null);
+  return { pending, error, reset, save, mark, dismiss: () => setError(null) };
 }
+/** A row's save state: saving, saved (when, so a second save replays the tick), or nothing. */
+type Mark = "saving" | number | null;
 type Save = ReturnType<typeof useSave>["save"];
 
-export function PlaceSelect({ value, mixed, label, onPick, className }: { value: Place | ""; mixed?: boolean; label: string; onPick: (p: Place | "") => void; className?: string }) {
+export function PlaceSelect({
+  value,
+  mixed,
+  label,
+  onPick,
+  className,
+  dotClassName,
+}: {
+  value: Place | "";
+  mixed?: boolean;
+  label: string;
+  onPick: (p: Place | "") => void;
+  className?: string;
+  dotClassName?: string;
+}) {
+  // The dot follows the choice at once, like PayerPick; the parent remounts it (key) with the saved value.
+  const [current, setCurrent] = useState<Place | "" | undefined>(mixed ? undefined : value);
   return (
     <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
-      <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", mixed ? "bg-muted-foreground/30" : PLACE_FILL[value])} />
+      <span
+        aria-hidden="true"
+        className={cn("size-2.5 shrink-0 rounded-full transition-colors", current === undefined ? "bg-muted-foreground/30" : PLACE_FILL[current], dotClassName)}
+      />
       <NativeSelect
         aria-label={label}
         defaultValue={mixed ? "mixed" : value}
-        onChange={(e) => e.target.value !== "mixed" && onPick(e.target.value as Place | "")}
+        onChange={(e) => {
+          if (e.target.value === "mixed") return;
+          setCurrent(e.target.value as Place | "");
+          onPick(e.target.value as Place | "");
+        }}
         className="w-40 max-md:flex-1 [&_select]:bg-card max-md:[&_select]:h-11 max-md:[&_select]:text-[0.8125rem]"
       >
         {mixed && (
@@ -94,7 +138,19 @@ export function PlaceSelect({ value, mixed, label, onPick, className }: { value:
   );
 }
 
-export function PayerPick({ name, value, label, onPick }: { name: string; value: Payer | "" | undefined; label: string; onPick: (p: Payer | "") => void }) {
+export function PayerPick({
+  name,
+  value,
+  label,
+  onPick,
+  className,
+}: {
+  name: string;
+  value: Payer | "" | undefined;
+  label: string;
+  onPick: (p: Payer | "") => void;
+  className?: string;
+}) {
   // Shows the choice at once; the parent remounts it (key) with the saved value.
   const [current, setCurrent] = useState(value);
   return (
@@ -107,7 +163,7 @@ export function PayerPick({ name, value, label, onPick }: { name: string; value:
         setCurrent(p);
         onPick(p);
       }}
-      className="flex-nowrap max-md:w-full max-md:*:h-10 max-md:*:flex-1 max-md:*:justify-center"
+      className={cn("flex-nowrap max-md:w-full max-md:*:h-10 max-md:*:flex-1 max-md:*:justify-center", className)}
     />
   );
 }
@@ -132,24 +188,91 @@ function PlaceNote({ value, name, onSave }: { value: string; name: string; onSav
   );
 }
 
-function PersonRow({ l, n, showHousehold, save, reset }: { l: Lodger; n: number; showHousehold: boolean; save: Save; reset: number }) {
+/** Saving, then a tick that fades out: the only sign on the row itself that a change stuck. */
+function SaveMark({ mark }: { mark: Mark }) {
+  if (mark === "saving") return <Icon name="loader" size={14} className="adm-spin text-muted-foreground" />;
+  if (mark === null) return null;
+  return <Icon key={mark} name="check" size={14} className="animate-out fade-out fill-mode-forwards text-coming delay-1000 duration-500" />;
+}
+
+function PersonRow({
+  l,
+  n,
+  cols,
+  showHousehold,
+  save,
+  reset,
+  pending,
+  mark,
+  arriving,
+}: {
+  l: Lodger;
+  n: number;
+  cols: number;
+  showHousehold: boolean;
+  save: Save;
+  reset: number;
+  pending: boolean;
+  mark: Mark;
+  /** Shown because its group was just opened: the rows fade in under the heading. */
+  arriving: boolean;
+}) {
   const k = `${l.key}-${reset}`;
+  const [confirming, setConfirming] = useState(false);
+  const confirmRef = useRef<HTMLTableCellElement>(null);
+  useEffect(() => {
+    // Focus the quiet „Nie“, so the button that opened this isn't lost and Enter doesn't remove anyone.
+    if (confirming) confirmRef.current?.querySelector<HTMLButtonElement>("button[type=button]")?.focus();
+  }, [confirming]);
+
+  if (confirming) {
+    return (
+      <TableRow className="adm-fade">
+        <TableCell ref={confirmRef} colSpan={cols} data-actions="" className="whitespace-normal">
+          <InlineConfirm
+            action={() => save("remove", [l.key])}
+            label={`Odobrať z ubytovania: ${l.name}`}
+            question={`Odobrať ${l.name} z ubytovania?`}
+            confirm="Áno, odobrať"
+            busy="Odoberám…"
+            pending={pending}
+            onCancel={() => setConfirming(false)}
+          />
+        </TableCell>
+      </TableRow>
+    );
+  }
+
   return (
-    <TableRow>
-      <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{n}</TableCell>
-      <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
+    <TableRow
+      // Phones: the name with its remove button, then place and payer side by side (~125px a person).
+      className={cn(
+        "phone:grid-cols-[minmax(0,1fr)_auto]! phone:gap-x-2! phone:px-3! phone:py-3!",
+        arriving && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200",
+      )}
+    >
+      <TableCell className="text-right text-muted-foreground tabular-nums">{n}</TableCell>
+      <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal phone:col-[1]!">
         <Named name={l.name} tone={l.place ? "coming" : "waiting"}>
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {l.name}
             {l.kid && <Badge variant="info">dieťa</Badge>}
             {l.source === "added" && <Badge variant="both">pridaný</Badge>}
             {l.source === "manual" && <Badge variant="both">mimo hostí</Badge>}
+            <SaveMark mark={mark} />
           </span>
         </Named>
       </TableHead>
-      <TableCell data-label="Miesto" data-wide="" className="whitespace-normal">
+      <TableCell data-label="Miesto" className="whitespace-normal">
         <span className="flex flex-col gap-1.5 md:flex-row md:items-center">
-          <PlaceSelect key={`p-${k}-${l.place}`} value={l.place} label={`Miesto: ${l.name}`} onPick={(place) => save("set", [l.key], { place })} />
+          <PlaceSelect
+            key={`p-${k}-${l.place}`}
+            value={l.place}
+            label={`Miesto: ${l.name}`}
+            onPick={(place) => save("set", [l.key], { place })}
+            // The card has no room for it beside the payer; the select names the place anyway.
+            dotClassName="phone:hidden"
+          />
           {l.place === "other" && (
             <span className="min-w-0 md:w-44">
               <PlaceNote key={`n-${k}-${l.placeNote}`} value={l.placeNote} name={l.name} onSave={(placeNote) => save("set", [l.key], { placeNote })} />
@@ -157,26 +280,33 @@ function PersonRow({ l, n, showHousehold, save, reset }: { l: Lodger; n: number;
           )}
         </span>
       </TableCell>
-      <TableCell data-label="Kto platí" data-wide="">
-        <PayerPick key={`$-${k}-${l.payer}`} name={`payer-${l.key}`} value={l.payer} label={`Kto platí: ${l.name}`} onPick={(payer) => save("set", [l.key], { payer })} />
+      <TableCell data-label="Kto platí">
+        <PayerPick
+          key={`$-${k}-${l.payer}`}
+          name={`payer-${l.key}`}
+          value={l.payer}
+          label={`Kto platí: ${l.name}`}
+          onPick={(payer) => save("set", [l.key], { payer })}
+          className="phone:w-auto! phone:*:flex-none! phone:*:px-2!"
+        />
       </TableCell>
       {showHousehold && (
-        <TableCell data-label="Domácnosť" className="whitespace-normal">
+        <TableCell data-label="Domácnosť" className="whitespace-normal phone:col-[1/-1]!">
           {l.household}
         </TableCell>
       )}
-      <TableCell data-actions="" className="w-10 text-right">
+      {/* On a phone card it sits at the end of the name line. */}
+      <TableCell data-actions="" className="w-10 text-right phone:col-[2]! phone:row-[1]! phone:self-center phone:justify-self-end">
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          onClick={() => save("remove", [l.key])}
+          onClick={() => setConfirming(true)}
           aria-label={`Odobrať z ubytovania: ${l.name}`}
           title="Odobrať z ubytovania"
-          className="adm-noprint adm-press text-muted-foreground hover:text-destructive max-md:h-11 max-md:w-full max-md:justify-start max-md:gap-2 max-md:px-2"
+          className="adm-noprint adm-press text-muted-foreground hover:text-destructive phone:-my-1.5"
         >
           <Icon name="close" />
-          <span className="md:hidden">Odobrať z ubytovania</span>
         </Button>
       </TableCell>
     </TableRow>
@@ -202,7 +332,9 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
   const [groupBy, setGroupBy] = useState<GroupBy>("household");
   // Groups start collapsed; these are the ones opened, per grouping („household:g:…“, „place:hlinne“).
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const { pending, error, reset, save, dismiss } = useSave();
+  const { pending, error, reset, save, mark, dismiss } = useSave();
+  // The household whose „Odobrať všetkých“ waits for a yes.
+  const [confirmGroup, setConfirmGroup] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     const c = Object.fromEntries(LODGING_FILTERS.map((f) => [f, 0])) as Record<LodgingFilter, number>;
@@ -259,7 +391,8 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
 
   return (
     <div className="flex flex-col gap-3" aria-busy={pending}>
-      <div className="adm-noprint flex flex-col gap-2 px-(--card-spacing)">
+      {/* Stays under the top bar while the list scrolls; the negative margin keeps the spacing it had. A failed save shows here, in view. */}
+      <div className="adm-noprint z-20 -my-2 flex flex-col gap-2 bg-card/95 px-(--card-spacing) py-2 phone:sticky phone:top-[calc(var(--adm-topbar-h)+var(--adm-safe-top))] phone:backdrop-blur-sm">
         <Toolbar>
           <SearchBox value={query} onChange={setQuery} placeholder="Meno, domácnosť, miesto…" />
           <ToolbarEnd>
@@ -282,10 +415,13 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
             </div>
           </ToolbarEnd>
         </Toolbar>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <FilterChips label="Filtrovať ubytovaných" value={filter} onChange={setFilter} options={chips} />
+        {/* One row on phones too: the chips swipe sideways beside the fold button. */}
+        <div className="flex items-center justify-between gap-2 md:flex-wrap">
+          <div className="min-w-0 max-md:flex-1">
+            <FilterChips label="Filtrovať ubytovaných" value={filter} onChange={setFilter} options={chips} />
+          </div>
           {groupBy !== "none" && groups.length > 0 && !narrowed && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAll(!allOpen)} className="adm-press text-muted-foreground max-md:min-h-11">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setAll(!allOpen)} className="adm-press shrink-0 text-muted-foreground max-md:min-h-11">
               <Icon name="unfold" data-icon="inline-start" />
               {allOpen ? "Zbaliť všetky" : "Rozbaliť všetky"}
             </Button>
@@ -360,7 +496,7 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
                             aria-expanded={open}
                             onClick={() => toggle(g.key)}
                             disabled={narrowed}
-                            className="adm-press -ml-1.5 flex min-h-9 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent max-md:min-h-11"
+                            className="adm-press -ml-1.5 flex min-h-9 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent max-md:min-h-11 touch:min-h-11"
                           >
                             <Icon
                               name="chevronDown"
@@ -382,7 +518,23 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
                             </span>
                           </button>
                           {/* A household's controls: the same choice for everyone in it at once, open or not. */}
-                          {groupBy === "household" && (many || !open) && (
+                          {groupBy === "household" && confirmGroup === g.key && (
+                            <span className="adm-noprint adm-fade w-full md:w-auto">
+                              <InlineConfirm
+                                action={() => {
+                                  save("remove", keys);
+                                  setConfirmGroup(null);
+                                }}
+                                label={`Odobrať z ubytovania: ${g.name}`}
+                                question={many ? `Odobrať všetkých ${g.items.length} z ubytovania?` : `Odobrať ${g.items[0].name} z ubytovania?`}
+                                confirm="Áno, odobrať"
+                                busy="Odoberám…"
+                                pending={pending}
+                                onCancel={() => setConfirmGroup(null)}
+                              />
+                            </span>
+                          )}
+                          {groupBy === "household" && (many || !open) && confirmGroup !== g.key && (
                             <span className={cn("adm-noprint flex w-full flex-wrap items-center gap-2 md:w-auto", !open && "max-md:hidden")}>
                               <span className={cn("text-xs text-muted-foreground max-md:w-full", !many && "invisible max-md:hidden")}>Všetkým:</span>
                               <PlaceSelect
@@ -404,7 +556,7 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => save("remove", keys)}
+                                onClick={() => setConfirmGroup(g.key)}
                                 className="adm-press justify-start text-muted-foreground hover:text-destructive max-md:min-h-11 md:min-w-34"
                               >
                                 <Icon name="close" data-icon="inline-start" />
@@ -418,8 +570,22 @@ export function LodgingList({ staying }: { staying: Lodger[] }) {
                   )}
                   {g.items.map((l) => {
                     n++;
+                    // A table's rows can't share one collapsing wrapper (adm-collapse), so an opened group's rows fade in instead.
                     if (!open) return null;
-                    return <PersonRow key={l.key} l={l} n={n} showHousehold={showHousehold} save={save} reset={reset} />;
+                    return (
+                      <PersonRow
+                        key={l.key}
+                        l={l}
+                        n={n}
+                        cols={cols}
+                        showHousehold={showHousehold}
+                        save={save}
+                        reset={reset}
+                        pending={pending}
+                        mark={mark(l.key)}
+                        arriving={groupBy !== "none" && !narrowed}
+                      />
+                    );
                   })}
                 </Fragment>
               );

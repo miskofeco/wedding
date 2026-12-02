@@ -162,7 +162,7 @@ export function DiningOverview({ people }: { people: Person[] }) {
                   {count > 0 ? (
                     <Link
                       href={filterHref(n.id)}
-                      className="adm-press flex items-start gap-3 rounded-lg bg-background/70 p-2.5 transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="adm-press-row flex min-h-11 items-start gap-3 rounded-lg bg-background/70 p-2.5 hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       {body}
                     </Link>

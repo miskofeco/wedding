@@ -42,7 +42,7 @@ export default async function ContentPage({ params }: { params: Promise<{ part: 
                 href={`/admin/obsah/${p}`}
                 aria-current={p === part ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-7 items-center rounded-sm px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground max-md:h-11",
+                  "inline-flex h-7 items-center rounded-sm px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground max-md:h-11 touch:h-11",
                   p === part && "bg-card text-foreground shadow-xs",
                 )}
               >

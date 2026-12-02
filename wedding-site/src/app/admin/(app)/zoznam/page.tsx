@@ -143,7 +143,12 @@ export default async function PeoplePage() {
             </TableHeader>
             <TableBody>
               {kitchen.map((p) => (
-                <TableRow key={`${p.answerId}-${p.slot}`} className={p.diet.alert ? "bg-declined-soft/30 hover:bg-declined-soft/45" : undefined}>
+                <TableRow
+                  key={`${p.answerId}-${p.slot}`}
+                  // Keeps the allergy tint when the row turns into a card on phones.
+                  data-alert={p.diet.alert || undefined}
+                  className={p.diet.alert ? "bg-declined-soft/30 hover:bg-declined-soft/45" : undefined}
+                >
                   <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
                     <Named name={p.name} tone={p.diet.alert ? "declined" : "neutral"}>
                       <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -158,7 +163,7 @@ export default async function PeoplePage() {
                       {MENU_LABEL[p.diet.menu]}
                     </span>
                   </TableCell>
-                  <TableCell data-label="Strava" data-wide="" className="whitespace-normal">
+                  <TableCell data-label="Strava" data-wide="" className="whitespace-normal phone:order-last">
                     <span className="flex items-start gap-2">
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
                         <DietMarks diet={p.diet} />
@@ -167,6 +172,7 @@ export default async function PeoplePage() {
                       <DietEditor answerId={p.answerId} slot={p.slot} version={versions[p.answerId] ?? ""} name={p.name} diet={p.dietary} />
                     </span>
                   </TableCell>
+                  {/* On a phone card Menu and Domácnosť share a line; the diet note runs full width under them. */}
                   <TableCell data-label="Domácnosť" className="whitespace-normal">
                     {p.household}
                   </TableCell>

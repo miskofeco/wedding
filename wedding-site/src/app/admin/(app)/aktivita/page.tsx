@@ -113,7 +113,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                   href={f.value ? `/admin/aktivita?kto=${f.value}` : "/admin/aktivita"}
                   aria-current={on ? "page" : undefined}
                   className={cn(
-                    "inline-flex min-h-11 items-center gap-2 rounded-md px-3.5 text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-9",
+                    "inline-flex min-h-11 items-center gap-2 rounded-md px-3.5 text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-9 touch:min-h-11",
                     on && "bg-card text-foreground shadow-xs",
                   )}
                 >
@@ -145,13 +145,14 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </span>
           </h2>
           <Card className="py-0">
-            <ol className="divide-y divide-border">
+            {/* The day's lines rise in one after another as the page arrives. */}
+            <ol className="adm-rise divide-y divide-border">
               {day.items.map((e) => {
                 const what = target(e);
                 const note = detailText(e);
                 const p = stampParts(e.at);
                 return (
-                  <li key={e.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3.5 px-4 py-3.5 md:px-5">
+                  <li key={e.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-3.5 md:gap-x-3.5 md:px-5">
                     <span className="relative">
                       <WhoDisc actor={e.actor} />
                       <span
@@ -165,7 +166,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                       </span>
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className={cn("text-sm/snug font-medium text-pretty", alarming(e.action) && "text-destructive")}>
+                      <span className={cn("text-sm/snug font-medium text-pretty [overflow-wrap:anywhere]", alarming(e.action) && "text-destructive")}>
                         {ACTIONS[e.action]}
                         {what && <span className="font-normal text-muted-foreground"> · {what}</span>}
                       </span>

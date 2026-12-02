@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { fold, SIDES, type Person } from "@/lib/records";
 import { GUEST_FILTERS, readDiet, type Diet, type GuestFilter } from "@/lib/diet";
+import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -120,7 +121,8 @@ export function GuestList({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 adm-noprint px-(--card-spacing)">
+      {/* Stays under the top bar while the list scrolls; the negative margin keeps the spacing it had. */}
+      <div className="adm-noprint z-20 -my-2 flex flex-col gap-2 bg-card/95 px-(--card-spacing) py-2 phone:sticky phone:top-[calc(var(--adm-topbar-h)+var(--adm-safe-top))] phone:backdrop-blur-sm">
         <Toolbar>
           <SearchBox value={query} onChange={setQuery} placeholder="Meno, domácnosť, strava…" />
           <ToolbarEnd>
@@ -196,51 +198,82 @@ export function GuestList({
                   )}
                   {g.items.map(({ p, d }) => {
                     n++;
+                    const editor = (
+                      <DietEditor answerId={p.answerId} slot={p.slot} version={versions[p.answerId] ?? ""} name={p.name} diet={d.noted ? p.dietary : ""} />
+                    );
+                    // On a phone card the hidden columns read as one quiet line beside the marks.
+                    const meta = [
+                      groupBy !== "household" && p.household,
+                      withInvites && groupBy !== "side" && p.side && SIDES[p.side],
+                      withInvites && groupBy !== "group" && p.group,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
                     return (
                       <TableRow
                         key={`${p.answerId}-${p.slot}`}
                         data-alert={d.alert || undefined}
-                        className={d.alert ? "bg-declined-soft/30 hover:bg-declined-soft/45" : undefined}
+                        // Phones: two lines, the name with its edit button, then the marks and the facts (~70px a person).
+                        className={cn("phone:gap-y-1.5! phone:py-2.5!", d.alert && "bg-declined-soft/30 hover:bg-declined-soft/45")}
                       >
                         <TableCell className="text-right text-muted-foreground tabular-nums">{n}</TableCell>
                         <TableHead scope="row" className="h-auto py-2.5 font-semibold whitespace-normal">
-                          <Named name={p.name} tone={d.alert ? "declined" : "neutral"}>
-                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                          <div className="phone:hidden">
+                            <Named name={p.name} tone={d.alert ? "declined" : "neutral"}>
+                              <span className="inline-flex flex-wrap items-center gap-1.5">
+                                {p.name}
+                                {p.kid && <Badge variant="info">dieťa</Badge>}
+                              </span>
+                            </Named>
+                          </div>
+                          <div className="hidden items-center gap-2 phone:flex">
+                            <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                               {p.name}
                               {p.kid && <Badge variant="info">dieťa</Badge>}
                             </span>
-                          </Named>
+                            {/* The 44px button overhangs the line instead of making it taller. */}
+                            <span className="-my-2.5 shrink-0">{editor}</span>
+                          </div>
                         </TableHead>
-                        <TableCell data-label="Strava" data-wide="" className="whitespace-normal">
+                        <TableCell
+                          data-label="Strava"
+                          data-wide=""
+                          data-empty={(!d.noted && !meta) || undefined}
+                          className="whitespace-normal phone:before:hidden!"
+                        >
                           <span className="flex items-start gap-2">
-                            {d.noted ? (
-                              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                <DietMarks diet={d} />
-                                {/* Marks say it all when every word was understood; the note shows when it has more. */}
-                                {(d.other || d.alert) && (
-                                  <span className="text-xs/relaxed whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{p.dietary}</span>
+                            <span className="flex min-w-0 flex-1 flex-col gap-1 self-center">
+                              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                                {d.noted ? (
+                                  <DietMarks diet={d} />
+                                ) : (
+                                  <span className="phone:hidden">
+                                    <Dash />
+                                  </span>
                                 )}
+                                {meta && <span className="hidden text-xs text-muted-foreground phone:inline">{meta}</span>}
                               </span>
-                            ) : (
-                              <span className="flex-1 self-center">
-                                <Dash />
-                              </span>
-                            )}
-                            <DietEditor answerId={p.answerId} slot={p.slot} version={versions[p.answerId] ?? ""} name={p.name} diet={d.noted ? p.dietary : ""} />
+                              {/* Marks say it all when every word was understood; the note shows when it has more. */}
+                              {d.noted && (d.other || d.alert) && (
+                                <span className="text-xs/relaxed whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{p.dietary}</span>
+                              )}
+                            </span>
+                            <span className="shrink-0 phone:hidden">{editor}</span>
                           </span>
                         </TableCell>
+                        {/* Phones show these in the line above, so the card stays two lines. */}
                         {groupBy !== "household" && (
-                          <TableCell data-label="Domácnosť" className="whitespace-normal">
+                          <TableCell data-label="Domácnosť" className="whitespace-normal phone:hidden!">
                             {p.household}
                           </TableCell>
                         )}
                         {withInvites && groupBy !== "side" && (
-                          <TableCell data-label="Strana" data-empty={!p.side || undefined}>
+                          <TableCell data-label="Strana" data-empty={!p.side || undefined} className="phone:hidden!">
                             {p.side ? SIDES[p.side] : <Dash />}
                           </TableCell>
                         )}
                         {withInvites && groupBy !== "group" && (
-                          <TableCell data-label="Skupina" data-empty={!p.group || undefined}>
+                          <TableCell data-label="Skupina" data-empty={!p.group || undefined} className="phone:hidden!">
                             {p.group || <Dash />}
                           </TableCell>
                         )}
