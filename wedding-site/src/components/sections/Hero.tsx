@@ -5,6 +5,7 @@ import { art } from "@/lib/art";
 import { tie } from "@/lib/format";
 import { Tint } from "../Tint";
 import { Names, Write, writeTime } from "../Write";
+import { SECTION } from "./ids";
 
 /** Where each fact of the „where“ line starts: as the one before it is nearly down, so the line is inked in one go. */
 const whereAt = (parts: string[], i: number) => parts.slice(0, i).reduce((t, p) => t + Math.round(writeTime(`${tie(p)}\u00a0·`, "line") * 0.6), 0);
@@ -12,7 +13,7 @@ const whereAt = (parts: string[], i: number) => parts.slice(0, i).reduce((t, p) 
 export function Hero() {
   const { couple } = site;
   return (
-    <section className="hero" id="uvod" aria-labelledby="names">
+    <section className="hero" id={SECTION.intro} aria-labelledby="names">
       <Tint className="sticker hero__bloom hero__bloom--left" src={art("rose-corner", "black")} c="apricot" c2="butter" eager reveal={false} />
       <Tint
         className="sticker hero__art"
@@ -51,7 +52,7 @@ export function Hero() {
         <Write mode="prose" text={tie(site.intro)} start={Math.round(writeTime(site.vow, "prose") * 0.7)} />
       </p>
       <div className="hero__actions">
-        <a className="btn btn--solid" href="#program">
+        <a className="btn btn--solid" href={`#${SECTION.programme}`}>
           Pozrieť program
         </a>
         <Link className="btn" href="/rsvp" style={{ "--c": "var(--sage)" } as CSSProperties}>

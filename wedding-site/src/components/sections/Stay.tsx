@@ -1,25 +1,26 @@
-import type { CSSProperties } from "react";
 import { stays } from "@/content";
 import { art } from "@/lib/art";
 import { formatKm, tie } from "@/lib/format";
 import { Drawing } from "../Drawing";
 import { Write } from "../Write";
+import { delay } from "../delay";
+import { SECTION } from "./ids";
 
 // Each stop waits for the road, which draws with scroll and ends at 70 % of the viewport:
 // its pin drops as the road reaches it and the card slides in 90 ms later.
 const stop = { "data-rv-group": "", "data-rv-margin": "0px 0px -30% 0px", "data-rv-threshold": "0" };
-const card = { "--d": "90ms" } as CSSProperties;
+const card = delay(90);
 
 export function Stay() {
   return (
-    <section className="stay" id="ubytovanie" aria-labelledby="stay-h">
+    <section className="stay" id={SECTION.stay} aria-labelledby="stay-h">
       <div className="wrap stay__grid">
         <div className="stay__copy" data-rv-group="">
           <Drawing className="stay__lantern rv rv--ink" src={art("lantern", "white")} />
-          <h2 id="stay-h" className="rv rv--write" style={{ "--d": "400ms" } as CSSProperties}>
+          <h2 id="stay-h" className="rv rv--write" style={delay(400)}>
             <Write text={tie("Cesta domov môže počkať")} />
           </h2>
-          <p className="lead rv rv--write" style={{ "--d": "850ms" } as CSSProperties}>
+          <p className="lead rv rv--write" style={delay(850)}>
             <Write
               mode="prose"
               text={tie("Zábava potrvá do rána, a tak sme pre vás vybrali zopár miest na prespanie blízko stodoly. Ráno sa potom nikam neponáhľajte.")}

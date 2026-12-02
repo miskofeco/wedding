@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { googleCalendarUrl } from "@/lib/calendar";
 import { getSiteContent } from "@/lib/content";
-import { AppleLogo, GoogleLogo } from "./CalendarLogos";
+import { CalendarButtons, ICS_FILE, ICS_HREF } from "./CalendarButtons";
 import { Disclosure } from "./Disclosure";
 
 /** The butter „Pridať do kalendára“ disclosure: Google, Apple and an .ics for the rest. */
@@ -12,16 +12,9 @@ export async function CalendarMenu({ className, style }: { className?: string; s
       <summary className="btn cal__toggle">Pridať do kalendára</summary>
       <div className="cal__drop">
         <div className="cal__menu">
-          <a className="btn cal__btn cal__btn--google" href={calendarUrl} target="_blank" rel="noopener noreferrer">
-            <GoogleLogo />
-            Google Kalendár<span className="sr-only"> (otvorí sa v novom okne)</span>
-          </a>
-          <a className="btn cal__btn cal__btn--apple" href="/svadba.ics" download="svadba-barbora-michal.ics">
-            <AppleLogo />
-            Apple Kalendár
-          </a>
+          <CalendarButtons googleUrl={calendarUrl} />
         </div>
-        <a className="cal__other" href="/svadba.ics" download="svadba-barbora-michal.ics">
+        <a className="cal__other" href={ICS_HREF} download={ICS_FILE}>
           Outlook a&nbsp;iné kalendáre (.ics)
         </a>
       </div>

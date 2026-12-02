@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { PaletteColour } from "@/content/types";
 import { tie } from "@/lib/format";
+import { delay } from "./delay";
 
 const CYCLE_MS = 4000;
 
@@ -54,7 +55,7 @@ export function PaletteStory({ palette }: { palette: PaletteColour[] }) {
 
   return (
     <>
-      <figure className="gowns rv" ref={fit} style={{ "--d": "200ms" } as CSSProperties}>
+      <figure className="gowns rv" ref={fit} style={delay(200)}>
         {palette.map((p, i) => (
           <span
             className="gowns__fill"

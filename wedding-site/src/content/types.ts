@@ -88,6 +88,8 @@ export interface Photo {
 }
 
 export interface Stay {
+  /** Stable key: the map picks its pins by it. */
+  id: string;
   name: string;
   /** Short name on the drawn map. */
   mapName: string;
@@ -98,6 +100,8 @@ export interface Stay {
   note: Pending<string>;
   /** Set when the whole place is held for the guests: shown as a callout with an icon. */
   reserved?: string;
+  /** Rough price per person for a reserved place, as the couple gave it (shown in the RSVP form). */
+  price?: string;
   url: Pending<string>;
   /** Geocoded address; `null` for beds in the barn's own grounds (shown on the venue plan instead). */
   at: Pending<LatLng>;

@@ -9,9 +9,11 @@ import { art } from "@/lib/art";
 import { DIET_CHIPS } from "@/lib/diet";
 import { tie } from "@/lib/format";
 import { initialRsvpState, LIMITS, parseRsvp, type Field, type RsvpState } from "@/lib/rsvp";
-import { AppleLogo, GoogleLogo } from "./CalendarLogos";
-import { InfoTip, KidPick } from "./KidPick";
+import { CalendarButtons } from "./CalendarButtons";
+import { InfoTip } from "./InfoTip";
+import { KidPick } from "./KidPick";
 import { Tint } from "./Tint";
+import { SECTION } from "./sections/ids";
 
 function FieldError({ id, state }: { id: Field; state: RsvpState }) {
   const message = state.errors[id];
@@ -218,8 +220,6 @@ function DietList({ state, people }: { state: RsvpState; people: string[] }) {
 
 /** The guesthouse held for the guests (the stay marked `reserved`), if there is one. */
 const held = stays.find((s) => s.reserved);
-/** Rough price the couple gave; the guesthouse's own price list is not final yet. */
-const HELD_PRICE = "približne 30\u00A0€ za osobu";
 
 /** Non-binding yes / no about the held guesthouse. Optional: neither radio is picked at first. */
 function StayStep({ state }: { state: RsvpState }) {
@@ -233,7 +233,7 @@ function StayStep({ state }: { state: RsvpState }) {
         </legend>
         <p className="field__hint" id="stay-hint">
           {tie(
-            `${held.name} (${held.town}${km}) máme celý zarezervovaný pre našich hostí. Nocľah vyjde ${HELD_PRICE}. Zatiaľ len zisťujeme záujem, odpoveď vás k ničomu nezaväzuje. Nepovinné.`,
+            `${held.name} (${held.town}${km}) máme celý zarezervovaný pre našich hostí. ${held.price ? `Nocľah vyjde ${held.price}. ` : ""}Zatiaľ len zisťujeme záujem, odpoveď vás k ničomu nezaväzuje. Nepovinné.`,
           )}
         </p>
         {typeof held.url === "string" && (
@@ -466,26 +466,19 @@ export function RsvpForm({ calendarUrl, privacy }: RsvpFormProps) {
         </p>
         {coming && (
           <div className="reply-end__cal">
-            <a className="btn cal__btn cal__btn--google" href={calendarUrl} target="_blank" rel="noopener noreferrer">
-              <GoogleLogo />
-              Google Kalendár<span className="sr-only"> (otvorí sa v novom okne)</span>
-            </a>
-            <a className="btn cal__btn cal__btn--apple" href="/svadba.ics" download="svadba-barbora-michal.ics">
-              <AppleLogo />
-              Apple a&nbsp;iné kalendáre
-            </a>
+            <CalendarButtons googleUrl={calendarUrl} />
           </div>
         )}
         <p className="reply-end__links">
           {coming ? (
             <>
-              <Link className="link" href="/#program">
+              <Link className="link" href={`/#${SECTION.programme}`}>
                 Pozrieť program
               </Link>
-              <Link className="link" href="/#ubytovanie">
+              <Link className="link" href={`/#${SECTION.stay}`}>
                 Kde prespať
               </Link>
-              <Link className="link" href="/#otazky">
+              <Link className="link" href={`/#${SECTION.faq}`}>
                 Časté otázky
               </Link>
             </>

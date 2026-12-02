@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import type { LightPhase } from "@/content/light";
 import type { SunDay } from "@/content/types";
 import { clock, shadowLength } from "@/lib/sun";
+import { delay } from "./delay";
 import { Drawing } from "./Drawing";
+import { clamp, FOLLOW, passage } from "./scroll";
 import { Write } from "./Write";
 
 const PARKED = 19 * 60 + 45; // without JavaScript or motion: deep in the golden hour
@@ -14,11 +16,8 @@ const SCROLL_FROM = 18 * 60 + 45; // scroll walks the sun through the evening wh
 const SCROLL_TO = 21 * 60 + 17; // the lantern lit, ten minutes into the dusk
 const HOLD = 0.05; // share of the walk spent still at each end, so the first and last minute read
 const RELEASE = 0.03; // scroll that hands the sun back from the slider, as a share of the walk
-const FOLLOW = 0.12; // share of the gap closed per frame, as the map's car
 const TZ = "Europe/Bratislava";
 
-const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
-const ease = (t: number) => t * t * (3 - 2 * t);
 const decimal = new Intl.NumberFormat("sk-SK", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const degrees = (n: number) => `${decimal.format(n).replace("-", "−")}°`;
 const COMPASS = ["S", "SV", "V", "JV", "J", "JZ", "Z", "SZ"];
@@ -129,9 +128,7 @@ export function SunLive({ day, phases, sliderLabel, moments, lantern }: SunLiveP
     };
     const through = () => {
       if (held) return clamp((top - run.getBoundingClientRect().top) / Math.max(1, run.offsetHeight - stage.offsetHeight));
-      const box = sky.getBoundingClientRect();
-      const vh = window.innerHeight;
-      return ease(clamp((vh * 0.92 - (box.top + box.height / 2)) / (vh * 0.84)));
+      return passage(sky.getBoundingClientRect());
     };
     const target = (t: number) => {
       const s = clamp((t - HOLD) / (1 - 2 * HOLD)) * (stops.length - 1);
@@ -233,7 +230,7 @@ export function SunLive({ day, phases, sliderLabel, moments, lantern }: SunLiveP
               if (!p.label) return null;
               const a = startOf(p);
               const b = n + 1 < phases.length ? startOf(phases[n + 1]) : day.to;
-              const style = { left: `${x(a)}%`, maxWidth: `${x(b) - x(a)}%`, "--d": `${Math.round(250 + 700 * (x(a) / 100))}ms` } as CSSProperties;
+              const style = { left: `${x(a)}%`, maxWidth: `${x(b) - x(a)}%`, ...delay(Math.round(250 + 700 * (x(a) / 100))) };
               return (
                 <p key={p.name} className={`sky__lab rv rv--write${p.colour === "olive" ? " sky__lab--night" : ""}`} style={style}>
                   <b>
@@ -246,14 +243,14 @@ export function SunLive({ day, phases, sliderLabel, moments, lantern }: SunLiveP
             <Drawing
               className="sky__lantern rv rv--ink"
               src={lantern}
-              style={{ left: `${x(day.events.civilDusk.at + 22)}%`, "--d": "1000ms" } as CSSProperties}
+              style={{ left: `${x(day.events.civilDusk.at + 22)}%`, ...delay(1000) }}
             />
-            <p className="sky__moon rv rv--write" style={{ "--d": "1100ms" } as CSSProperties}>
+            <p className="sky__moon rv rv--write" style={delay(1100)}>
               <Write mode="line" text={`Úplná tma o ${clock(day.events.night.at)}. Mesiac vyjde až o ${clock(day.moonrise.at)}.`} />
             </p>
           </div>
 
-          <div className="scrub rv" data-idle={touched ? undefined : ""} style={{ "--d": "200ms" } as CSSProperties}>
+          <div className="scrub rv" data-idle={touched ? undefined : ""} style={delay(200)}>
             <label className="scrub__label wrap" htmlFor="sun-time">
               {sliderLabel}
             </label>
@@ -283,7 +280,7 @@ export function SunLive({ day, phases, sliderLabel, moments, lantern }: SunLiveP
               {clock(exact)}
             </p>
             {/* every phase's words in one cell, the current one shown: the readout keeps the height of the longest */}
-            <div className="read__phases rv" style={{ "--d": "120ms" } as CSSProperties}>
+            <div className="read__phases rv" style={delay(120)}>
               {phases.map((p) => (
                 <div key={p.name} className={p === phase ? "on" : undefined}>
                   <p className="read__phase">{p.name}</p>
@@ -291,7 +288,7 @@ export function SunLive({ day, phases, sliderLabel, moments, lantern }: SunLiveP
                 </div>
               ))}
             </div>
-            <dl className="read__facts rv" style={{ "--d": "240ms" } as CSSProperties}>
+            <dl className="read__facts rv" style={delay(240)}>
               <div>
                 <dt>Výška slnka</dt>
                 <dd>{degrees(el)}</dd>
@@ -402,7 +399,7 @@ function Compass({ day, phases, azimuth, lit, up, onPick }: CompassProps) {
   };
 
   return (
-    <div className="compass rv rv--ink" style={{ "--d": "300ms" } as CSSProperties}>
+    <div className="compass rv rv--ink" style={delay(300)}>
       <svg ref={svgRef} viewBox={`0 0 ${S} ${S}`} role="img" aria-label={label} onPointerMove={drag}>
         <circle className="compass__ground" cx={C} cy={C} r={R + 34} />
         <path className="compass__day" d={arc(e.sunrise.azimuth, azOf(e.goldenStart.at), R)} />

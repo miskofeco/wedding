@@ -5,6 +5,8 @@ import { art } from "@/lib/art";
 import { tie } from "@/lib/format";
 import { Drawing } from "../Drawing";
 import { Write, writeTime } from "../Write";
+import { delay } from "../delay";
+import { SECTION } from "./ids";
 
 /** Name, address and time, one per line; the time line waits until there is a time. */
 function details(place: Place): string[] {
@@ -12,7 +14,6 @@ function details(place: Place): string[] {
   return [name, place.address, place.time && `od ${place.time}`].filter((line): line is string => Boolean(line));
 }
 
-const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
 // Panels reveal as groups (the text rises, the cropped drawing is pushed into frame 120 ms later);
 // panels that enter together follow each other 120 ms apart (data-rv-stagger).
@@ -40,13 +41,13 @@ function PlacePanel({ place, drawing }: { place: Place; drawing: string }) {
         </p>
       </div>
       <Drawing className="panel__art rv" src={drawing} />
-      <div className="panel__foot rv rv--brush" style={d(1450)}>
+      <div className="panel__foot rv rv--brush" style={delay(1450)}>
         {place.mapUrl ? (
           <a className="btn" href={place.mapUrl} target="_blank" rel="noopener noreferrer">
             Otvoriť mapu<span className="sr-only"> (otvorí sa v novom okne)</span>
           </a>
         ) : (
-          <a className="btn" href="#mapa">
+          <a className="btn" href={`#${SECTION.map}`}>
             Pozrieť na mape
           </a>
         )}
@@ -59,7 +60,7 @@ function PlacePanel({ place, drawing }: { place: Place; drawing: string }) {
 export async function Places() {
   const { places } = await getSiteContent();
   return (
-    <section className="trip" id="miesta" aria-label="Miesta" data-rv-stagger="120">
+    <section className="trip" id={SECTION.places} aria-label="Miesta" data-rv-stagger="120">
       <PlacePanel place={places.church} drawing={art("church", "apricot")} />
       <div className="panel panel--mid" style={{ "--c": "var(--apricot)" } as CSSProperties} {...group}>
         <Drawing className="panel__art rv" src={art("couple-kiss", "ivory")} />

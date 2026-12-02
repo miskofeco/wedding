@@ -4,18 +4,34 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { art } from "@/lib/art";
+import { SECTION, type SectionId } from "./sections/ids";
 import { Tint } from "./Tint";
 
 const sections = [
-  { id: "program", label: "Program" },
-  { id: "miesta", label: "Miesta" },
-  { id: "farby", label: "Farby" },
-  { id: "ubytovanie", label: "Ubytovanie" },
-  { id: "otazky", label: "Otázky" },
-] as const;
+  { id: SECTION.programme, label: "Program" },
+  { id: SECTION.places, label: "Miesta" },
+  { id: SECTION.palette, label: "Farby" },
+  { id: SECTION.stay, label: "Ubytovanie" },
+  { id: SECTION.faq, label: "Otázky" },
+] as const satisfies readonly { id: SectionId; label: string }[];
 
-// Sections without a link of their own keep the underline on the link they belong to.
-const partOf: Record<string, string> = { prosby: "miesta", mapa: "miesta" };
+type LinkId = (typeof sections)[number]["id"];
+
+// The link each section underlines: sections without a link of their own keep it on the link before them, so the
+// underline stays on from the programme to the end; the hero has none.
+const underline: Record<SectionId, LinkId | null> = {
+  [SECTION.intro]: null,
+  [SECTION.programme]: SECTION.programme,
+  [SECTION.places]: SECTION.places,
+  [SECTION.requests]: SECTION.places,
+  [SECTION.map]: SECTION.places,
+  [SECTION.palette]: SECTION.palette,
+  [SECTION.goldenHour]: SECTION.palette,
+  [SECTION.stay]: SECTION.stay,
+  [SECTION.faq]: SECTION.faq,
+  [SECTION.rsvp]: SECTION.faq,
+  [SECTION.photos]: SECTION.faq,
+};
 
 export function Nav({ mark }: { mark: string }) {
   const pathname = usePathname();
@@ -23,7 +39,7 @@ export function Nav({ mark }: { mark: string }) {
   const onRsvp = pathname === "/rsvp";
   const base = home ? "" : "/";
   const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState<string | null>(null);
+  const [current, setCurrent] = useState<LinkId | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const links = useRef<HTMLUListElement>(null);
 
@@ -31,19 +47,22 @@ export function Nav({ mark }: { mark: string }) {
   useEffect(() => {
     if (!home) return;
     const observer = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setCurrent(partOf[e.target.id] ?? e.target.id)),
+      (entries) => entries.forEach((e) => e.isIntersecting && setCurrent(underline[e.target.id as SectionId] ?? null)),
       { rootMargin: "-40% 0px -55% 0px" },
     );
     document.querySelectorAll("main section[id]").forEach((s) => observer.observe(s));
     return () => observer.disconnect();
   }, [home]);
 
+  // The nav outlives the home page, so the underline shows only there.
+  const active = home ? current : null;
+
   // One underline slides to the current section's link (motion.css draws it from these values).
   useEffect(() => {
     const ul = links.current;
     if (!ul) return;
     const place = () => {
-      const a = current ? ul.querySelector<HTMLElement>(`a[href$="#${current}"]`) : null;
+      const a = active ? ul.querySelector<HTMLElement>(`a[href$="#${active}"]`) : null;
       if (!a) return ul.removeAttribute("data-bar");
       ul.style.setProperty("--bar-x", `${a.offsetLeft}px`);
       ul.style.setProperty("--bar-y", `${a.offsetTop + a.offsetHeight - 5}px`);
@@ -54,7 +73,7 @@ export function Nav({ mark }: { mark: string }) {
     const resize = new ResizeObserver(place);
     resize.observe(ul);
     return () => resize.disconnect();
-  }, [current]);
+  }, [active]);
 
   // Escape closes the menu and returns focus to its button; a press outside the panel closes it too.
   useEffect(() => {
@@ -81,7 +100,7 @@ export function Nav({ mark }: { mark: string }) {
     <>
       <nav className="nav" aria-label="Hlavná navigácia">
         <div className="wrap nav__inner">
-          <a className="nav__mark" href={home ? "#uvod" : "/"}>
+          <a className="nav__mark" href={home ? `#${SECTION.intro}` : "/"}>
             {mark.split("&").map((part, i) => (
               <Fragment key={i}>
                 {i > 0 && <span className="nav__amp">&amp;</span>}
@@ -92,7 +111,7 @@ export function Nav({ mark }: { mark: string }) {
           <ul className="nav__links" ref={links}>
             {sections.map((s) => (
               <li key={s.id}>
-                <a href={`${base}#${s.id}`} aria-current={current === s.id ? "true" : undefined}>
+                <a href={`${base}#${s.id}`} aria-current={active === s.id ? "true" : undefined}>
                   {s.label}
                 </a>
               </li>

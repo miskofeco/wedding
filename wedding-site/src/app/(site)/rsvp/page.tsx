@@ -13,6 +13,7 @@ import { RsvpGate } from "@/components/RsvpGate";
 import { Closing } from "@/components/sections/Closing";
 import "@/styles/rsvp.css";
 import { Write } from "@/components/Write";
+import { SECTION } from "@/components/sections/ids";
 
 export const metadata: Metadata = {
   title: `Potvrdiť účasť · ${site.couple.first} & ${site.couple.second}`,
@@ -95,7 +96,7 @@ export default async function RsvpPage() {
                   <dd>{until ? `do ${until}, jedna za domácnosť` : "jedna za domácnosť"}</dd>
                 </div>
               </dl>
-              <Link className="link invite__link" href="/#program">
+              <Link className="link invite__link" href={`/#${SECTION.programme}`}>
                 Pozrieť program dňa
               </Link>
             </aside>

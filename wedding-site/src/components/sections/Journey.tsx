@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { churchToBarn, churchToVranov, stays, toplaRiver } from "@/content";
 import { hills, malaDomasa, ondavaRiver, town, velkaDomasa, villages } from "@/content/landscape";
 import { getSiteContent } from "@/lib/content";
@@ -9,6 +8,8 @@ import { projection, smoothPath, type Point } from "@/lib/geo";
 import { areaPath, Clearance, grove, placeMark, plansPath, street, townPlan, treesPath, village, type Box, type Plan } from "@/lib/mapArt";
 import { MapCar } from "../MapCar";
 import { Write } from "../Write";
+import { delay } from "../delay";
+import { SECTION } from "./ids";
 
 // A verified link when the couple confirms it; until then, the village itself
 // (a real place, not a guessed address).
@@ -32,8 +33,8 @@ export async function Journey() {
   const [cx, cy] = project(church.at);
   const [bx, by] = project(venue.at);
   const mapped = stays.filter((s): s is Stay & { at: NonNullable<Stay["at"]> } => s.at !== null);
-  const pension = mapped.find((s) => s.town === "Hlinné");
-  const hotel = mapped.find((s) => s.town !== "Hlinné");
+  const pension = mapped.find((s) => s.id === "skorpion");
+  const hotel = mapped.find((s) => s.id === "patriot");
   const road = smoothPath(churchToBarn.map(project));
   const vranovRoad = smoothPath(churchToVranov.map(project));
   const river = smoothPath(toplaRiver.map(project), 4);
@@ -56,13 +57,13 @@ export async function Journey() {
   if (hotelAt) keep.push([hotelAt[0] - 76, hotelAt[1] - 226, hotelAt[0] + 260, hotelAt[1] - 88], [hotelAt[0] - 16, hotelAt[1] - 16, hotelAt[0] + 16, hotelAt[1] + 16]);
 
   return (
-    <section className="journey" id="mapa" aria-labelledby="journey-h">
+    <section className="journey" id={SECTION.map} aria-labelledby="journey-h">
       <div className="wrap">
         <div className="journey__head" data-rv-group="">
           <h2 id="journey-h" className="rv rv--write">
             <Write text={tie("Zo Skrabského do Zlatníka")} />
           </h2>
-          <p className="lead rv rv--write" style={{ "--d": "480ms" } as CSSProperties}>
+          <p className="lead rv rv--write" style={delay(480)}>
             <Write
               mode="prose"
               text={tie(
@@ -114,13 +115,13 @@ export async function Journey() {
           </text>
 
           {/* north and scale, top right and bottom left where the land is empty */}
-          <g className="map__north map__fade" aria-hidden="true" style={{ "--d": "750ms" } as CSSProperties}>
+          <g className="map__north map__fade" aria-hidden="true" style={delay(750)}>
             <path d="M1110 150 L1110 64 M1094 84 L1110 64 L1126 84" />
             <text x="1110" y="186" textAnchor="middle">
               S
             </text>
           </g>
-          <g className="map__scale map__fade" aria-hidden="true" style={{ "--d": "750ms" } as CSSProperties}>
+          <g className="map__scale map__fade" aria-hidden="true" style={delay(750)}>
             <path d={`M70 930 v-12 M70 924 h${SCALE_KM * PX_PER_KM} M${70 + SCALE_KM * PX_PER_KM} 930 v-12`} />
             <text x={70 + SCALE_KM * PX_PER_KM + 14} y="932">
               1 km
@@ -136,7 +137,7 @@ export async function Journey() {
               width="210"
               height="210"
               className="map__img map__lm map__lm--barn map__stamp"
-              style={{ "--d": "300ms" } as CSSProperties}
+              style={delay(300)}
             />
             <text className="map__town map__fade" x={bx - 121} y={by - 214} textAnchor="middle">
               Zlatník
@@ -146,7 +147,7 @@ export async function Journey() {
             </text>
           </a>
           {/* parking at the barn: the road sign, under the barn's label */}
-          <g className="map__parking map__img map__drop" role="img" aria-label="Parkovisko pri stodole" style={{ "--d": "380ms" } as CSSProperties}>
+          <g className="map__parking map__img map__drop" role="img" aria-label="Parkovisko pri stodole" style={delay(380)}>
             <rect x={bx - 24} y={by + 60} width="48" height="48" rx="9" />
             <rect className="map__parking-edge" x={bx - 19.5} y={by + 64.5} width="39" height="39" rx="6" />
             <text x={bx} y={by + 98} textAnchor="middle">
@@ -154,7 +155,7 @@ export async function Journey() {
             </text>
           </g>
           <circle className="map__pulse" cx={bx} cy={by} r="14" aria-hidden="true" />
-          <circle className="map__pin map__drop" data-stop="barn" cx={bx} cy={by} r="8" style={{ "--d": "300ms" } as CSSProperties} />
+          <circle className="map__pin map__drop" data-stop="barn" cx={bx} cy={by} r="8" style={delay(300)} />
 
           <a data-stop="church" href={mapHref(church)} target="_blank" rel="noopener noreferrer" aria-label={`Skrabské, kostol: ${mapLabel(church, "ku kostolu")}`}>
             <ellipse className="map__hit" cx={cx + 190} cy={cy - 70} rx="220" ry="100" />
@@ -165,7 +166,7 @@ export async function Journey() {
               width="170"
               height="170"
               className="map__img map__lm map__stamp"
-              style={{ "--d": "150ms" } as CSSProperties}
+              style={delay(150)}
             />
             <text className="map__town map__fade" x={cx + 204} y={cy - 74}>
               Skrabské
@@ -174,7 +175,7 @@ export async function Journey() {
               kostol · obrad
             </text>
           </a>
-          <circle className="map__pin map__drop" data-stop="church" cx={cx} cy={cy} r="8" style={{ "--d": "150ms" } as CSSProperties} />
+          <circle className="map__pin map__drop" data-stop="church" cx={cx} cy={cy} r="8" style={delay(150)} />
 
           {pension && <StayMark stay={pension} at={project(pension.at)} offset={[70, -82]} delay={450} />}
           {hotel && <StayMark stay={hotel} at={project(hotel.at)} offset={[-40, -170]} short="Vranov n. T." delay={600} />}
@@ -204,7 +205,7 @@ function StayMark({
   at: [x, y],
   offset: [dx, dy],
   short,
-  delay,
+  delay: ms,
 }: {
   stay: Stay;
   at: [number, number];
@@ -215,11 +216,11 @@ function StayMark({
 }) {
   const lx = x + dx;
   const ly = y + dy;
-  const d = { "--d": `${delay}ms` } as CSSProperties;
+  const d = delay(ms);
   return (
     <>
       <path className="map__leader map__fade" d={`M${x} ${y} L${lx + 14} ${ly + 70}`} style={d} />
-      <a data-stop="stay" href="#ubytovanie" aria-label={`Nocľah: ${stay.name}, ${stay.town}. Pozrieť ubytovanie`}>
+      <a data-stop="stay" href={`#${SECTION.stay}`} aria-label={`Nocľah: ${stay.name}, ${stay.town}. Pozrieť ubytovanie`}>
         <ellipse className="map__hit" cx={lx + 120} cy={ly + 40} rx="150" ry="70" />
         <image
           href={art("lantern", "black")}
