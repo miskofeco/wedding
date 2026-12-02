@@ -186,6 +186,11 @@ html :focus-visible { outline: revert-layer; outline-offset: revert-layer; borde
   .adm { scrollbar-color: var(--input) transparent; accent-color: var(--coming); }
   /* Links, summaries and plain buttons without a ring of their own. */
   a:focus-visible, button:not([data-slot]):focus-visible { @apply rounded-sm outline-2 outline-offset-2 outline-ring; }
+  /* Buttons and toggles keep their pill shape and get the same 2px offset ink outline (butter in the ink
+     chrome). One rule here instead of per-component utilities: shadcn's `outline-none` sets
+     --tw-outline-style to none, which would cancel an `outline-2` on the same element. */
+  :is([data-slot="button"], [data-slot="toggle"], [data-slot="toggle-group-item"]):focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  :is(.adm-side, .adm-tabbar) [data-slot="button"]:focus-visible { @apply outline-sidebar-ring; }
 
   /* Touch: our own pressed states replace iOS's grey tap flash, a double tap never
      zooms, and a long press on the app's chrome doesn't open the link preview. */
@@ -318,8 +323,9 @@ html[data-kb] .adm-tabbar { display: none; }
   .adm [data-slot="input-group"] { min-height: 44px; }
   :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="popover-content"]) [data-slot="button"][data-size^="icon"] { min-width: 44px; }
   [data-slot="dropdown-menu-item"] { min-height: 44px; }
-  /* Labels at 15px, so a 44px button reads level with the 16px field beside it. */
-  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="popover-content"]) :is([data-slot="button"]:not([data-size^="icon"]):not([data-size="xs"]), [data-slot="toggle-group-item"], .adm-seg__opt) { font-size: 0.9375rem; }
+  /* Button labels at 15px, so a 44px button reads level with the 16px field beside it; chips stay at 14px to keep three in view. */
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="popover-content"]) [data-slot="button"]:not([data-size^="icon"]):not([data-size="xs"]) { font-size: 0.9375rem; }
+  :is(.adm, [data-slot="sheet-content"], [data-slot="dialog-content"], [data-slot="popover-content"]) :is([data-slot="toggle-group-item"], .adm-seg__opt) { font-size: 0.875rem; }
   [data-slot="dropdown-menu-item"] { font-size: 0.9375rem; }
   /* Checkboxes keep their 16px look and get a 44px hit area around them. */
   :is(.adm, [data-slot="dialog-content"], [data-slot="popover-content"]) [data-slot="checkbox"] { position: relative; }

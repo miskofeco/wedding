@@ -183,7 +183,7 @@ function PlaceNote({ value, name, onSave }: { value: string; name: string; onSav
           e.currentTarget.blur();
         }
       }}
-      className="h-7 w-full bg-card text-xs max-md:h-11 max-md:text-[0.8125rem]"
+      className="w-full bg-card max-md:h-11"
     />
   );
 }
