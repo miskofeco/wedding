@@ -99,6 +99,7 @@ export function Nav({ mark }: { mark: string }) {
             ))}
           </ul>
           <Link className="btn nav__cta" href="/rsvp" aria-current={onRsvp ? "page" : undefined}>
+            <Tint className="nav__seal" src={art("sealed-envelope", "black")} c="butter" c2="apricot" eager reveal={false} />
             Potvrdiť účasť
           </Link>
           <button
