@@ -256,10 +256,10 @@ html.mo .stay__copy .stay__lantern.rv--ink.in:not([data-rv-instant]) { animation
 /* ===== golden hour: the evening is painted in left to right, then the sun lands on its road; scroll walks it (SunLive) ===== */
 html.mo .sky.rv--brush.in:not([data-rv-instant]) { animation-duration: 1100ms; }
 html.mo .sky.in:not([data-rv-instant]) .sky__sun { animation: stamp var(--t-stamp) var(--ease-stamp) 900ms backwards; }
-/* until the guest first takes the slider, a ring breathes out of its thumb every few seconds */
+/* until the guest first takes the slider, its thumb breathes every few seconds (an idle loop: see MOTION.md rule 3) */
 html.mo .scrub[data-idle].in input::-webkit-slider-thumb { animation: beckon 2.8s var(--ease-out) 1.6s infinite; }
 html.mo .scrub[data-idle].in input::-moz-range-thumb { animation: beckon 2.8s var(--ease-out) 1.6s infinite; }
-@keyframes beckon { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ink) 45%, transparent); } 55%, to { box-shadow: 0 0 0 14px color-mix(in srgb, var(--ink) 0%, transparent); } }
+@keyframes beckon { 0%, 50%, 100% { scale: 1; } 20% { scale: 1.12; } }
 /* the sources tip rises a little as it opens */
 html.mo .gold__src[open] .gold__tip { animation: tip-in 220ms var(--ease-out); }
 @keyframes tip-in { from { opacity: 0; translate: 0 6px; } }

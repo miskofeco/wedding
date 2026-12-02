@@ -12,7 +12,7 @@
   --apricot: #d98962;
   --butter: #e4c765;
   --linen: #c7b69a;
-  --blue: #7c9cbc; /* palette section only; oklch(0.68 0.06 250), sage's lightness and softness in blue */
+  --blue: #7c9cbc; /* palette section, golden hour's blue hour and the map's water; oklch(0.68 0.06 250), sage's lightness and softness in blue */
   --olive: #46513d;
   --black: #111111;
   --black-soft: #4a4a4a;
@@ -25,6 +25,7 @@
   --accent-underline: var(--apricot); /* hover sweeps; decoration only */
   --accent-current: var(--ink); /* where you are: a state, so it needs 3:1 (apricot is 2.7:1 on white) */
   --selection: var(--butter);
+  --ink-deep: #000000; /* the solid ink button's hover: one step deeper than ink */
 
   /* type (families come from next/font variables set on <html>) */
   --font-display: var(--font-fraunces), Georgia, serif;
@@ -53,6 +54,13 @@
   --focus-radius: 4px;
   --route-width: 2.5px;
   --route-dash: 7 9;
+  /* the drawn map (journey): the land around the route, quieter than anything on top */
+  --map-road: #4a4843; /* faded asphalt band under the white dashed centre line */
+  --map-water: var(--blue); /* rivers, Domaša and the pond */
+  --map-woods: var(--sage);
+  --map-plan: #a9a496; /* villages and Vranov as grey plans */
+  --map-place: #5e5a51; /* village names */
+  --map-sign: oklch(0.5 0.1 252); /* the blue parking sign */
 
   /* motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);

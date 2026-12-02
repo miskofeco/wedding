@@ -218,15 +218,6 @@
 .field__hint { color: var(--ink-soft); font-size: var(--text-caption); }
 .field__error { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: var(--text-small); }
 .field__error::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--apricot); }
-.choices { display: flex; flex-wrap: wrap; gap: 12px; }
-.choice { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 12px 20px; border-radius: var(--btn-radius); background: var(--surface-quiet); font-weight: 500; cursor: pointer; transition: background-color var(--t-hover), transform var(--t-press) var(--ease-out); }
-@media (hover: hover) { .choice:hover { background: var(--butter); } }
-.choice:active { transform: scale(var(--press)); }
-.choice:has(input:checked) { background: var(--sage); }
-.choice:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
-.choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
-.choice input:focus-visible { outline: none; }
-.if-coming { display: grid; gap: 28px; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .notice { padding: 18px 22px; border-radius: var(--card-radius); background: var(--butter); }
 .notice:focus { outline: none; }
