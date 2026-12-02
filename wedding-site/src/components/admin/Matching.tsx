@@ -6,15 +6,16 @@
 import { startTransition, useActionState, useId, useMemo, useRef, useState } from "react";
 import { addToInvite, assignInvite } from "@/app/admin/actions";
 import { initialAdminState, initialInviteState } from "@/lib/admin";
-import { fold, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
+import { canSettle, fold, reviewKey, type Guests, type Invite, type Person, type Review, type StoredAnswer } from "@/lib/records";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { CountPerson, SettleReview } from "./Outcomes";
 import { MoveInvite } from "./Potential";
-import { ago, plural } from "./format";
+import { ago, ofPlaces, plural, things } from "./format";
 import { Icon } from "./Icon";
 import { Panel } from "./PageHead";
 import { describeReview, FLAG, MATCH_LABEL } from "./review";
@@ -203,7 +204,10 @@ export function AddToInvite({
 }
 
 /** A short mark for where a person stands against their invitation. */
-export function FitBadge({ person, invites }: { person: Pick<Person, "fit" | "alsoOn" | "pending">; invites: Map<string, Invite> }) {
+export function FitBadge({ person, invites }: { person: Pick<Person, "fit" | "alsoOn" | "pending" | "dropped">; invites: Map<string, Invite> }) {
+  if (person.dropped === "excluded") return <Badge variant="outline">nerátame</Badge>;
+  if (person.dropped === "elsewhere")
+    return <Badge variant="outline">ráta sa na pozvánke {(person.alsoOn && invites.get(person.alsoOn)?.household) || "inde"}</Badge>;
   return (
     <>
       {person.pending && (
@@ -223,7 +227,7 @@ export function FitBadge({ person, invites }: { person: Pick<Person, "fit" | "al
 const PREVIEW = 4;
 
 type Card =
-  | { kind: "link"; review: Extract<Review, { kind: "unlinked" | "ambiguous" }>; answer: StoredAnswer }
+  | { kind: "link"; review: Extract<Review, { kind: "unlinked" | "ambiguous" | "spans" }>; answer: StoredAnswer }
   | { kind: "extra"; review: Extract<Review, { kind: "extra" }>; invite: Invite }
   | { kind: "potential"; review: Extract<Review, { kind: "potentialInvite" | "potentialPlace" }>; invite: Invite }
   | { kind: "other"; review: Review };
@@ -251,7 +255,7 @@ export function ReviewQueue({
   const cards = (() => {
     const out: Card[] = [];
     for (const r of guests.reviews) {
-      if (r.kind === "unlinked" || r.kind === "ambiguous") {
+      if (r.kind === "unlinked" || r.kind === "ambiguous" || r.kind === "spans") {
         const answer = answerById.get(r.answerId);
         if (answer) out.push({ kind: "link", review: r, answer });
       } else if (r.kind === "extra") {
@@ -280,10 +284,10 @@ export function ReviewQueue({
       icon="userQuestion"
       title={
         <>
-          Na potvrdenie <Badge variant="review" className="tabular-nums">{cards.length}</Badge>
+          Na potvrdenie <Badge variant="review" className="tabular-nums">{things(cards.length)}</Badge>
         </>
       }
-      description="Mená, ktoré sa nedali priradiť s istotou, ľudia, s ktorými pozvánka nepočíta, a potenciálni hostia, ktorí odpovedali. Po potvrdení odtiaľto zmiznú."
+      description="Mená, ktoré sa nedali priradiť s istotou, ľudia, s ktorými pozvánka nepočíta, potenciálni hostia, ktorí odpovedali, a čo len vy viete posúdiť. Po vyriešení odtiaľto zmiznú."
     >
       <div className="grid gap-3 px-(--card-spacing) pb-(--card-spacing) lg:grid-cols-2">
         {shown.map((c) =>
@@ -306,19 +310,22 @@ export function ReviewQueue({
               const t = describeReview(c.review, answerById, inviteById);
               return (
                 <li key={t.key} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3">
-                  <span className="min-w-0 flex-1 text-xs/relaxed">
+                  <span className="min-w-0 flex-1 basis-64 text-xs/relaxed">
                     <span className="flex flex-wrap items-center gap-2 font-semibold">
                       <Badge variant="review">{FLAG[c.review.kind]}</Badge>
                       {t.title}
                     </span>
                     <span className="mt-1 block text-muted-foreground">{t.detail}</span>
                   </span>
-                  <Button variant="ghost" size="sm" asChild>
-                    <a href={t.href}>
-                      Otvoriť
-                      <Icon name="chevron" data-icon="inline-end" />
-                    </a>
-                  </Button>
+                  <div className="flex flex-wrap items-start gap-1">
+                    {canSettle(c.review, answerById) && <SettleReview reviewKey={reviewKey(c.review)} hint={t.title} />}
+                    <Button variant="ghost" size="sm" asChild>
+                      <a href={t.href}>
+                        Otvoriť
+                        <Icon name="chevron" data-icon="inline-end" />
+                      </a>
+                    </Button>
+                  </div>
                 </li>
               );
             })}
@@ -363,7 +370,7 @@ function LinkCard({
             {a.attending ? `Príde, ${people(a.guests)}` : "Nepríde"} · {ago(a.submittedAt)}
           </p>
         </div>
-        <Badge variant="review">{review.kind === "ambiguous" ? "Viac možností" : "Bez pozvánky"}</Badge>
+        <Badge variant="review">{review.kind === "ambiguous" ? "Viac možností" : review.kind === "spans" ? FLAG.spans : "Bez pozvánky"}</Badge>
       </header>
       {names.length > 1 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Ľudia v odpovedi">
@@ -374,6 +381,7 @@ function LinkCard({
           ))}
         </ul>
       )}
+      {review.kind === "spans" && <p className="text-xs/relaxed text-muted-foreground">V odpovedi sú ľudia z viacerých pozvánok. Priraďte ju k pozvánke toho, kto odpovedal.</p>}
       {list.length > 0 ? (
         <ul className="flex flex-col gap-1.5" aria-label="Možné pozvánky">
           {list.map((s, i) => {
@@ -387,7 +395,7 @@ function LinkCard({
                     {s.typed} ≈ {s.listed} · {MATCH_LABEL[s.kind]}
                   </span>
                   <span className="block text-muted-foreground">
-                    {st?.status === "waiting" ? `čaká na odpoveď · ${people(inv.expected)}` : `už má odpoveď · ${st?.coming ?? 0} z ${inv.expected}`}
+                    {st?.status === "waiting" ? `čaká na odpoveď · ${people(inv.expected)}` : `už má odpoveď · ${ofPlaces(st?.coming ?? 0, inv.expected)}`}
                   </span>
                 </span>
                 <AssignButton answerId={a.id} inviteId={inv.id} primary={i === 0} household={inv.household} />
@@ -404,6 +412,10 @@ function LinkCard({
           <Icon name="mailAdd" data-icon="inline-start" />
           Nová pozvánka
         </Button>
+        {/* A no from someone not on the list needs no invitation made just to clear it. */}
+        {review.kind === "unlinked" && !a.attending && (
+          <SettleReview reviewKey={reviewKey(review)} label="Nie je na zozname, len na vedomie" hint={a.name} />
+        )}
       </footer>
     </QueueCard>
   );
@@ -447,7 +459,7 @@ function ExtraCard({
             </a>
           </h3>
           <p className="text-xs text-muted-foreground">
-            Prídu {review.coming} z {invite.expected}
+            Prídu {ofPlaces(review.coming, invite.expected)}
             {invite.members.length > 0 && ` · na pozvánke: ${invite.members.join(", ")}`}
           </p>
         </div>
@@ -468,7 +480,13 @@ function ExtraCard({
                   {p.alsoOn && ` · je aj na pozvánke ${inviteById.get(p.alsoOn)?.household ?? "?"}`}
                 </span>
               </span>
-              <AddToInvite inviteId={invite.id} names={[p.name]} grow label="Pridať na pozvánku" hint={`${p.name} na pozvánku ${invite.household}`} />
+              <div className="flex flex-wrap items-start gap-1">
+                {/* Named on another invitation: adding them here would put them on two. */}
+                {!p.alsoOn && (
+                  <AddToInvite inviteId={invite.id} names={[p.name]} grow label="Pridať na pozvánku" hint={`${p.name} na pozvánku ${invite.household}`} />
+                )}
+                <CountPerson answerId={p.answerId} name={p.name} counted />
+              </div>
             </li>
           );
         })}
@@ -508,8 +526,8 @@ function PotentialCard({
           </h3>
           <p className="text-xs text-muted-foreground">
             {whole
-              ? "Potenciálna pozvánka dostala odpoveď. Kým ju nepresuniete medzi aktívne, nikto z nej sa nezaráta."
-              : "Na potenciálnom mieste bez mena. Zaráta sa, keď potvrdíte, že s ním počítate."}
+              ? "Na potenciálnu pozvánku prišlo „áno“. Kým ju nepresuniete medzi aktívne, nikto z nej sa nezaráta."
+              : "Na potenciálnom mieste bez mena. Zaráta sa, keď potvrdíte, že s ním počítate; ak nie, nerátajte ho."}
           </p>
         </div>
         <Badge variant="potential">
@@ -552,15 +570,18 @@ function PotentialCard({
           {review.people.map((p, i) => (
             <li key={`${p.answerId}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-3 py-2 ring-1 ring-border">
               <strong className="min-w-0 text-xs font-semibold">{p.name}</strong>
-              <AddToInvite
-                inviteId={invite.id}
-                names={[p.name]}
-                grow={false}
-                confirm
-                label="Potvrdiť"
-                hint={`${p.name} na pozvánke ${invite.household}`}
-                variant="default"
-              />
+              <div className="flex flex-wrap items-start gap-1">
+                <AddToInvite
+                  inviteId={invite.id}
+                  names={[p.name]}
+                  grow={false}
+                  confirm
+                  label="Potvrdiť"
+                  hint={`${p.name} na pozvánke ${invite.household}`}
+                  variant="default"
+                />
+                <CountPerson answerId={p.answerId} name={p.name} counted />
+              </div>
             </li>
           ))}
         </ul>

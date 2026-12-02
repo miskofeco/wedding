@@ -2,7 +2,7 @@ import { site } from "@/content";
 import { isAdmin } from "@/lib/auth";
 import { listAnswers } from "@/lib/answers";
 import { listInvites } from "@/lib/invites";
-import { invitedPlaces, looksLikeAllergy, resolveGuests, SIDES, slovakDay, stayUnits, toCsv } from "@/lib/records";
+import { invitedPlaces, looksLikeAllergy, openPotential, resolveGuests, SIDES, slovakDay, stayUnits, toCsv } from "@/lib/records";
 import { formatStamp } from "@/components/admin/format";
 
 const STATUS = { coming: "príde", declined: "nepríde", waiting: "čaká sa" } as const;
@@ -27,7 +27,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
   switch (kind) {
     case "odpovede":
       rows = [
-        ["Meno", "Príde", "Počet hostí", "Z toho detí", "Mená hostí", "Strava a alergie", "Záujem o penzión", "Odkaz", "Pozvánka", "Započítaní", "Prijaté", "Zdroj"],
+        ["Meno", "Príde", "Počet hostí", "Z toho detí", "Mená hostí", "Strava a alergie", "Záujem o penzión", "Odkaz", "Pozvánka", "Započítaní", "Nahradená novšou", "Prijaté", "Zdroj"],
         ...answers.map((x) => [
           x.name,
           x.attending ? "áno" : "nie",
@@ -39,6 +39,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
           x.message,
           household(x.id),
           g.counted[x.id] ?? 0,
+          x.id in g.superseded ? "áno" : "",
           formatStamp(x.submittedAt),
           x.source === "admin" ? "ručne" : "web",
         ]),
@@ -53,7 +54,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
             x.household,
             x.members.map((m) => (!x.potential && x.potentialMembers.includes(m) ? `${m} (možno)` : m)).join(", "),
             invitedPlaces(x, st.realized),
-            x.potential ? `celá pozvánka (${x.expected})` : x.expected - invitedPlaces(x, st.realized),
+            x.potential ? (st.status === "declined" ? "odmietli" : `celá pozvánka (${x.expected})`) : openPotential(x, st),
             SIDES[x.side],
             x.group,
             STATUS[st.status],
